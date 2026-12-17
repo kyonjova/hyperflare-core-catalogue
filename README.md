@@ -16,6 +16,7 @@ __**Deepseek V4.1 Flash 1214 TP2/4:**__
 - TP2 [allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10](<https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10>)
 - TP2 [aliasocracy/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Flare-GB10-TP2](<https://huggingface.co/aliasocracy/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Flare-GB10-TP2>)
 - TP2 [eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE](<https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE>)
+- TP2 [superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10](<https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10>)
 
 __**Warmind 1214 TP4:**__
 - [JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10>)
