@@ -26,13 +26,11 @@ __**Deepseek V4.1 Flash 1017 TP4:**__
 - [local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10>)
 - TP3/4/6  [JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE>)
 - [kyonjova/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1017-FLARE>)
+- TP2 [JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE>)
 
 __**Warmind 1017 (jcartu's DS V4.1F 1017 Abliterated Model) TP4:**__
 - [JMNI-Labs/DeepSeek-V4.1-Flash-1017-WARMIND-FLARE-GB10](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-WARMIND-FLARE-GB10>)
 - [kyonjova/WARMIND-1017-DUO-FLARE](<https://huggingface.co/kyonjova/WARMIND-1017-DUO-FLARE>)
-
-__**DeepSeek-V4.1-Flash-1017-TrellisMX TP2:**__
-- [JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE>)
 
 __**GLM 5.3 Flash:**__
 -  TP2/4 [jedi-95/GLM-5.3-Flash-FP4-Local-FLARE](<https://huggingface.co/jedi-95/GLM-5.3-Flash-FP4-Local-FLARE>)
