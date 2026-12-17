@@ -49,7 +49,7 @@ __**Qwen4-35-A3B Warmind Duo:**__
 
 __**Qwen3.8-Flash-Next:**__
 - TP1 [local-inference-lab/Qwen3.8-Flash-Next-FLARE](<https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-FLARE/tree/gb10>)
-- TP2 & TP1 [JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE](<https://huggingface.co/JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE>)
+- TP1/TP2 [JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE](<https://huggingface.co/JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE>)
 
 __**TheDrummer GLM-Steam-320B-A18B-v2:**__
 - TP2 [rickybrent/GLM-Steam-320B-A18B-v2-NVFP4-HYPERFLARE-TP2-gb10](<https://huggingface.co/rickybrent/GLM-Steam-320B-A18B-v2-NVFP4-HYPERFLARE-TP2-gb10>)
