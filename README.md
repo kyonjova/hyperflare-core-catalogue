@@ -9,6 +9,7 @@ as DGX Spark go further, while keeping generation responsive.
 - [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes)
 - [Hyperflare-Diffusion-Recipes](https://github.com/local-inference-lab/hyperflare-diffusion-recipes)
 
+## LLM Cores
 
 __**Deepseek V4.1 Flash 1214:**__
 - TP4 [local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE](<https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md>)
@@ -61,3 +62,13 @@ __**MiniMax M3.1 Flash:**__
 __**Gemma 4 31B IT:**__
 - TP1 [rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10](<https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10>)
 
+## Diffusion Cores
+
+__**Qwen Image 2.1:**__
+- TP1 [kyonjova/Qwen-Image-2.1-FLARE](<https://huggingface.co/kyonjova/Qwen-Image-2.1-FLARE>)
+
+__**Qwen Image 2.1 Turbo:**__
+- TP1 [kyonjova/Qwen-Image-2.1-Turbo-FLARE](<https://huggingface.co/kyonjova/Qwen-Image-2.1-Turbo-FLARE>)
+
+__**Z-Image Turbo:**__
+- TP1 [kyonjova/Z-Image-Turbo-FLARE](<https://huggingface.co/kyonjova/Z-Image-Turbo-FLARE>)
