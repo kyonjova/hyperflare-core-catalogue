@@ -63,15 +63,3 @@ __**MiniMax M3.1 Flash TP4:**__
 __**Gemma 4 31B IT TP1:**__
 - [rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10](<https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10>)
 
-
-Local-Inference-Lab Discord
-Core Uploaders:
-- Local-Inference-Lab @el8 
-- JMNI-Labs @nearoh. 
-- kyonjova @kyozel 
-- jedi-95 @auldria 
-- rickybrent @ran.cossack 
-- allenc87 @therez 
-- aliasocracy @aliasocracy 
-- eidonix @drock01057
-
