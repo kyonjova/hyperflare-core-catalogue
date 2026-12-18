@@ -12,7 +12,7 @@ as DGX Spark go further, while keeping generation responsive.
 ## LLM Cores
 
 __**Deepseek V4.1 Flash 1214:**__
-- TP4 [local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE](<https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md>)
+- TP3/4 [local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE](<https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md>)
 - TP4 [kyonjova/DeepSeek-V4.1-Flash-1214-FLARE](<https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-FLARE>)
 - TP2 [allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10](<https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10>)
 - TP2 [aliasocracy/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Flare-GB10-TP2](<https://huggingface.co/aliasocracy/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Flare-GB10-TP2>)
@@ -22,6 +22,7 @@ __**Deepseek V4.1 Flash 1214:**__
 __**Warmind 1214:**__
 - TP4 [JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10>)
 - TP4 [kyonjova/WARMIND-1214-DUO-FLARE](<https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE>)
+- TP2 [allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-WARMIND-DUO-FLARE-GB10-TP2](<https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-WARMIND-DUO-FLARE-GB10-TP2>)
 
 __**Deepseek V4.1 Flash 1017:**__
 - TP4 [local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10>)
