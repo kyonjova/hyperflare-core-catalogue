@@ -63,6 +63,9 @@ __**MiniMax M3.1 Flash:**__
 __**Gemma 4 31B IT:**__
 - TP1 [rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10](<https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10>)
 
+__**NemoChonk-Flash 422B A24B Preview:**__
+- TP4 [rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10](<https://huggingface.co/rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10>)
+
 ## Diffusion Cores
 
 __**Qwen Image 2.1:**__
