@@ -63,6 +63,12 @@ __**MiniMax M3.1 Flash:**__
 __**Gemma 4 31B IT:**__
 - TP1 [rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10](<https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10>)
 
+__**TheDrummer Artemis 31B v1.2:**__
+- TP1/2 [rickybrent/Artemis-31B-v1.2-HYPERFLARE](<https://huggingface.co/rickybrent/Artemis-31B-v1.2-HYPERFLARE>)
+
+__**TheDrummer Spectre 37B v1:**__
+- TP1/2 [rickybrent/Spectre-37B-v1-HYPERFLARE](<https://huggingface.co/rickybrent/Spectre-37B-v1-HYPERFLARE>)
+
 ## Diffusion Cores
 
 __**Qwen Image 2.1:**__
