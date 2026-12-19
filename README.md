@@ -24,6 +24,14 @@ __**Warmind 1214:**__
 - TP4 [kyonjova/WARMIND-1214-DUO-FLARE](<https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE>)
 - TP2 [allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-WARMIND-DUO-FLARE-GB10-TP2](<https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-WARMIND-DUO-FLARE-GB10-TP2>)
 
+__**NemoChonk-Flash-422B-A24B-Preview:**__
+- TP4 [rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10](<https://huggingface.co/rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10>)
+
+__**NemoChonk-Nano-95B-A7B-Preview:**__
+- TP1/2 [eidonix/NemoChonk-Nano-95B-A7B-Preview-FLARE](<https://huggingface.co/eidonix/NemoChonk-Nano-95B-A7B-Preview-FLARE>)
+- TP1 [aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1](<https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1>)
+- TP2 [aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2](<https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2>)
+
 __**Deepseek V4.1 Flash 1017:**__
 - TP4 [local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10>)
 - TP3/4/6  [JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE>)
