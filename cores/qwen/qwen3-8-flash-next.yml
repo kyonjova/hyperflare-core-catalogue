@@ -1,0 +1,49 @@
+name: Qwen3.8-Flash-Next
+company: Qwen
+family: Qwen
+type: llm
+base_model: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: shared_experts
+          method: mxfp8
+      details: NVFP4 routed experts with MXFP8 attention and shared-expert projections (from Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD)
+    techniques: [qad, csf]
+    notes: 1x DGX Spark TP1; text + vision, MTP-5, disk-backed PLE recommended on Spark.
+
+  - url: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: nvfp4
+      components:
+        - scope: shared_experts
+          method: mxfp8
+      details: NVFP4 routed experts with MXFP8 attention and shared-expert projections (from Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD)
+    techniques: [qad, csf]
+    notes: 1x RTX PRO 6000 Blackwell 96 GB TP1; text + vision, MTP-5, RAM or disk PLE.
+
+  - url: https://huggingface.co/JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE
+    hardware: gb10
+    tp: [1, 2]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: shared_experts
+          method: mxfp8
+      details: A16/A4 CSF dual NVFP4 routed experts, MXFP8 attention, shared experts, and target lm_head, plus NVFP4 DFlash2 draft head
+    techniques: [qad, csf]
+    notes: Separate branches gb10-tp1 (1x DGX Spark) and gb10-tp2 (2x DGX Spark RoCE, default) with incoai/Qwen3.8-Flash-Next-DFlash2 drafter.

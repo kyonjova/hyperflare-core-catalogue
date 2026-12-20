@@ -1,0 +1,70 @@
+name: NemoChonk-Nano-95B-A7B-Preview
+company: Mistral AI
+family: NemoChonk
+type: llm
+base_model: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+
+cores:
+  - url: https://huggingface.co/eidonix/NemoChonk-Nano-95B-A7B-Preview-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1, 2]
+    added: 2026-12-19
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: mxfp8
+        - scope: other
+          method: bf16
+      details: Lossless stock MXFP4 routed experts, stock BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, and MXFP8 MTP-7 draft head
+    notes: Unified TP1/TP2 (DCP2) v2 core for 1x or 2x DGX Spark; TP-sharded Pixtral vision, adaptive MTP-7 + no-MTP, 1M context.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Nano-95B-A7B-Preview-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1, 2]
+    added: 2026-12-20
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: mxfp8
+        - scope: other
+          method: bf16
+      details: Lossless stock MXFP4 routed experts, stock BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, and MXFP8 MTP-7 draft head
+    notes: Unified TP1/TP2 (DCP2) v2 core for 1x or 2x RTX PRO 6000 Blackwell 96 GB; TP-sharded Pixtral vision, adaptive MTP-7 + no-MTP, 1M context.
+
+  - url: https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-19
+    quant:
+      method: mixed
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: nvfp4
+        - scope: other
+          method: mxfp8
+      details: Checkpoint-precision routed weights with MXFP8 GDP projections (BF16 w_decay_beta, other component), bit-exact BF12+CSR lm_head, and NVFP4 draft head
+    notes: Single DGX Spark TP1 v3 core; Pixtral vision, adaptive MTP-7 + no-MTP, 1M context.
+
+  - url: https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-19
+    quant:
+      method: mixed
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: nvfp4
+        - scope: other
+          method: mxfp8
+      details: Checkpoint-precision routed weights with MXFP8 GDP projections (BF16 w_decay_beta, other component), bit-exact BF12+CSR lm_head, and NVFP4 draft head
+    notes: 2x DGX Spark TP2 + DCP2 v3 core over dual-rail 200GbE RoCEv2; TP-sharded Pixtral vision, adaptive MTP-7 + no-MTP, 1M context.

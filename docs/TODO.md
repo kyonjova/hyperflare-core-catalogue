@@ -5,27 +5,27 @@ Tracking implementation milestones and optional future enhancements derived from
 
 ## Phase 1: Schema, Vocabularies & Data Migration
 
-- [ ] Define shared JSON Schema and vocabularies in-repo (single source of truth for CI, build, and submission form):
-  - [ ] Hardware die vocabulary (`gb10`, `gb202`, `gb300`) with SM architectures and search/display aliases (`DGX Spark`, `RTX 5090 / RTX Pro 6000`, `B300`)
-  - [ ] Precision / weight-method vocabulary (`fp32`, `bf16`, `fp16`, `bf12`, `fp8`, `mxfp8`, `int8`, `fp4`, `mxfp4`, `nvfp4`, `int4`, `exl3`, `trellismx`, `prq`, `mixed`, `other`, `unknown`)
-  - [ ] Strict extendable `quant.components[].scope` vocabulary (`lm_head`, `embeddings`, `mtp_head`, `vision_tower`, `kv_cache`, `router`, `shared_experts`, `text_encoder`, `vae`, `other`)
-  - [ ] Techniques vocabulary (`qad`, `csf`)
-  - [ ] Allowed hosts (`huggingface.co` initially, extensible `host` string)
-- [ ] Seed curated company/family/model autocomplete suggestions from `hyperflare-recipes` and `hyperflare-diffusion-recipes` (without creating empty files under `cores/`).
-- [ ] Migrate all 35 existing entries from `README.md` into `cores/{company}/{release}.yml` using hyphenated version slugs (`v4-1`, `5-3`, `3-8`, `2-1`, `m3-1`).
-  - [ ] Backfill `added` dates from git history (fallback to migration date).
-  - [ ] Verify lineage, primary quant method, `bpw`, `quant.components`, and `techniques` directly from each core's Hugging Face model card (use `unknown` where silent).
-  - [ ] Audit linked repositories for additional verified GPU dies (`gb202`, `gb300`, etc.) and add separate core entries.
-  - [ ] Verify `rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10` link health.
-  - [ ] Verify Warmind 1017 repos (`gb10` vs `gb202` target and `warmind` vs `warmind-duo` variant split).
+- [x] Define shared schema and vocabularies in-repo (single source of truth for CI, build, and submission form):
+  - [x] Hardware die vocabulary (`gb10`, `gb202`, `gb300`) with SM architectures and search/display aliases (`DGX Spark`, `RTX 5090 / RTX Pro 6000`, `B300`)
+  - [x] Precision / weight-method vocabulary (`fp32`, `bf16`, `fp16`, `bf12`, `fp8`, `mxfp8`, `int8`, `fp4`, `mxfp4`, `nvfp4`, `int4`, `exl3`, `trellismx`, `prq`, `mixed`, `other`, `unknown`)
+  - [x] Strict extendable `quant.components[].scope` vocabulary (`lm_head`, `embeddings`, `mtp_head`, `vision_tower`, `kv_cache`, `router`, `shared_experts`, `text_encoder`, `vae`, `other`)
+  - [x] Techniques vocabulary (`qad`, `csf`)
+  - [x] Allowed hosts (`huggingface.co` initially, extensible `host` string)
+- [x] Seed curated company/family/model autocomplete suggestions from `hyperflare-recipes` and `hyperflare-diffusion-recipes` (without creating empty files under `cores/`).
+- [x] Migrate all 35 existing entries from `README.md` into `cores/{company}/{release}.yml` using hyphenated version slugs (`v4-1`, `5-3`, `3-8`, `2-1`, `m3-1`).
+  - [x] Backfill `added` dates from git history (fallback to migration date).
+  - [x] Verify lineage, primary quant method, `bpw`, `quant.components`, and `techniques` directly from each core's Hugging Face model card (use `unknown` where silent).
+  - [x] Audit linked repositories for additional verified GPU dies (`gb202`, `gb300`, etc.) and add separate core entries.
+  - [x] Verify `rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10` link health.
+  - [x] Verify Warmind 1017 repos (`gb10` vs `gb202` target and `warmind` vs `warmind-duo` variant split).
 
 ## Phase 2: Validation, Metadata & Unified Deploy Pipeline
 
-- [ ] Build validation & compilation script (`cores/**/*.yml` → `catalogue.json`):
-  - [ ] Load YAML with implicit date coercion disabled (`JSON_SCHEMA`) so `added` is strictly validated as `YYYY-MM-DD`.
-  - [ ] Validate folder/file slug format, global `{release}` uniqueness, variant references, vocabularies, and `details` requirements (`mixed`, `other`, `scope: other`).
-  - [ ] Enforce duplicate identity `(host, publisher, repo, hardware, build ?? "")` and require distinct non-empty `build` slugs whenever a `(host, publisher, repo, hardware)` tuple has 2+ entries.
-  - [ ] Write unit tests + valid/invalid fixtures covering URL parsing, normalization, duplicates, variants, components, techniques, hardware mapping, and disjunctive filtering.
+- [x] Build validation & compilation script (`cores/**/*.yml` → `catalogue.json`):
+  - [x] Load YAML with implicit date coercion disabled (`yaml` v2 `core` schema) so `added` is strictly validated as `YYYY-MM-DD`.
+  - [x] Validate folder/file slug format, global `{release}` uniqueness, variant references, vocabularies, and `details` requirements (`mixed`, `other`, `scope: other`).
+  - [x] Enforce duplicate identity `(host, publisher, repo, hardware, build ?? "")` and require distinct non-empty `build` slugs whenever a `(host, publisher, repo, hardware)` tuple has 2+ entries.
+  - [x] Write unit tests + valid/invalid fixtures covering URL parsing, normalization, duplicates, variants, components, techniques, hardware mapping, and disjunctive filtering.
 - [ ] Build unified Hugging Face metadata + link-health fetch script:
   - [ ] Fetch currently published `hub-metadata.json` from the live GitHub Pages URL as a fallback cache.
   - [ ] Query `GET /api/models/{publisher}/{repo}` unauthenticated once per unique repo, plus `/refs` when a core URL explicitly names `/tree/<rev>` or `/blob/<rev>/...` (matching refs cleanly even with slashes in branch names).

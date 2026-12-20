@@ -1,0 +1,38 @@
+name: Inkling 2 Small
+company: Thinking Machines
+family: Inkling
+type: llm
+base_model: https://huggingface.co/thinkingmachines/Inkling-2-Small-MXFP8
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/Inkling-2-Small-FLARE/tree/gb10
+    hardware: gb10
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: NVFP4 experts with inline 1-bit CSF expert scales, MXFP8 projections, NVFP4 draft head, FP8 Markov head, BF16 vision tower, and FP8 KV cache
+    techniques: [csf]
+    notes: 4x DGX Spark TP4 over dual-rail RoCEv2; text + vision, 1M context, DSpark MTP-7.
+
+  - url: https://huggingface.co/local-inference-lab/Inkling-2-Small-FLARE/tree/gb300
+    hardware: gb300
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: nvfp4
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: NVFP4-CSF weights (local-inference-lab/Inkling-2-Small-NVFP4-CSF) with MXFP8 residual/attention seams, NVFP4 Markov head, BF16 vision tower, and FP8 KV cache
+    techniques: [csf]
+    notes: Single-GPU GB300 (SM103) core with persistent 8-SM expert mover over NVLink-C2C; text + vision, 1M context, DSpark MTP-7.

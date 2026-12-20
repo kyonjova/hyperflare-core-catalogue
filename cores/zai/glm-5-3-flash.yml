@@ -1,0 +1,55 @@
+name: GLM 5.3 Flash
+company: Z.ai
+family: GLM
+type: llm
+base_model: https://huggingface.co/zai-org/GLM-5.3-Flash
+
+variants:
+  glm-steam:
+    name: TheDrummer GLM-Steam-320B-A18B-v2
+    base_model: https://huggingface.co/TheDrummer/GLM-Steam-320B-A18B-v2-FP8
+
+cores:
+  - url: https://huggingface.co/jedi-95/GLM-5.3-Flash-FP4-Local-FLARE
+    hardware: gb10
+    tp: [2, 4]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+      details: NVIDIA ModelOpt NVFP4/MXFP8/FP8 decoder (jedi-95/GLM-5.3-Flash-FP4-Local from nvidia/GLM-5.3-Flash-FP4-Local) with restored BF16 vision tower and NVFP4 MTP-3 draft head
+    notes: Branches gb10-tp2 (2x DGX Spark with CP2) and gb10-tp4 / main (4x DGX Spark RoCE ring); 1M context, vision, MTP-3.
+
+  - url: https://huggingface.co/rickybrent/GLM-Steam-320B-A18B-v2-NVFP4-HYPERFLARE-TP2-gb10
+    hardware: gb10
+    variant: glm-steam
+    tp: [2]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: vision_tower
+          method: mxfp8
+      details: ModelOpt NVFP4 routed experts (from cgg507/GLM-Steam-320B-A18B-v2a-NVFP4) with MXFP8 vision tower
+    notes: 2x DGX Spark TP2 over ConnectX-7 RoCE; row-sharded prefill and attention, MTP-5, 1M context.
+
+  - url: https://huggingface.co/rickybrent/GLM-Steam-320B-A18B-v2-FP8-HYPERFLARE-TP4-gb10
+    hardware: gb10
+    variant: glm-steam
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mxfp8
+      components:
+        - scope: shared_experts
+          method: fp8
+        - scope: vision_tower
+          method: fp8
+        - scope: mtp_head
+          method: mxfp8
+      details: Routed and MTP experts converted to MXFP8 from TheDrummer/GLM-Steam-320B-A18B-v2-FP8; dense block-FP8 tensors, KDA weights, shared experts, and vision tower kept byte-exact FP8
+    notes: 4x DGX Spark TP4 + CP4 over ConnectX-7 RoCE ring; vision, MTP-5, 1M context.

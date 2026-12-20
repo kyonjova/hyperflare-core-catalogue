@@ -1,0 +1,24 @@
+name: NemoChonk-Flash-422B-A24B-Preview
+company: Mistral AI
+family: NemoChonk
+type: llm
+base_model: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+
+cores:
+  - url: https://huggingface.co/rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10
+    hardware: gb10
+    tp: [4]
+    added: 2026-12-19
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: mxfp8
+        - scope: kv_cache
+          method: fp8
+        - scope: other
+          method: mxfp8
+      details: Checkpoint MXFP4 routed MoE experts, MXFP8 GDP projections (other component) and draft head, lossless bit-exact BF12+CSR lm_head, and FP8 block-128 KV cache
+    notes: 4x DGX Spark TP4 over RoCE ring; TP4-sharded Pixtral vision, adaptive MTP-3/7, 1M context.

@@ -1,0 +1,34 @@
+name: Qwen Image 2.1
+company: Qwen
+family: Qwen Image
+type: diffusion
+base_model: https://huggingface.co/Qwen/Qwen-Image-2.1
+
+variants:
+  turbo:
+    name: Qwen Image 2.1 Turbo
+    base_model: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+
+cores:
+  - url: https://huggingface.co/kyonjova/Qwen-Image-2.1-FLARE
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-17
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+    notes: 1x DGX Spark TP1 diffusion core; 40 steps, 5 preset resolutions (1024x1024 default), Qwen Research License.
+
+  - url: https://huggingface.co/kyonjova/Qwen-Image-2.1-Turbo-FLARE
+    hardware: gb10
+    variant: turbo
+    tp: [1]
+    added: 2026-12-17
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+    notes: 1x DGX Spark TP1 diffusion core; CFG-free distilled 8 steps, 5 preset resolutions (1024x1024 default), Qwen Research License.

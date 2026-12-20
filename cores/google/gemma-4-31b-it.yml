@@ -1,0 +1,84 @@
+name: Gemma 4 31B IT
+company: Google
+family: Gemma
+type: llm
+base_model: https://huggingface.co/google/gemma-4-31B-it
+
+variants:
+  artemis:
+    name: TheDrummer Artemis 31B v1.2
+    base_model: https://huggingface.co/TheDrummer/Artemis-31B-v1.2
+  spectre:
+    name: TheDrummer Spectre 37B v1
+    base_model: https://huggingface.co/TheDrummer/Spectre-37B-v1
+
+cores:
+  - url: https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: bf16
+      details: ModelOpt NVFP4 MLP with BF16 attention, BF16 vision tower, and unquantized BF16 KV cache
+    notes: Single DGX Spark TP1 core from nvidia/Gemma-4-31B-IT-NVFP4 with google/gemma-4-31B-it-assistant MTP-5 draft + no-MTP graphs; 262K context.
+
+  - url: https://huggingface.co/rickybrent/Artemis-31B-v1.2-HYPERFLARE/tree/gb10
+    hardware: gb10
+    variant: artemis
+    tp: [1, 2]
+    added: 2026-12-19
+    quant:
+      method: bf16
+      components:
+        - scope: kv_cache
+          method: bf16
+        - scope: mtp_head
+          method: bf16
+    notes: Unified TP1/TP2 core for 1x or 2x DGX Spark (RoCE ring); AreaBudget vision, circular BF16 KV, 262K context, TheDrummer/Artemis-31B-v1.2-MTP.
+
+  - url: https://huggingface.co/rickybrent/Artemis-31B-v1.2-HYPERFLARE/tree/gb202
+    hardware: gb202
+    variant: artemis
+    tp: [1, 2]
+    added: 2026-12-20
+    quant:
+      method: bf16
+      components:
+        - scope: kv_cache
+          method: bf16
+        - scope: mtp_head
+          method: bf16
+    notes: Unified TP1/TP2 core for 1x or 2x RTX PRO 6000 Blackwell 96 GB (PCIe); AreaBudget vision, circular BF16 KV, 262K context, TheDrummer/Artemis-31B-v1.2-MTP.
+
+  - url: https://huggingface.co/rickybrent/Spectre-37B-v1-HYPERFLARE/tree/gb10
+    hardware: gb10
+    variant: spectre
+    tp: [1, 2]
+    added: 2026-12-19
+    quant:
+      method: bf16
+      components:
+        - scope: kv_cache
+          method: bf16
+        - scope: mtp_head
+          method: bf16
+    notes: Unified TP1/TP2 core for 1x or 2x DGX Spark (RoCE ring); AreaBudget vision, circular BF16 KV, 262K context, TheDrummer/Artemis-31B-v1.2-MTP.
+
+  - url: https://huggingface.co/rickybrent/Spectre-37B-v1-HYPERFLARE/tree/gb202
+    hardware: gb202
+    variant: spectre
+    tp: [1, 2]
+    added: 2026-12-20
+    quant:
+      method: bf16
+      components:
+        - scope: kv_cache
+          method: bf16
+        - scope: mtp_head
+          method: bf16
+    notes: Unified TP1/TP2 core for 1x or 2x RTX PRO 6000 Blackwell 96 GB (PCIe); AreaBudget vision, circular BF16 KV, 262K context, TheDrummer/Artemis-31B-v1.2-MTP.

@@ -1,0 +1,19 @@
+name: Z-Image Turbo
+company: Tongyi
+family: Z-Image
+type: diffusion
+base_model: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+
+cores:
+  - url: https://huggingface.co/kyonjova/Z-Image-Turbo-FLARE
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-17
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+        - scope: vae
+          method: fp32
+    notes: 1x DGX Spark TP1 diffusion core; 1-8 steps (default 8), 5 preset resolutions (1024x1024 default), Apache-2.0.

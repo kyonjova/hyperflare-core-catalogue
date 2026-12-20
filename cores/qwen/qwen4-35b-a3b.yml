@@ -1,0 +1,76 @@
+name: Qwen4-35B-A3B
+company: Qwen
+family: Qwen
+type: llm
+base_model: https://huggingface.co/Qwen/Qwen4-35B-A3B
+
+variants:
+  warmind-duo:
+    name: Qwen4-35B-A3B Warmind Duo
+
+cores:
+  - url: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-FLARE/tree/gb10-tp1
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: embeddings
+          method: nvfp4
+      details: QAD NVFP4 MoE (W4A16 decode, W4A4 prefill) with online CSF expert scales, native MXFP8 lm_head shared with 7-draft DFlash2, and NVFP4 PLE
+    techniques: [qad, csf]
+    notes: Built from local-inference-lab/Qwen4-35B-A3B QAD checkpoint + RadixArk/Qwen4-35B-A3B-Dflash2 for 1x DGX Spark; vision, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-FLARE/tree/gb202-tp1
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: embeddings
+          method: nvfp4
+      details: QAD NVFP4 MoE (W4A16 CSF inline decode, W4A4 prefill) with native MXFP8 lm_head shared with 7-draft DFlash2 and NVFP4 PLE
+    techniques: [qad, csf]
+    notes: Built from local-inference-lab/Qwen4-35B-A3B QAD checkpoint + RadixArk/Qwen4-35B-A3B-Dflash2 for 1x RTX 5090 (32 GB); vision, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-WARMIND-DUO-FLARE/tree/gb10-tp1
+    hardware: gb10
+    variant: warmind-duo
+    tp: [1]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: embeddings
+          method: fp8
+      details: NVFP4-Hybrid MoE (W4A16 CSF decode, W4A4 CSF prefill), MXFP8 GDN/QSA and target lm_head, NVFP4 DFlash2 draft head, and FP8 PLE
+    techniques: [csf]
+    notes: Per-request DUO steering sidecar (jcartu/WARMIND-Qwen4-35B-A3B-Steering-Sidecar) on JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid + DFlash2 for 1x DGX Spark.
+
+  - url: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-WARMIND-DUO-FLARE/tree/gb202-tp1
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: embeddings
+          method: nvfp4
+        - scope: kv_cache
+          method: nvfp4
+      details: QAD NVFP4 W4A4 MoE with CSF scales, native MXFP8 lm_head shared with 7-draft DFlash2, QAD NVFP4 PLE, and NVFP4 4/6-bit KV cache
+    techniques: [qad, csf]
+    notes: Per-request DUO steering sidecar (jcartu/WARMIND-Qwen4-35B-A3B-Steering-Sidecar) on local-inference-lab/Qwen4-35B-A3B QAD + DFlash2 for 1x RTX 5090 (32 GB).

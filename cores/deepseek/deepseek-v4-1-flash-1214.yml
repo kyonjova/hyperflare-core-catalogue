@@ -1,0 +1,188 @@
+name: DeepSeek V4.1 Flash 1214
+company: DeepSeek
+family: DeepSeek
+type: llm
+base_model: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+
+variants:
+  warmind-duo:
+    name: Warmind Duo 1214
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md
+    hardware: gb10
+    tp: [3, 4]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4 routed experts with 1-bit inline CSF scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
+    techniques: [csf]
+    notes: Unified TP3/TP4 package for 3x or 4x DGX Spark (RoCEv2); text + vision, 1M context, adaptive MTP-7.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/tree/gb202
+    hardware: gb202
+    tp: [3, 4]
+    added: 2026-12-20
+    quant:
+      method: mxfp4
+      details: MXFP4 routed experts with losslessly compressed inline CSF expert scales
+    techniques: [csf]
+    notes: Unified TP3/TP4 v3 package for 3x or 4x RTX PRO 6000 Blackwell 96 GB; text + vision, 1M context.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/tree/gb300
+    hardware: gb300
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: mtp_head
+          method: mxfp8
+      details: Tiled MXFP4 routed experts with inline 1-bit CSF scales and shared MXFP8 lm_head and draft_head
+    techniques: [csf]
+    notes: Single-GPU GB300 (SM103) core with persistent 8-SM expert mover over NVLink-C2C; text + vision, 1M context, adaptive MTP-7.
+
+  - url: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-FLARE
+    hardware: gb10
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4 base weights with 1-bit CSF routed-expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
+    techniques: [csf]
+    notes: Universal RoCEv2 TP4 core (switched mesh or switchless ring); text + vision, 1M context, packed prefill, adaptive MTP-7.
+
+  - url: https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-17
+    quant:
+      method: trellismx
+      bpw: 2.35
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: v5 QAD pure {k2, k3, k4} Hybrid TrellisMX (2.35 bpw) with CSF expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
+    techniques: [qad, csf]
+    notes: Re-exported from local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE for 2x DGX Spark; text + vision, 1M context, MTP-5.
+
+  - url: https://huggingface.co/aliasocracy/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Flare-GB10-TP2
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-17
+    quant:
+      method: exl3
+      bpw: 2.92
+      components:
+        - scope: lm_head
+          method: exl3
+          bpw: 6.0
+        - scope: shared_experts
+          method: exl3
+          bpw: 5.0
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+        - scope: embeddings
+          method: fp8
+      details: EXL3 v3 (mul1) 2.92 bpw average (32 MoE layers at 3.0 bpw, 8 middle MoE layers at 2.5 bpw, 3 MTP layers at 4.0 bpw, dense MLA/shared experts at 5.0 bpw, lm_head at 6.0 bpw), NVFP4 draft head, FP8 Markov head, FP8 Engram tables, and BF16 vision
+    notes: Packages Mia-AiLab/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw with bundled FP8 Engram tables for 2x DGX Spark.
+
+  - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-17
+    quant:
+      method: prq
+      bpw: 2.7708
+      components:
+        - scope: vision_tower
+          method: mxfp8
+      details: PRQ/NRV2 hybrid_20bo_20oo_80u routed MoE recipe (2.7708 bpw, 80 overlay units) with MXFP8 vision
+    notes: 2x DGX Spark TP2 over dual-rail 200GbE RoCE; disk-backed NVMe Engram, DSpark MTP-5, 1M context.
+
+  - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-20
+    quant:
+      method: prq
+      bpw: 2.4521
+      components:
+        - scope: vision_tower
+          method: mxfp8
+        - scope: embeddings
+          method: fp8
+      details: PRQ2/NRV2 base with 1-bit PRQ1/NRV1 residual overlays (v4_10w13_24w2_tail, 2.4521 bpw), MXFP8 vision, and FP8 Engram tables
+    notes: 2x RTX PRO 6000 Blackwell 96 GB TP2 over PCIe P2P; DSpark MTP-5 + no-MTP graphs, 1M context.
+
+  - url: https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-17
+    quant:
+      method: exl3
+      bpw: 3.05
+      components:
+        - scope: shared_experts
+          method: fp8
+        - scope: vision_tower
+          method: fp8
+        - scope: mtp_head
+          method: mxfp4
+        - scope: kv_cache
+          method: fp4
+        - scope: embeddings
+          method: fp8
+      details: 3.05 bpw EXL3-SC routed experts with native FP8 attention, shared experts, vision, and SSD Engrams, native MXFP4 MTP-0..2 draft heads, and native FP4 KV cache
+    notes: Built from superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3 for 2x DGX Spark; C=8 autotuned, DSpark MTP-7, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10
+    hardware: gb10
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4-CSF routed experts, NVFP4 draft head, FP8 Markov head, and BF16 MLA
+    techniques: [csf]
+    notes: Per-request DUO steering sidecar (jcartu/WARMIND-1214-Steering-Sidecar); stock (0.0) or Warmind (1.0), 4x DGX Spark TP4, packed prefill, MTP-7.
+
+  - url: https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE
+    hardware: gb10
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+    techniques: [csf]
+    notes: Universal RoCEv2 TP4 core with per-request DUO steering sidecar (jcartu/WARMIND-1214-Steering-Sidecar); text + vision, packed prefill, MTP-7.
+
+  - url: https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-WARMIND-DUO-FLARE-GB10-TP2
+    hardware: gb10
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-18
+    quant:
+      method: trellismx
+      bpw: 2.35
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: v5 QAD pure {k2, k3, k4} Hybrid TrellisMX (2.35 bpw) with CSF expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
+    techniques: [qad, csf]
+    notes: Per-request DUO steering sidecar (jcartu/WARMIND-1214-Steering-Sidecar) on v5 QAD TrellisMX 2.35 bpw for 2x DGX Spark TP2; text + vision, MTP-5.

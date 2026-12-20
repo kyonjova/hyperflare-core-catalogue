@@ -1,0 +1,18 @@
+name: MiniMax M3.1 Flash
+company: MiniMax
+family: MiniMax
+type: llm
+base_model: https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash
+
+cores:
+  - url: https://huggingface.co/rickybrent/MiniMax-M3.1-Flash-HYPERFLARE-TP4-gb10
+    hardware: gb10
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mixed
+      components:
+        - scope: kv_cache
+          method: fp8
+      details: Card tags declare MXFP8 and NVFP4 weights with FP8 KV cache
+    notes: 4x DGX Spark TP4 over ConnectX-7 RoCE ring; MSA block-sparse attention, DSpark MTP-5, vision, 1M context.

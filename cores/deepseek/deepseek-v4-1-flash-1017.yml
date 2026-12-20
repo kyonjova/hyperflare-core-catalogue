@@ -1,0 +1,111 @@
+name: DeepSeek V4.1 Flash 1017
+company: DeepSeek
+family: DeepSeek
+type: llm
+base_model: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+
+variants:
+  warmind-duo:
+    name: Warmind Duo 1017
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10
+    hardware: gb10
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4 routed experts with inline 1-bit CSF scales, NVFP4 draft head, and FP8 Markov head
+    techniques: [csf]
+    notes: 4x DGX Spark TP4 over dual-rail RoCEv2; text + vision, 1M context, adaptive MTP-7.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb202
+    hardware: gb202
+    tp: [3, 4]
+    added: 2026-12-20
+    quant:
+      method: mxfp4
+      details: MXFP4 routed experts with losslessly compressed inline CSF expert scales
+    techniques: [csf]
+    notes: Unified TP3/TP4 package for 3x or 4x RTX PRO 6000 Blackwell 96 GB; text + vision, 1M context, adaptive MTP-7.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb300
+    hardware: gb300
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: mtp_head
+          method: mxfp8
+      details: Inline 1-bit MXFP4-CSF tiered MegaMoE with shared MXFP8 lm_head and draft_head
+    techniques: [csf]
+    notes: Single-GPU GB300 (SM103) core with persistent 8-SM expert mover over NVLink-C2C; text + vision, 1M context, adaptive MTP-7.
+
+  - url: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE
+    hardware: gb10
+    tp: [3, 4, 6]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4 routed experts with CSF expert-scale compression and NVFP4 draft head
+    techniques: [csf]
+    notes: Separate branches gb10-tp3, gb10-tp4 (recommended), and gb10-tp6 for 3x, 4x, or 6x DGX Spark over RoCE.
+
+  - url: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1017-FLARE
+    hardware: gb10
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4 base weights with 1-bit CSF routed-expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
+    techniques: [csf]
+    notes: Universal RoCEv2 TP4 core (switched mesh or switchless ring); text + vision, 1M context, adaptive MTP-7.
+
+  - url: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-17
+    quant:
+      method: trellismx
+      components:
+        - scope: embeddings
+          method: trellismx
+          bpw: 4
+      details: TrellisMX K2/K3/K4 routed experts (brandonmusic/DeepSeek-V4.1-Flash-1017-TrellisMX-K2-Mix) with 4-bit K4 Engram tables
+    notes: 2x DGX Spark TP2; development-signed package requiring ds41-trellismx PR #161 engine build.
+
+  - url: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-WARMIND-FLARE-GB10
+    hardware: gb10
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+    techniques: [csf]
+    notes: Manually gated repo on Hugging Face; per-request DUO steering sidecar (jcartu/WARMIND-1017-Steering-Sidecar) compiled into DeepSeek-V4.1-Flash-1017 GB10 TP4 core.
+
+  - url: https://huggingface.co/kyonjova/WARMIND-1017-DUO-FLARE
+    hardware: gb10
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-17
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4 base weights with 1-bit CSF routed-expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
+    techniques: [csf]
+    notes: Universal RoCEv2 TP4 core with per-request DUO steering sidecar (jcartu/WARMIND-1017-Steering-Sidecar); text + vision, 1M context, adaptive MTP-7.

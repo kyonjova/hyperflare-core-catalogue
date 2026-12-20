@@ -1,0 +1,40 @@
+name: Inkling 2 Mini
+company: Thinking Machines
+family: Inkling
+type: llm
+base_model: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/Inkling-2-Mini-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-17
+    quant:
+      method: nvfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: NVFP4 SiTU MoE (L0-L19) with inline 16-row CSF scales, native MXFP8 (L20-L23), BF16 attention and 23-layer vision tower, NVFP4 draft head, MXFP8 draft body, FP8 Markov head, and FP8 KV cache
+    techniques: [csf]
+    notes: 1x DGX Spark TP1; text + vision, 1M context, DSpark MTP-7.
+
+  - url: https://huggingface.co/local-inference-lab/Inkling-2-Mini-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: nvfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: NVFP4 SiTU MoE (L0-L19) with inline 16-row CSF scales, native MXFP8 (L20-L23), BF16 attention and 23-layer vision tower, NVFP4 draft head, MXFP8 draft body, FP8 Markov head, and FP8 KV cache
+    techniques: [csf]
+    notes: 1x RTX PRO 6000 Blackwell 96 GB TP1; text + vision, 1M context, DSpark MTP-7.
