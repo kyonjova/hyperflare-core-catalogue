@@ -123,6 +123,7 @@ file's `base_model`, such as a fine-tune of another variant.
 | `hardware` | yes | Target hardware family from the vocabulary below, for example `gb10`, `gb202`, or `gb300`. |
 | `variant` | no | Variant id; defaults to `base`. Must name a declared variant or `base`. |
 | `tp` | yes | Tensor-parallel degree(s) the core supports, as a list of positive integers, e.g. `[2]` or `[3, 4]`. |
+| `added` | yes | ISO date (`YYYY-MM-DD`) when the core was added to the catalogue. The submission service sets it; migration backfills it. |
 | `quant.method` | yes | Primary model-weight quantization method from the vocabulary below. |
 | `quant.bpw` | no | Average bits per weight when the source states it. |
 | `quant.components` | no | Component-specific precisions; each has a `scope` and a `method` from the weight-method vocabulary, plus optional `bpw`. |
@@ -279,12 +280,14 @@ cores:
   - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md
     hardware: gb10
     tp: [3, 4]
+    added: 2026-12-20
     quant:
       method: mxfp4
     techniques: [csf]
   - url: https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10
     hardware: gb10
     tp: [2]
+    added: 2026-12-20
     quant:
       method: trellismx
       bpw: 2.35
@@ -292,12 +295,14 @@ cores:
   - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE/tree/gb10
     hardware: gb10
     tp: [2]
+    added: 2026-12-20
     quant:
       method: prq
       details: PRQ2/NRV1 hybrid with per-layer bit allocation
   - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE/tree/gb202
     hardware: gb202
     tp: [2]
+    added: 2026-12-20
     quant:
       method: prq
       details: PRQ2/NRV1 hybrid with the published GB202 recipe
@@ -305,6 +310,7 @@ cores:
     hardware: gb10
     variant: warmind-duo
     tp: [4]
+    added: 2026-12-20
     quant:
       method: mxfp4
     techniques: [csf]
@@ -368,6 +374,7 @@ Filter dimensions:
 - release;
 - variant (base or a named variant);
 - primary quantization method;
+- bits per weight (BPW), when listed;
 - techniques (QAD, CSF, and later values);
 - TP size (1, 2, 3, 4, 6, and any other declared value);
 - publisher;
@@ -375,21 +382,51 @@ Filter dimensions:
 
 Filters combine as OR within a dimension and AND across dimensions. Facet
 counts reflect the current result set. Active filters appear as removable chips
-and a clear-all control resets them. The page supports sorting by release name,
-variant, publisher, TP size, and bits per weight. It has an empty state and a
-compact layout for narrow screens.
+and a clear-all control resets them. It has an empty state and a compact layout
+for narrow screens.
 
-Filter state is stored in the query string, for example:
+### Catalogue layout
+
+Desktop and tablet use a two-column layout: a sticky left filter sidebar and a
+wider results area. The sidebar groups, in order, are hardware and architecture,
+company and model family, quantization method, BPW, techniques, type and
+variant, TP size, publisher, and host. Hardware comes first because it
+determines whether a core can run at all; company and model family come next
+because they are the main way people browse. Search sits at the top of the
+sidebar or page header. Each group is collapsible and shows result counts.
+
+Company and model family form a two-level selector: company first, with its
+families nested under it. Both remain independent filter values, so a family
+can be selected directly and a company selection includes all its families.
+BPW uses a numeric range control plus a separate "BPW not listed" option,
+because many cards have no stated value.
+
+Above the results is a toolbar with the result count, sort control, page size,
+and pagination. Pagination also appears below the grid. Sort options include
+Newly added (default), Recently updated on Hugging Face, Most downloaded, Most
+liked, Name, BPW, and TP size.
+
+One card represents one core entry. The default desktop grid is four columns by
+four rows, 16 cards per page; narrower screens use three, two, and one column.
+Page size can be 16, 32, or 48. A card shows the release name, variant, core
+publisher and repository, hardware and architecture, TP sizes, primary
+quantization method and BPW, techniques, Hub downloads and likes, and when it
+was added. Cards with `unknown` quantization are labeled as such. The card
+links to its host; a separate primary action opens the core on the host.
+
+Changing a filter or sort resets pagination to page one. Filter, sort, and page
+are stored in the query string:
 
 ```text
-/?hardware=gb10&type=llm&release=deepseek-v41-flash-1214&variant=warmind-duo&tp=4
+/?hardware=gb10&type=llm&release=deepseek-v41-flash-1214&sort=newest&page=2
 ```
 
 The page reads this state on load and updates it as filters change, so a
 filtered view is a shareable link and browser back/forward works. Each core
 links out to its host. A "Submit a core" button opens the in-page submission
 form. The default view includes every hardware target; a view restricted to one
-target is just a query string value.
+target is just a query string value. On phones the sidebar becomes a filter
+drawer or accordion, and cards use one column.
 
 Optional later additions: per-release detail pages, a comparison view, saved
 views in local storage, and a filter for component-level precision. None is
@@ -426,11 +463,40 @@ Alternatives considered:
 2. Validate each file and invariants across files.
 3. Normalize data: derive release ids, host, publisher, variant metadata, and
    facet values; emit `catalogue.json`.
-4. Build the site into a static output directory.
-5. Deploy that directory to GitHub Pages from `main` with an Actions workflow.
+4. Merge generated Hub metadata by repository identity when it is available.
+5. Build the site into a static output directory.
+6. Deploy that directory to GitHub Pages from `main` with an Actions workflow.
 
 Validation and data compilation live in scripts callable from both CI and the
 site build. The generated JSON is not committed; it is a build artifact.
+
+### Hugging Face metadata
+
+The Hugging Face Hub API exposes per-repository information that the catalogue
+can show without storing it in YAML. `GET /api/models/{publisher}/{repo}`
+returns downloads for the last month, likes, `createdAt`, `lastModified`, the
+commit SHA, `gated` and `private` flags, tags, `pipeline_tag`, `library_name`,
+`cardData` fields such as license and base model, and file information.
+`GET /api/models/{publisher}/{repo}/refs` returns branch and tag names; the
+eidonix DeepSeek PRQ repository, for example, reports `main`, `gb10`, and
+`gb202`. Public storage and safetensors metadata are also present, but they
+are not treated as authoritative for quantized cores.
+
+The site uses the repository-level values for card display and sorting:
+downloads, likes, and `lastModified` power the "Most downloaded", "Most liked",
+and "Recently updated" sorts. "Newly added" uses the curated `added` date, not
+the Hub creation date. A repository with several hardware entries repeats the
+same repository-level counts on each card; they are not per-target counts.
+Downloads are a last-month activity signal and can include automated pulls;
+they are not a quality or compatibility measure.
+
+Metadata is fetched by a scheduled workflow, not by each visitor or by every
+pull-request build. The workflow writes a generated `hub-metadata.json` keyed
+by repository identity; the site build merges it and the deploy includes it.
+The site shows the metadata's last-refresh time. Missing or restricted metadata
+leaves the fields blank and sorts those cards last. Curated fields such as
+hardware, TP, quantization, lineage, and `added` are never auto-filled from
+these tags; maintainers verify them.
 
 ## Submission and approval
 
@@ -563,6 +629,9 @@ and the site build share one definition.
   architecture for the architecture filter.
 - `url` and `base_model` are valid URLs whose hosts are allowed; a core URL
   parses into host, publisher, and repo.
+- `added` is a valid ISO date. New submissions receive it from the submission
+  service; migrated entries use the date first seen in git history, or the
+  migration date when that cannot be recovered.
 - Variant ids are slugs; `base` is reserved; core `variant` references an
   existing variant or defaults to `base`; variant `base_model` URLs are valid.
 - `quant.method` is in the vocabulary; `mixed` and `other` require `details`;
@@ -582,7 +651,9 @@ filter tests run in CI.
 ## Migration
 
 1. Create the release files listed above and move every current core into the
-   appropriate file with its variant and `hardware: gb10`.
+   appropriate file with its variant and `hardware: gb10`. Backfill `added`
+   from the date the core first appeared in git history; use the migration date
+   when that cannot be recovered.
 2. Verify lineage, primary quantization method, component precisions, and
    techniques from each core's model card. Use `unknown` where the card is
    silent; do not infer a method from the runtime name. QAD and CSF go in
