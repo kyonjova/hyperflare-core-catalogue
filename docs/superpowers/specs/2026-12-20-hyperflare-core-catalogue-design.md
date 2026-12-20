@@ -10,8 +10,7 @@ single README list. This design moves the catalogue into per-model YAML files,
 serves a static GitHub Pages site over that data, and accepts new cores
 through GitHub with maintainer approval before publication.
 
-The repository and site are renamed from `hyperflare-gb10-core-catalogue` to
-`hyperflare-core-catalogue`; the expected Pages URL is
+The repository is `hyperflare-core-catalogue`; the expected Pages URL is
 `https://kyonjova.github.io/hyperflare-core-catalogue/` unless a custom domain
 is configured.
 
@@ -665,10 +664,8 @@ filter tests run in CI.
 4. Add schema, validation scripts, the site, the submission service and form,
    and the link-health workflow; wire validation and deploy workflows.
 5. Enable GitHub Pages, branch protection, and required checks.
-6. Rename the repository to `hyperflare-core-catalogue` and update the Pages
-   URL and links.
-7. Rewrite the README and add the contribution guide.
-8. Resolve the failing NemoChonk Flash link and open the submission path.
+6. Rewrite the README and add the contribution guide.
+7. Resolve the failing NemoChonk Flash link and open the submission path.
 
 ## Open questions
 
