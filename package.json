@@ -9,6 +9,8 @@
   "scripts": {
     "validate": "tsx scripts/validate.ts",
     "build:data": "tsx scripts/build-data.ts",
+    "fetch:hub": "tsx scripts/fetch-hub-metadata.ts",
+    "check:links": "tsx scripts/check-changed-links.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
