@@ -1,0 +1,105 @@
+import type {
+  ComponentScope,
+  HardwareId,
+  PrecisionMethod,
+  ReleaseType,
+  TechniqueId,
+} from "./vocab.js";
+
+export interface VariantEntry {
+  name: string;
+  base_model?: string;
+}
+
+export interface QuantComponent {
+  scope: ComponentScope;
+  method: PrecisionMethod;
+  bpw?: number;
+}
+
+export interface QuantInfo {
+  method: PrecisionMethod;
+  bpw?: number;
+  components?: QuantComponent[];
+  details?: string;
+}
+
+export interface CoreEntry {
+  url: string;
+  hardware: HardwareId;
+  build?: string;
+  variant?: string;
+  tp: number[];
+  added: string;
+  quant: QuantInfo;
+  techniques?: TechniqueId[];
+  notes?: string;
+}
+
+export interface ReleaseFile {
+  name: string;
+  company: string;
+  family: string;
+  type: ReleaseType;
+  base_model: string;
+  variants?: Record<string, VariantEntry>;
+  cores: CoreEntry[];
+}
+
+export type LinkHealthStatus = "ok" | "missing" | "restricted" | "error";
+
+export interface HubRepoMetadata {
+  downloads?: number;
+  likes?: number;
+  lastModified?: string;
+  gated?: boolean;
+  health: LinkHealthStatus;
+  errorCount: number;
+  checkedAt: string;
+}
+
+export interface NormalizedCore {
+  id: string;
+  repoKey: string;
+  releaseId: string;
+  releaseName: string;
+  company: string;
+  companySlug: string;
+  family: string;
+  type: ReleaseType;
+  baseModel: string;
+  variantId: string;
+  variantName: string | null;
+  variantBaseModel: string | null;
+  isDerivative: boolean;
+  url: string;
+  host: string;
+  publisher: string;
+  repo: string;
+  repoFullName: string;
+  explicitRefPath: string | null;
+  hardware: HardwareId;
+  hardwareDisplay: string;
+  architecture: string;
+  hardwareAliases: readonly string[];
+  build: string | null;
+  tp: number[];
+  added: string;
+  quant: QuantInfo;
+  techniques: TechniqueId[];
+  notes: string | null;
+  searchText: string;
+  hub?: HubRepoMetadata;
+}
+
+export interface CatalogueData {
+  generatedAt: string;
+  hubRefreshedAt: string | null;
+  cores: NormalizedCore[];
+}
+
+export interface ValidationIssue {
+  file: string;
+  field: string;
+  message: string;
+}
