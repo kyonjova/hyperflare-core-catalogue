@@ -1,0 +1,294 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeFacetCounts,
+  DEFAULT_FILTER_STATE,
+  filterCores,
+  sortCores,
+  type FilterState,
+} from "../src/lib/filter.js";
+import type { NormalizedCore } from "../src/lib/types.js";
+
+function makeCore(overrides: Partial<NormalizedCore>): NormalizedCore {
+  return {
+    id: "huggingface:pub/repo:gb10:",
+    repoKey: "huggingface:pub/repo",
+    releaseId: "deepseek-v4-1-flash-1214",
+    releaseName: "DeepSeek V4.1 Flash 1214",
+    company: "DeepSeek",
+    companySlug: "deepseek",
+    family: "DeepSeek",
+    type: "llm",
+    baseModel: "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    variantId: "base",
+    variantName: null,
+    variantBaseModel: null,
+    isDerivative: false,
+    url: "https://huggingface.co/pub/repo",
+    host: "huggingface",
+    publisher: "pub",
+    repo: "repo",
+    repoFullName: "pub/repo",
+    explicitRefPath: null,
+    hardware: "gb10",
+    hardwareDisplay: "GB10",
+    architecture: "SM121",
+    hardwareAliases: ["DGX Spark", "Spark"],
+    build: null,
+    tp: [2],
+    added: "2026-12-20",
+    quant: { method: "mxfp4" },
+    techniques: [],
+    notes: null,
+    searchText: "deepseek v4.1 flash 1214 deepseek pub repo gb10 sm121 dgx spark mxfp4",
+    ...overrides,
+  };
+}
+
+const sampleCores: NormalizedCore[] = [
+  makeCore({
+    id: "1",
+    hardware: "gb10",
+    tp: [3, 4],
+    added: "2026-12-20",
+    quant: { method: "mxfp4" },
+    techniques: ["csf"],
+    hub: {
+      downloads: 500,
+      likes: 20,
+      lastModified: "2026-12-19T00:00:00Z",
+      health: "ok",
+      errorCount: 0,
+      checkedAt: "2026-12-20T00:00:00Z",
+    },
+  }),
+  makeCore({
+    id: "2",
+    hardware: "gb202",
+    hardwareDisplay: "GB202",
+    architecture: "SM120",
+    hardwareAliases: ["RTX 5090"],
+    tp: [2],
+    added: "2026-12-20",
+    quant: { method: "trellismx", bpw: 2.35 },
+    techniques: ["qad", "csf"],
+    searchText: "deepseek v4.1 flash 1214 trellismx rtx 5090 gb202 sm120 qad csf",
+    hub: {
+      downloads: 1200,
+      likes: 50,
+      lastModified: "2026-12-20T00:00:00Z",
+      health: "ok",
+      errorCount: 0,
+      checkedAt: "2026-12-20T00:00:00Z",
+    },
+  }),
+  makeCore({
+    id: "3",
+    releaseId: "qwen-image-2-1",
+    releaseName: "Qwen Image 2.1",
+    company: "Qwen",
+    companySlug: "qwen",
+    family: "Qwen Image",
+    type: "diffusion",
+    variantId: "turbo",
+    variantName: "Qwen Image 2.1 Turbo",
+    isDerivative: true,
+    publisher: "other-pub",
+    repo: "qwen-image-flare",
+    repoFullName: "other-pub/qwen-image-flare",
+    hardware: "gb10",
+    tp: [1],
+    added: "2026-12-18",
+    quant: { method: "fp8" },
+    searchText: "qwen image 2.1 turbo qwen gb10 sm121 dgx spark fp8",
+  }),
+];
+
+describe("filterCores and computeFacetCounts", () => {
+  it("returns all cores with default filter state", () => {
+    expect(filterCores(sampleCores, DEFAULT_FILTER_STATE).map((c) => c.id)).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+  });
+
+  it("combines OR within a dimension and AND across dimensions", () => {
+    const state: FilterState = {
+      ...DEFAULT_FILTER_STATE,
+      hardware: ["gb10", "gb202"],
+      techniques: ["qad"],
+    };
+    expect(filterCores(sampleCores, state).map((c) => c.id)).toEqual(["2"]);
+  });
+
+  it("filters across type, architecture, tp, company, family, release, publisher, quant, lineage, variant, and host", () => {
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, type: "diffusion" }).map((c) => c.id),
+    ).toEqual(["3"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, architecture: ["SM120"] }).map(
+        (c) => c.id,
+      ),
+    ).toEqual(["2"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, tp: [4] }).map((c) => c.id),
+    ).toEqual(["1"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, company: ["Qwen"] }).map((c) => c.id),
+    ).toEqual(["3"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, family: ["DeepSeek"] }).map((c) => c.id),
+    ).toEqual(["1", "2"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, release: ["qwen-image-2-1"] }).map(
+        (c) => c.id,
+      ),
+    ).toEqual(["3"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, publisher: ["other-pub"] }).map(
+        (c) => c.id,
+      ),
+    ).toEqual(["3"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, quant: ["fp8", "mxfp4"] }).map(
+        (c) => c.id,
+      ),
+    ).toEqual(["1", "3"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, lineage: ["derivative"] }).map(
+        (c) => c.id,
+      ),
+    ).toEqual(["3"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, lineage: ["base"] }).map((c) => c.id),
+    ).toEqual(["1", "2"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, variant: ["turbo"] }).map((c) => c.id),
+    ).toEqual(["3"]);
+
+    expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, host: ["huggingface"] }).map((c) => c.id),
+    ).toEqual(["1", "2", "3"]);
+  });
+
+  it("computes disjunctive facet counts so sibling hardware options stay visible", () => {
+    const state: FilterState = { ...DEFAULT_FILTER_STATE, hardware: ["gb10"] };
+    const counts = computeFacetCounts(sampleCores, state);
+    expect(counts.hardware.gb10).toBe(2);
+    expect(counts.hardware.gb202).toBe(1);
+    expect(counts.type.llm).toBe(1);
+    expect(counts.type.diffusion).toBe(1);
+    expect(counts.tp[1]).toBe(1);
+    expect(counts.tp[3]).toBe(1);
+    expect(counts.tp[4]).toBe(1);
+    expect(counts.tp[2]).toBeUndefined();
+    expect(counts.lineage.base).toBe(1);
+    expect(counts.lineage.derivative).toBe(1);
+    expect(counts.techniques.csf).toBe(1);
+    expect(counts.techniques.qad).toBeUndefined();
+  });
+
+  it("supports tokenized AND search across hardware aliases and quant methods", () => {
+    const state: FilterState = { ...DEFAULT_FILTER_STATE, query: "  5090   TRELLISMX  " };
+    expect(filterCores(sampleCores, state).map((c) => c.id)).toEqual(["2"]);
+
+    const noMatch: FilterState = { ...DEFAULT_FILTER_STATE, query: "5090 fp8" };
+    expect(filterCores(sampleCores, noMatch)).toEqual([]);
+  });
+
+  it("filters BPW range and honors includeUnlistedBpw", () => {
+    const rangeOnly: FilterState = {
+      ...DEFAULT_FILTER_STATE,
+      bpwMin: 2.0,
+      bpwMax: 3.0,
+      includeUnlistedBpw: false,
+    };
+    expect(filterCores(sampleCores, rangeOnly).map((c) => c.id)).toEqual(["2"]);
+
+    const rangePlusUnlisted: FilterState = {
+      ...rangeOnly,
+      includeUnlistedBpw: true,
+    };
+    expect(filterCores(sampleCores, rangePlusUnlisted).map((c) => c.id)).toEqual(["1", "2", "3"]);
+
+    const outOfRangePlusUnlisted: FilterState = {
+      ...DEFAULT_FILTER_STATE,
+      bpwMin: 4.0,
+      bpwMax: null,
+      includeUnlistedBpw: true,
+    };
+    expect(filterCores(sampleCores, outOfRangePlusUnlisted).map((c) => c.id)).toEqual(["1", "3"]);
+
+    const noBoundsUnlistedFalse: FilterState = {
+      ...DEFAULT_FILTER_STATE,
+      bpwMin: null,
+      bpwMax: null,
+      includeUnlistedBpw: false,
+    };
+    expect(filterCores(sampleCores, noBoundsUnlistedFalse).map((c) => c.id)).toEqual([
+      "1",
+      "2",
+      "3",
+    ]);
+  });
+});
+
+describe("sortCores", () => {
+  it("sorts newly added with downloads tie-breaker and puts missing Hub metadata last", () => {
+    expect(sortCores(sampleCores, "newest").map((c) => c.id)).toEqual(["2", "1", "3"]);
+    expect(sortCores(sampleCores, "downloads").map((c) => c.id)).toEqual(["2", "1", "3"]);
+    expect(sortCores(sampleCores, "name").map((c) => c.id)).toEqual(["1", "2", "3"]);
+  });
+
+  it("supports updated and likes sort modes with missing Hub metadata last", () => {
+    const extraCores: NormalizedCore[] = [
+      makeCore({
+        id: "a",
+        releaseName: "Alpha",
+        hub: {
+          downloads: 10,
+          likes: 100,
+          lastModified: "2026-12-18T12:00:00Z",
+          health: "ok",
+          errorCount: 0,
+          checkedAt: "2026-12-20T00:00:00Z",
+        },
+      }),
+      makeCore({
+        id: "b",
+        releaseName: "Beta",
+        hub: {
+          downloads: 999,
+          likes: 5,
+          lastModified: "2026-12-20T12:00:00Z",
+          health: "ok",
+          errorCount: 0,
+          checkedAt: "2026-12-20T00:00:00Z",
+        },
+      }),
+      makeCore({
+        id: "c",
+        releaseName: "Gamma",
+      }),
+    ];
+
+    expect(sortCores(extraCores, "updated").map((c) => c.id)).toEqual(["b", "a", "c"]);
+    expect(sortCores(extraCores, "likes").map((c) => c.id)).toEqual(["a", "b", "c"]);
+  });
+
+  it("does not mutate the input array", () => {
+    const snapshot = sampleCores.map((c) => c.id);
+    sortCores(sampleCores, "downloads");
+    expect(sampleCores.map((c) => c.id)).toEqual(snapshot);
+  });
+});
