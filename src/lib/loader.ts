@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { resolveCoreHubMetadata } from "./hub.js";
 import { validateCatalogueFiles, type RawCatalogueFileInput } from "./schema.js";
 import type {
   CatalogueData,
@@ -153,10 +154,10 @@ export function loadCatalogue(
           searchText: searchParts.filter(Boolean).join(" ").toLowerCase(),
         };
 
-        const hub = Object.hasOwn(hubMetadataMap, parsed.repoKey)
-          ? hubMetadataMap[parsed.repoKey]
-          : undefined;
-        if (hub) normalized.hub = hub;
+        if (Object.hasOwn(hubMetadataMap, parsed.repoKey)) {
+          const hub = hubMetadataMap[parsed.repoKey];
+          if (hub) normalized.hub = resolveCoreHubMetadata(hub, parsed.explicitRefPath);
+        }
 
         cores.push(normalized);
       }

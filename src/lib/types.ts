@@ -56,6 +56,12 @@ export interface HubRepoMetadata {
   health: LinkHealthStatus;
   errorCount: number;
   checkedAt: string;
+  refs?: string[];
+}
+
+export interface HubMetadataFile {
+  refreshedAt: string;
+  repos: Record<string, HubRepoMetadata>;
 }
 
 export interface NormalizedCore {

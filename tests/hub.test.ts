@@ -1,0 +1,300 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import {
+  fetchAllHubMetadata,
+  fetchLiveFallbackMetadata,
+  matchesAnyRef,
+  type FetchLike,
+} from "../src/lib/hub.js";
+import { loadCatalogue } from "../src/lib/loader.js";
+import type { HubMetadataFile, HubRepoMetadata, NormalizedCore } from "../src/lib/types.js";
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+function makeCore(overrides: Partial<NormalizedCore> = {}): NormalizedCore {
+  return {
+    id: "huggingface:org/model:gb10:",
+    repoKey: "huggingface:org/model",
+    releaseId: "model",
+    releaseName: "Model",
+    company: "Org",
+    companySlug: "org",
+    family: "Model",
+    type: "llm",
+    baseModel: "https://huggingface.co/org/base",
+    variantId: "base",
+    variantName: null,
+    variantBaseModel: null,
+    isDerivative: false,
+    url: "https://huggingface.co/org/model",
+    host: "huggingface",
+    publisher: "org",
+    repo: "model",
+    repoFullName: "org/model",
+    explicitRefPath: null,
+    hardware: "gb10",
+    hardwareDisplay: "GB10",
+    architecture: "SM121",
+    hardwareAliases: ["DGX Spark"],
+    build: null,
+    tp: [1],
+    added: "2026-12-20",
+    quant: { method: "fp8" },
+    techniques: [],
+    notes: null,
+    searchText: "model",
+    ...overrides,
+  };
+}
+
+describe("matchesAnyRef", () => {
+  it("matches exact branches, file paths under a branch, and slashed branch names", () => {
+    const refs = ["main", "gb10", "releases/gb202"];
+    expect(matchesAnyRef("gb10", refs)).toBe(true);
+    expect(matchesAnyRef("gb10/README.md", refs)).toBe(true);
+    expect(matchesAnyRef("releases/gb202", refs)).toBe(true);
+    expect(matchesAnyRef("releases/gb202/README.md", refs)).toBe(true);
+    expect(matchesAnyRef("gb10-tp2", refs)).toBe(false);
+    expect(matchesAnyRef("gb300", refs)).toBe(false);
+  });
+});
+
+describe("fetchAllHubMetadata", () => {
+  it("fetches repo metadata once per unique repo and only queries /refs when an explicit ref exists", async () => {
+    const calls: string[] = [];
+    const fakeFetch: FetchLike = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url === "https://huggingface.co/api/models/org/model") {
+        return jsonResponse({
+          downloads: 420,
+          likes: 15,
+          lastModified: "2026-12-19T12:00:00.000Z",
+          gated: false,
+        });
+      }
+      if (url === "https://huggingface.co/api/models/org/model/refs") {
+        return jsonResponse({
+          branches: [{ name: "main" }, { name: "gb10" }],
+          tags: [{ name: "v1" }],
+        });
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const cores = [
+      makeCore({ id: "1", explicitRefPath: "gb10/README.md" }),
+      makeCore({ id: "2", hardware: "gb202", explicitRefPath: "gb202" }),
+    ];
+
+    const result = await fetchAllHubMetadata(cores, {
+      fetchImpl: fakeFetch,
+      now: "2026-12-20T00:00:00.000Z",
+    });
+
+    expect(calls).toEqual([
+      "https://huggingface.co/api/models/org/model",
+      "https://huggingface.co/api/models/org/model/refs",
+    ]);
+    expect(result.repos["huggingface:org/model"]).toEqual({
+      downloads: 420,
+      likes: 15,
+      lastModified: "2026-12-19T12:00:00.000Z",
+      gated: false,
+      health: "ok",
+      errorCount: 0,
+      checkedAt: "2026-12-20T00:00:00.000Z",
+      refs: ["main", "gb10", "v1"],
+    });
+  });
+
+  it("classifies 404 as missing, 401/403 as restricted, and gated strings as restricted with stats", async () => {
+    const fakeFetch: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/org/gone")) return new Response("missing", { status: 404 });
+      if (url.endsWith("/org/private")) return new Response("unauth", { status: 401 });
+      if (url.endsWith("/org/gated")) {
+        return jsonResponse({
+          downloads: 99,
+          likes: 7,
+          lastModified: "2026-12-18T00:00:00Z",
+          gated: "manual",
+        });
+      }
+      return new Response("unexpected", { status: 500 });
+    };
+
+    const cores = [
+      makeCore({ id: "1", repoKey: "huggingface:org/gone", repo: "gone", repoFullName: "org/gone" }),
+      makeCore({
+        id: "2",
+        repoKey: "huggingface:org/private",
+        repo: "private",
+        repoFullName: "org/private",
+      }),
+      makeCore({
+        id: "3",
+        repoKey: "huggingface:org/gated",
+        repo: "gated",
+        repoFullName: "org/gated",
+      }),
+    ];
+
+    const result = await fetchAllHubMetadata(cores, {
+      fetchImpl: fakeFetch,
+      now: "2026-12-20T00:00:00.000Z",
+    });
+
+    expect(result.repos["huggingface:org/gone"]?.health).toBe("missing");
+    expect(result.repos["huggingface:org/private"]?.health).toBe("restricted");
+    expect(result.repos["huggingface:org/gated"]).toMatchObject({
+      health: "restricted",
+      gated: true,
+      downloads: 99,
+      likes: 7,
+      errorCount: 0,
+    });
+  });
+
+  it("preserves fallback metadata and increments errorCount on 5xx/network errors, resetting on recovery", async () => {
+    const previous: Record<string, HubRepoMetadata> = {
+      "huggingface:org/flaky": {
+        downloads: 300,
+        likes: 10,
+        lastModified: "2026-12-15T00:00:00Z",
+        gated: false,
+        health: "ok",
+        errorCount: 1,
+        checkedAt: "2026-12-19T00:00:00Z",
+        refs: ["main", "gb10"],
+      },
+    };
+
+    const failingFetch: FetchLike = async () => new Response("server error", { status: 503 });
+    const core = makeCore({
+      repoKey: "huggingface:org/flaky",
+      repo: "flaky",
+      repoFullName: "org/flaky",
+      explicitRefPath: "gb10",
+    });
+
+    const failed = await fetchAllHubMetadata([core], {
+      fetchImpl: failingFetch,
+      fallbackRepos: previous,
+      now: "2026-12-20T00:00:00Z",
+    });
+
+    expect(failed.repos["huggingface:org/flaky"]).toEqual({
+      downloads: 300,
+      likes: 10,
+      lastModified: "2026-12-15T00:00:00Z",
+      gated: false,
+      health: "error",
+      errorCount: 2,
+      checkedAt: "2026-12-20T00:00:00Z",
+      refs: ["main", "gb10"],
+    });
+
+    const recoveringFetch: FetchLike = async (input) => {
+      const url = String(input);
+      if (url.endsWith("/refs"))
+        return jsonResponse({ branches: [{ name: "main" }, { name: "gb10" }] });
+      return jsonResponse({
+        downloads: 350,
+        likes: 12,
+        lastModified: "2026-12-20T00:00:00Z",
+        gated: false,
+      });
+    };
+
+    const recovered = await fetchAllHubMetadata([core], {
+      fetchImpl: recoveringFetch,
+      fallbackRepos: failed.repos,
+      now: "2026-12-21T00:00:00Z",
+    });
+
+    expect(recovered.repos["huggingface:org/flaky"]).toMatchObject({
+      downloads: 350,
+      health: "ok",
+      errorCount: 0,
+    });
+  });
+
+  it("handles missing or unreachable live fallback JSON gracefully", async () => {
+    const missingFetch: FetchLike = async () => new Response("not found", { status: 404 });
+    expect(
+      await fetchLiveFallbackMetadata("https://example.com/hub-metadata.json", missingFetch),
+    ).toEqual({});
+
+    const validFile: HubMetadataFile = {
+      refreshedAt: "2026-12-19T00:00:00Z",
+      repos: {
+        "huggingface:a/b": { health: "ok", errorCount: 0, checkedAt: "2026-12-19T00:00:00Z" },
+      },
+    };
+    const okFetch: FetchLike = async () => jsonResponse(validFile);
+    expect(
+      await fetchLiveFallbackMetadata("https://example.com/hub-metadata.json", okFetch),
+    ).toEqual(validFile.repos);
+  });
+});
+
+describe("loadCatalogue per-branch health resolution", () => {
+  it("marks only the entry whose referenced branch is absent from hub.refs as missing", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hf-branch-health-"));
+    try {
+      fs.mkdirSync(path.join(tmpDir, "org"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpDir, "org", "test-model.yml"),
+        `name: Test Model
+company: Org
+family: Test
+type: llm
+base_model: https://huggingface.co/org/base
+cores:
+  - url: https://huggingface.co/org/repo/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: fp8
+  - url: https://huggingface.co/org/repo/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: fp8
+`,
+      );
+
+      const hubMap: Record<string, HubRepoMetadata> = {
+        "huggingface:org/repo": {
+          downloads: 100,
+          likes: 5,
+          lastModified: "2026-12-20T00:00:00Z",
+          gated: false,
+          health: "ok",
+          errorCount: 0,
+          checkedAt: "2026-12-20T00:00:00Z",
+          refs: ["main", "gb10"],
+        },
+      };
+
+      const { catalogue, issues } = loadCatalogue(tmpDir, hubMap, "2026-12-20T00:00:00Z");
+      expect(issues).toEqual([]);
+      const gb10 = catalogue.cores.find((c) => c.hardware === "gb10");
+      const gb202 = catalogue.cores.find((c) => c.hardware === "gb202");
+      expect(gb10?.hub?.health).toBe("ok");
+      expect(gb202?.hub?.health).toBe("missing");
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
