@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import {
+  coreIdentityKey,
+  coreRepoHardwareKey,
+  parseBaseModelUrl,
+  parseCoreUrl,
+} from "../src/lib/url.js";
+
+describe("parseCoreUrl", () => {
+  it("parses bare Hugging Face repository URLs", () => {
+    const parsed = parseCoreUrl("https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-FLARE");
+    expect(parsed).toEqual({
+      ok: true,
+      host: "huggingface",
+      hostname: "huggingface.co",
+      publisher: "kyonjova",
+      repo: "DeepSeek-V4.1-Flash-1214-FLARE",
+      repoKey: "huggingface:kyonjova/deepseek-v4.1-flash-1214-flare",
+      explicitRefPath: null,
+    });
+  });
+
+  it("extracts explicit ref paths from /tree/ and /blob/ URLs including slashed branches", () => {
+    const blob = parseCoreUrl(
+      "https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md?foo=1#top",
+    );
+    expect(blob.ok).toBe(true);
+    if (blob.ok) {
+      expect(blob.publisher).toBe("local-inference-lab");
+      expect(blob.repo).toBe("DeepSeek-V4.1-Flash-1214-FLARE");
+      expect(blob.explicitRefPath).toBe("gb10/README.md");
+    }
+
+    const tree = parseCoreUrl(
+      "https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE/tree/releases/gb202",
+    );
+    expect(tree.ok).toBe(true);
+    if (tree.ok) {
+      expect(tree.explicitRefPath).toBe("releases/gb202");
+    }
+  });
+
+  it("rejects non-https, disallowed hosts, and incomplete repo URLs", () => {
+    expect(parseCoreUrl("http://huggingface.co/org/repo").ok).toBe(false);
+    expect(parseCoreUrl("https://modelscope.cn/org/repo").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/only-org").ok).toBe(false);
+    expect(parseCoreUrl("not-a-url").ok).toBe(false);
+  });
+});
+
+describe("identity keys", () => {
+  it("normalizes case and distinguishes hardware and build discriminator", () => {
+    const a = coreIdentityKey("huggingface", "Eidonix", "My-Repo", "gb10");
+    const b = coreIdentityKey("huggingface", "eidonix", "my-repo", "gb10");
+    const c = coreIdentityKey("huggingface", "eidonix", "my-repo", "gb202");
+    const d = coreIdentityKey("huggingface", "eidonix", "my-repo", "gb10", "tp2-nvfp4");
+
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+    expect(a).not.toBe(d);
+    expect(coreRepoHardwareKey("huggingface", "Eidonix", "My-Repo", "gb10")).toBe(
+      "huggingface:eidonix/my-repo:gb10",
+    );
+  });
+});
+
+describe("parseBaseModelUrl", () => {
+  it("accepts valid Hugging Face base model URLs and rejects others", () => {
+    expect(parseBaseModelUrl("https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214").ok).toBe(true);
+    expect(parseBaseModelUrl("https://example.com/org/model").ok).toBe(false);
+  });
+});
