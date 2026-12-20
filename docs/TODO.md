@@ -26,12 +26,12 @@ Tracking implementation milestones and optional future enhancements derived from
   - [x] Validate folder/file slug format, global `{release}` uniqueness, variant references, vocabularies, and `details` requirements (`mixed`, `other`, `scope: other`).
   - [x] Enforce duplicate identity `(host, publisher, repo, hardware, build ?? "")` and require distinct non-empty `build` slugs whenever a `(host, publisher, repo, hardware)` tuple has 2+ entries.
   - [x] Write unit tests + valid/invalid fixtures covering URL parsing, normalization, duplicates, variants, components, techniques, hardware mapping, and disjunctive filtering.
-- [ ] Build unified Hugging Face metadata + link-health fetch script:
-  - [ ] Fetch currently published `hub-metadata.json` from the live GitHub Pages URL as a fallback cache.
-  - [ ] Query `GET /api/models/{publisher}/{repo}` unauthenticated once per unique repo, plus `/refs` when a core URL explicitly names `/tree/<rev>` or `/blob/<rev>/...` (matching refs cleanly even with slashes in branch names).
-  - [ ] Compute link-health status (`ok`, `missing`, `restricted` for 401/403 or `gated: true`, `error` for timeout/5xx with `error_count` persistence so warning badges only show at `error_count >= 2`).
+- [x] Build unified Hugging Face metadata + link-health fetch script:
+  - [x] Fetch currently published `hub-metadata.json` from the live GitHub Pages URL as a fallback cache.
+  - [x] Query `GET /api/models/{publisher}/{repo}` unauthenticated once per unique repo, plus `/refs` when a core URL explicitly names `/tree/<rev>` or `/blob/<rev>/...` (matching refs cleanly even with slashes in branch names).
+  - [x] Compute link-health status (`ok`, `missing`, `restricted` for 401/403 or `gated: true`, `error` for timeout/5xx with `error_count` persistence so warning badges only show at `error_count >= 2`).
 - [ ] Configure GitHub Actions workflows:
-  - [ ] `ci.yml`: run schema validation, unit tests, and advisory link-health check on changed cores for every PR (no secrets; safe on forks).
+  - [x] `ci.yml`: run schema validation, unit tests, and advisory link-health check on changed cores for every PR (no secrets; safe on forks).
   - [ ] `deploy.yml`: unified workflow on `push` to `main`, daily `schedule`, and `workflow_dispatch` — validate, fetch HF metadata + link health, build Astro, publish `hub-metadata.json` alongside static assets, and deploy to GitHub Pages.
 
 ## Phase 3: Static Site (Astro + Svelte Island)
