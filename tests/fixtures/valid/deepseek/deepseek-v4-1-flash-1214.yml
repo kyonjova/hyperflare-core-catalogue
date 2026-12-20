@@ -1,0 +1,30 @@
+name: DeepSeek V4.1 Flash 1214
+company: DeepSeek
+family: DeepSeek
+type: llm
+base_model: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+
+variants:
+  warmind-duo:
+    name: Warmind Duo 1214
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md
+    hardware: gb10
+    tp: [3, 4]
+    added: 2026-12-20
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+    techniques: [csf]
+  - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-19
+    quant:
+      method: prq
+      bpw: 2.5
+      details: PRQ2/NRV1 hybrid

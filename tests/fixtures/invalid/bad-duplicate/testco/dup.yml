@@ -1,0 +1,18 @@
+name: Duplicate Model
+company: TestCo
+family: Test
+type: llm
+base_model: https://huggingface.co/test/model
+cores:
+  - url: https://huggingface.co/test/model-flare
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: fp8
+  - url: https://huggingface.co/test/model-flare/tree/main
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-20
+    quant:
+      method: fp4
