@@ -1,0 +1,177 @@
+# Contributing to Hyperflare Core Catalogue
+
+Thank you for helping keep the Hyperflare Core Catalogue accurate and up to date!
+
+All catalogue entries live as YAML files under `cores/` and are reviewed by maintainers via pull request before publication.
+
+## Ways to Submit a Core
+
+1. **Web Submission Form (recommended once the site is live)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds for the same release at once, and opens a prefilled GitHub Issue that automatically turns into a pull request.
+2. **Direct Pull Request**: Edit an existing file under `cores/{company}/{release}.yml` (or add a new release file) and open a pull request directly against `main`.
+
+## Directory Layout & Naming
+
+```text
+cores/
+  deepseek/
+    deepseek-v4-1-flash-1214.yml
+  google/
+    gemma-4-31b-it.yml
+  qwen/
+    qwen-image-2-1.yml
+```
+
+- **Path format**: `cores/{company}/{release}.yml`.
+- **Slugs**: Lowercase letters, digits, and hyphens only. Replace dots in version numbers with hyphens (e.g. `4.1` → `4-1`, `3.8` → `3-8`).
+- **One file per upstream base-model release**: Fine-tunes, steering sidecars, and derivatives (such as Warmind, Artemis, Spectre, or Turbo checkpoints) belong in the base release file under `variants`, not as separate release files.
+- **Release ID uniqueness**: The filename without `.yml` is the release ID and must be unique across the entire `cores/` tree.
+
+## YAML Schema Reference
+
+### Release file fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `name` | yes | Display name of the upstream model release. |
+| `company` | yes | Organization that published the upstream base model. |
+| `family` | yes | Model family label used for grouping and display. |
+| `type` | yes | `llm` or `diffusion`. |
+| `base_model` | yes | Hugging Face URL of the upstream base-model repository. |
+| `variants` | no | Map of `<variant-slug>` → `{ name, base_model? }`. `base` is implicit and reserved. Use variant `base_model` when a variant derives from another checkpoint (e.g. a fine-tune of another variant). |
+| `cores` | yes | Non-empty list of core entries. |
+
+### Core entry fields
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `url` | yes | Canonical Hugging Face link provided by the publisher (repo root, `/tree/<rev>`, or `/blob/<rev>/README.md`). Do not invent a branch URL that does not exist. |
+| `hardware` | yes | Target GPU die from the hardware vocabulary (`gb10`, `gb202`, `gb300`, etc.). Must come from the core's documentation, not guessed from branch/repo names. |
+| `build` | no | Optional lowercase slug distinguishing multiple builds in the **same repository for the same `hardware`** (e.g. `tp2-trellismx` vs `tp4-mxfp4`, or `nvfp4` vs `fp8`). Omit when a repo has only one build for that die. |
+| `variant` | no | Variant slug declared in `variants`, or omit for `base`. |
+| `tp` | yes | Non-empty list of distinct positive integers (e.g. `[2]`, `[3, 4]`, `[8]`, `[16]`). All TP sizes on one entry must share the exact same `hardware`, `variant`, and `quant` recipe. |
+| `added` | yes | ISO date string `YYYY-MM-DD` (quote or format cleanly; must be a valid calendar date). |
+| `quant.method` | yes | Primary weight precision/quantization method from the vocabulary below. Use `unknown` when the model card does not establish it—never guess from repo names. |
+| `quant.bpw` | no | Positive number when the core's documentation explicitly states average bits per weight. |
+| `quant.components` | no | List of `{ scope, method, bpw? }` for component precisions that differ from `quant.method`. |
+| `quant.details` | no | Recipe notes. **Required** when `quant.method` is `mixed` or `other`, or when a component uses `scope: other`. |
+| `techniques` | no | List of non-quantization techniques from the vocabulary below (e.g. `[qad, csf]`). |
+| `notes` | no | Short factual note about the core. |
+
+### Duplicate identity rule
+
+Each core is uniquely identified by `(host, publisher, repo, hardware, build ?? "")` (case-insensitive, ignoring URL path/revision).
+
+- Multiple hardware targets in one repo → separate entries (one per `hardware`).
+- Multiple TP sizes sharing the same hardware, variant, and quant → one entry with `tp: [3, 4]`.
+- Multiple distinct builds for the **same** hardware in one repo (e.g. different quants or TP-specific quant recipes) → separate entries where **every** entry in that group specifies a unique non-empty `build` slug.
+
+## Vocabularies
+
+### Hardware targets
+
+| Value | Display | Architecture | Common aliases |
+| --- | --- | --- | --- |
+| `gb10` | GB10 | SM121 | DGX Spark, Spark |
+| `gb202` | GB202 | SM120 | RTX 5090, RTX Pro 6000 |
+| `gb300` | GB300 | SM103 | B300 |
+
+### Precision / quantization methods (`quant.method` and `quant.components[].method`)
+
+| Value | Meaning |
+| --- | --- |
+| `fp32` | Full-precision FP32 (primarily for components such as routers/norms). |
+| `bf16` | Unquantized BF16 precision. |
+| `fp16` | Unquantized FP16 precision (common in diffusion VAEs/text encoders). |
+| `bf12` | BF12 (12-bit float) precision. |
+| `fp8` | FP8 weights/cache, unscaled or generically reported. |
+| `mxfp8` | MXFP8 block-scaled FP8 weights. |
+| `int8` | 8-bit integer quantization. |
+| `fp4` | Generic FP4 when the specific scheme is not established. |
+| `mxfp4` | MXFP4 block-scaled FP4 weights. |
+| `nvfp4` | NVIDIA FP4 block-scaled weights. |
+| `int4` | 4-bit integer quantization. |
+| `exl3` | EXL3 quantization. |
+| `trellismx` | TrellisMX quantization. |
+| `prq` | PRQ family (e.g. PRQ2/NRV1). |
+| `mixed` | Multiple weight encodings with no single bulk method (`quant.details` required). |
+| `other` | Method not yet in the vocabulary (`quant.details` required; consider extending the vocabulary via PR). |
+| `unknown` | Not established by publisher documentation. |
+
+**Not quantization methods**: `flare`, `hyperflare`, hardware/SM names (`gb10`, `sm121`), TP ranks (`tp2`), variant names (`warmind`, `turbo`), or techniques (`qad`, `csf`).
+
+### Component scopes (`quant.components[].scope`)
+
+Strict extendable vocabulary (extend via PR as new component types appear):
+
+- `lm_head` — LM head
+- `embeddings` — Embeddings
+- `mtp_head` — MTP head
+- `vision_tower` — Vision tower
+- `kv_cache` — KV cache
+- `router` — MoE router
+- `shared_experts` — Shared experts
+- `text_encoder` — Text encoder
+- `vae` — VAE
+- `other` — Other (`quant.details` required)
+
+### Techniques (`techniques`)
+
+- `qad` — Quantization-aware distillation
+- `csf` — Expert-scale compression
+
+## Example Release File
+
+```yaml
+name: DeepSeek V4.1 Flash 1214
+company: DeepSeek
+family: DeepSeek
+type: llm
+base_model: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+
+variants:
+  warmind-duo:
+    name: Warmind Duo 1214
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md
+    hardware: gb10
+    tp: [3, 4]
+    added: 2026-12-20
+    quant:
+      method: mxfp4
+    techniques: [csf]
+  - url: https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-20
+    quant:
+      method: trellismx
+      bpw: 2.35
+      components:
+        - scope: lm_head
+          method: bf12
+    techniques: [qad, csf]
+```
+
+## Maintainer Review Checklist
+
+Before merging any PR to `main`, verify:
+
+- [ ] The core URL resolves (including any referenced branch) and points to a genuine Hyperflare core for the stated GPU die.
+- [ ] `hardware` matches the core's documentation (a branch or repo name is only a hint).
+- [ ] `base_model`, release placement, and `variant` lineage match publisher metadata.
+- [ ] `tp`, `quant.method`, `quant.bpw`, `quant.components`, and `techniques` match the model card (`unknown` used where undocumented).
+- [ ] No duplicate core or release entry is introduced, and `build` slugs are used properly if a repo has multiple builds for the same die.
+- [ ] For new releases, the `cores/{company}/{release}.yml` slug is clean and consistent with existing company folders.
+- [ ] Display names, `quant.details`, and `notes` are clear and accurate.
+
+## Local Development & Validation
+
+*(Commands will be finalized once the validation scripts and Astro site scaffold are added.)*
+
+```bash
+npm install
+npm run validate   # Validate cores/**/*.yml against schema & cross-file rules
+npm test           # Run unit tests for schema, URL parsing, duplicates & filtering
+npm run dev        # Run the local catalogue site
+```
