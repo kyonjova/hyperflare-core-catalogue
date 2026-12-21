@@ -71,3 +71,7 @@ To enable the full automated deployment and Issue-to-PR submission flow:
 1. **GitHub Pages:** Set **Settings → Pages → Source** to **GitHub Actions** (`.github/workflows/deploy.yml` builds and publishes daily and on pushes to `main`).
 2. **Submission Label:** Ensure the `core-submission` label exists in **Issues → Labels**.
 3. **GitHub App Secrets (recommended):** Configure repository secrets `SUBMISSION_APP_ID` and `SUBMISSION_APP_PRIVATE_KEY` for a repo-scoped GitHub App with `contents: write`, `issues: write`, and `pull-requests: write` permissions so PRs opened by `.github/workflows/submission.yml` automatically trigger `.github/workflows/ci.yml`. (If omitted, the workflow falls back to `GITHUB_TOKEN`.)
+
+## License
+
+The catalogue site, scripts, and YAML metadata in this repository are licensed under the [MIT License](LICENSE). Each linked Hyperflare core and upstream model remains subject to its own license on Hugging Face.
