@@ -4,6 +4,11 @@ family: NemoChonk
 type: llm
 base_model: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
 
+variants:
+  warmind-nemochonk-flash-422b-duo:
+    name: WARMIND NemoChonk Flash-422B DUO
+    base_model: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-DUO-FLARE-gb202
+
 cores:
   - url: https://huggingface.co/rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10
     hardware: gb10
@@ -22,3 +27,11 @@ cores:
           method: mxfp8
       details: Checkpoint MXFP4 routed MoE experts, MXFP8 GDP projections (other component) and draft head, lossless bit-exact BF12+CSR lm_head, and FP8 block-128 KV cache
     notes: 4x DGX Spark TP4 over RoCE ring; TP4-sharded Pixtral vision, adaptive MTP-3/7, 1M context.
+
+  - url: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-nemochonk-flash-422b-duo
+    tp: [4]
+    added: 2026-12-21
+    quant:
+      method: bf16
