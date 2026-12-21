@@ -1,8 +1,16 @@
-# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
 name: Gemma 4 E4B IT
 company: Google
 family: Gemma
 type: llm
 base_model: https://huggingface.co/google/gemma-4-E4B-it
 
-cores: []
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/Gemma-4-E4B-Jetson-Flare
+    hardware: ga10b
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: int4
+      details: W4A16 Q4_0 weights prepared from google/gemma-4-E4B-it-qat-q4_0-unquantized with matched QAT speculative draft assistant
+    techniques: [qat]
+    notes: SM87 / Jetson Orin Nano 8GB and AGX Orin core; vision + text with disk-offloaded PLE, boots on stock flare v0.5.1+.

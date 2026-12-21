@@ -74,6 +74,7 @@ Each core is uniquely identified by `(host, publisher, repo, hardware, build ?? 
 | `gb10` | GB10 | SM121 | DGX Spark, Spark |
 | `gb202` | GB202 | SM120 | RTX 5090, RTX Pro 6000 |
 | `gb300` | GB300 | SM103 | B300 |
+| `ga10b` | GA10B | SM87 | Jetson Orin, Orin Nano, AGX Orin |
 
 ### Precision / quantization methods (`quant.method` and `quant.components[].method`)
 
@@ -93,6 +94,7 @@ Each core is uniquely identified by `(host, publisher, repo, hardware, build ?? 
 | `exl3` | EXL3 quantization. |
 | `trellismx` | TrellisMX quantization. |
 | `prq` | PRQ family (e.g. PRQ2/NRV1). |
+| `ternary` | Ternary / ~1.5–1.625 bpw quantization (e.g. PTQ1_0). |
 | `mixed` | Multiple weight encodings with no single bulk method (`quant.details` required). |
 | `other` | Method not yet in the vocabulary (`quant.details` required; consider extending the vocabulary via PR). |
 | `unknown` | Not established by publisher documentation. |
@@ -117,6 +119,7 @@ Strict extendable vocabulary (extend via PR as new component types appear):
 ### Techniques (`techniques`)
 
 - `qad` — Quantization-aware distillation
+- `qat` — Quantization-aware training
 - `csf` — Expert-scale compression
 
 ## Example Release File

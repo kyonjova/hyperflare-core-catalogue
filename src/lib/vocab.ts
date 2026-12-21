@@ -9,6 +9,7 @@ export const HARDWARE_LIST = [
   { id: "gb10", display: "GB10", architecture: "SM121", aliases: ["DGX Spark", "Spark"] },
   { id: "gb202", display: "GB202", architecture: "SM120", aliases: ["RTX 5090", "RTX Pro 6000"] },
   { id: "gb300", display: "GB300", architecture: "SM103", aliases: ["B300"] },
+  { id: "ga10b", display: "GA10B", architecture: "SM87", aliases: ["Jetson Orin", "Orin Nano", "AGX Orin"] },
 ] as const;
 
 export type HardwareId = (typeof HARDWARE_LIST)[number]["id"];
@@ -35,6 +36,7 @@ export const PRECISION_METHODS = [
   "exl3",
   "trellismx",
   "prq",
+  "ternary",
   "mixed",
   "other",
   "unknown",
@@ -59,6 +61,7 @@ export const COMPONENT_SCOPE_IDS = COMPONENT_SCOPES.map((s) => s.id) as readonly
 
 export const TECHNIQUES = [
   { id: "qad", display: "QAD" },
+  { id: "qat", display: "QAT" },
   { id: "csf", display: "CSF" },
 ] as const;
 export type TechniqueId = (typeof TECHNIQUES)[number]["id"];

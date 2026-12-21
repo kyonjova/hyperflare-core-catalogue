@@ -1,0 +1,21 @@
+name: Bonsai 2.5 27B
+company: Prism ML
+family: Bonsai
+type: llm
+base_model: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/Bonsai-2.5-27B-Jetson-Flare
+    hardware: ga10b
+    tp: [1]
+    added: 2026-12-20
+    quant:
+      method: ternary
+      bpw: 1.625
+      components:
+        - scope: mtp_head
+          method: int4
+        - scope: vision_tower
+          method: other
+      details: 1.625-bit ternary PTQ1_0 trunk with Q4_0 MTP head and Q4_A64/Q2_K16 GPTQ vision encoder
+    notes: SM87 / Jetson Orin Nano 8GB and AGX Orin core; vision + text, hybrid GDN with disk-offloaded token embeddings.
