@@ -209,6 +209,89 @@ describe("parseAstrolabeInput", () => {
       if (!res.ok) return;
       expect(res.metrics.notes?.length).toBeLessThanOrEqual(500);
     });
+    it("handles sub-1 TPS without underflow and rejects overflowing 1e308 TPS cleanly", () => {
+      // Sub-1 TPS preserved up to 3 decimals (0.04 must not round down to 0)
+      const slowJson = {
+        prefill: { points: [{ prefill_tok_s: 0.04, ok: true, verified_cold: true }] },
+        decode: {
+          cells: [
+            { concurrency: 1, overlap_agg_tok_s: 0.04, ok: true },
+            { concurrency: 4, overlap_agg_tok_s: 0.1256, ok: true },
+          ],
+        },
+      };
+      const slowRes = parseAstrolabeInput(JSON.stringify(slowJson));
+      expect(slowRes.ok).toBe(true);
+      if (slowRes.ok) {
+        expect(slowRes.metrics.prefill_tps).toBe(0.04);
+        expect(slowRes.metrics.decode_c1_tps).toBe(0.04);
+        expect(slowRes.metrics.decode_peak_tps).toBe(0.126);
+        expect(slowRes.metrics.decode_peak_concurrency).toBe(4);
+      }
+
+      const slowMd = parseAstrolabeInput("**Prefill** `0.04 t/s` · **C1** `0.04`");
+      expect(slowMd.ok).toBe(true);
+      if (slowMd.ok) {
+        expect(slowMd.metrics.prefill_tps).toBe(0.04);
+        expect(slowMd.metrics.decode_c1_tps).toBe(0.04);
+      }
+
+      // Extremely small TPS that rounds to 0 is discarded rather than emitting 0
+      const tinyJson = parseAstrolabeInput(
+        JSON.stringify({ decode: { cells: [{ concurrency: 1, aggregate_tok_s: 0.0001 }] } }),
+      );
+      expect(tinyJson.ok).toBe(false);
+
+      // Overflowing 1e308 TPS (where value * 10 === Infinity) is discarded cleanly
+      const overflowOnly = parseAstrolabeInput(
+        JSON.stringify({
+          prefill: { points: [{ prefill_tok_s: 1e308, ok: true, verified_cold: true }] },
+          decode: { cells: [{ concurrency: 1, overlap_agg_tok_s: 1e308, ok: true }] },
+        }),
+      );
+      expect(overflowOnly.ok).toBe(false);
+
+      // An overflowing cell does not shadow a valid cell
+      const overflowWithValid = parseAstrolabeInput(
+        JSON.stringify({
+          decode: {
+            cells: [
+              { concurrency: 1, overlap_agg_tok_s: 1e308, sustained_agg_tok_s: 42.1, ok: true },
+            ],
+          },
+        }),
+      );
+      expect(overflowWithValid.ok).toBe(true);
+      if (overflowWithValid.ok) {
+        expect(overflowWithValid.metrics.decode_c1_tps).toBe(42.1);
+      }
+    });
+
+    it("processes adversarial ~100 KB whitespace and backtick inputs in linear time (< 100ms)", () => {
+      const adversarialInputs = [
+        `ctx${" ".repeat(95_000)}not-a-backtick`,
+        `profile${" ".repeat(95_000)}not-a-backtick`,
+        `**Prefill** \`${"1".repeat(95_000)}`,
+        `**C1** \`1${" ".repeat(95_000)}x\``,
+        `${" ".repeat(45_000)}>${" ".repeat(45_000)}\n**C1** \`42.1\``,
+        `ctx ${" ".repeat(30_000)} profile ${" ".repeat(30_000)} **C1** \`${" ".repeat(30_000)}\``,
+      ];
+
+      for (const input of adversarialInputs) {
+        const start = performance.now();
+        parseAstrolabeInput(input);
+        const elapsedMs = performance.now() - start;
+        expect(elapsedMs).toBeLessThan(100);
+      }
+
+      // Fast-path rejects multi-MB strings without UTF-8 encoding overhead
+      const huge = "a".repeat(2_000_000);
+      const start = performance.now();
+      const hugeRes = parseAstrolabeInput(huge);
+      const elapsedMs = performance.now() - start;
+      expect(hugeRes.ok).toBe(false);
+      expect(elapsedMs).toBeLessThan(100);
+    });
   });
 
   describe("Validation & bounds", () => {

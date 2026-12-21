@@ -141,3 +141,18 @@ export function coreIdentityKey(
   const discriminator = (build ?? "").toLowerCase();
   return `${base}:${discriminator}`;
 }
+
+const DEFAULT_SITE_URL = "https://kyonjova.github.io";
+const DEFAULT_BASE_PATH = "/hyperflare-core-catalogue";
+
+export function resolveSiteBaseUrl(site?: URL | string, rawBase?: string): string {
+  const env = typeof process !== "undefined" ? process.env : undefined;
+  const siteStr = typeof site === "string" ? site.trim() : site?.toString();
+  const origin = (siteStr || env?.SITE_URL?.trim() || DEFAULT_SITE_URL).replace(/\/+$/, "");
+
+  const baseInput = (rawBase ?? env?.BASE_PATH ?? DEFAULT_BASE_PATH).trim();
+  const trimmedBase = baseInput.replace(/^\/+|\/+$/g, "");
+  const base = trimmedBase.length > 0 ? `/${trimmedBase}/` : "/";
+
+  return `${origin}${base}`;
+}

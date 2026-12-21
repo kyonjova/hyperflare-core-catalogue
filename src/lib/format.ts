@@ -1,8 +1,10 @@
-import type { HubRepoMetadata, NormalizedCore } from "./types.js";
+import type { HubRepoMetadata, MetricsSource, NormalizedCore } from "./types.js";
 
 export type AlertHealthStatus = "missing" | "restricted" | "error";
 
-const SAFE_REVISION_RE = /^[A-Za-z0-9._/-]+$/;
+const SAFE_REVISION_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/;
+const SAFE_REPO_FULL_NAME_RE =
+  /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,94}[A-Za-z0-9])?\/[A-Za-z0-9](?:[A-Za-z0-9._-]{0,94}[A-Za-z0-9])?$/;
 
 export function formatCompactNumber(value: number | undefined): string {
   if (value === undefined) return "—";
@@ -39,6 +41,10 @@ export function formatHostLabel(host: string): string {
 export function buildFlareDownloadCommand(
   core: Pick<NormalizedCore, "repoFullName" | "explicitRefPath" | "hub">,
 ): string {
+  if (!SAFE_REPO_FULL_NAME_RE.test(core.repoFullName) || core.repoFullName.includes("..")) {
+    throw new Error(`Invalid repository name for flare download: "${core.repoFullName}"`);
+  }
+
   let revision: string | undefined;
   const refPath = core.explicitRefPath;
 
@@ -61,12 +67,7 @@ export function buildFlareDownloadCommand(
 
   if (
     revision !== undefined &&
-    (revision === "main" ||
-      revision.length === 0 ||
-      revision.startsWith("/") ||
-      revision.endsWith("/") ||
-      revision.includes("..") ||
-      !SAFE_REVISION_RE.test(revision))
+    (revision === "main" || revision.includes("..") || !SAFE_REVISION_RE.test(revision))
   ) {
     revision = undefined;
   }
@@ -78,24 +79,22 @@ export function buildFlareDownloadCommand(
 
 export function formatTokens(tokens: number): string {
   if (tokens >= 1_000_000) {
-    if (tokens % 1_048_576 === 0) {
-      return `${tokens / 1_048_576}M`;
-    }
-    if (tokens % 524_288 === 0) {
+    if (tokens % 1_000_000 !== 0 && (tokens % 1_048_576 === 0 || tokens % 524_288 === 0)) {
       return `${tokens / 1_048_576}M`;
     }
     return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   }
   if (tokens >= 1_000) {
-    if (tokens % 1024 === 0) {
-      return `${tokens / 1024}K`;
-    }
-    if (tokens % 512 === 0) {
+    if (tokens % 1_000 !== 0 && (tokens % 1024 === 0 || tokens % 512 === 0)) {
       return `${tokens / 1024}K`;
     }
     return `${(tokens / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
   }
   return String(Math.round(tokens));
+}
+
+export function formatMetricsSource(source: MetricsSource | undefined): string {
+  return source === "astrolabe" ? "Reported (Astrolabe)" : "Publisher-reported";
 }
 
 export function formatTps(tps: number): string {

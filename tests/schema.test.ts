@@ -322,6 +322,20 @@ describe("validateReleaseFile", () => {
     }
   });
 
+  it("rejects empty metrics or metrics without any numeric measurement", () => {
+    for (const metrics of [{}, { source: "astrolabe" }, { notes: "4x DGX Spark" }]) {
+      const issues = validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", {
+        ...validRelease,
+        cores: [{ ...validRelease.cores[0]!, metrics }],
+      });
+      expect(
+        issues.some(
+          (i) => i.field === "cores[0].metrics" && i.message.includes("at least one numeric metric"),
+        ),
+      ).toBe(true);
+    }
+  });
+
   it("rejects decode_peak_concurrency without decode_peak_tps", () => {
     const concurrencyOnly = {
       ...validRelease,

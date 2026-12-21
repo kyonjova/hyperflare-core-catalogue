@@ -4,6 +4,7 @@ import {
   coreRepoHardwareKey,
   parseBaseModelUrl,
   parseCoreUrl,
+  resolveSiteBaseUrl,
 } from "../src/lib/url.js";
 
 describe("parseCoreUrl", () => {
@@ -103,5 +104,21 @@ describe("parseBaseModelUrl", () => {
     expect(
       parseBaseModelUrl("https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/main/README.md").ok,
     ).toBe(false);
+  });
+});
+
+describe("resolveSiteBaseUrl", () => {
+  it("normalizes origin and base path combinations with a single trailing slash", () => {
+    expect(resolveSiteBaseUrl(new URL("https://kyonjova.github.io"), "/hyperflare-core-catalogue")).toBe(
+      "https://kyonjova.github.io/hyperflare-core-catalogue/",
+    );
+    expect(resolveSiteBaseUrl("https://example.com/", "catalogue")).toBe(
+      "https://example.com/catalogue/",
+    );
+    expect(resolveSiteBaseUrl("https://example.com///", "/sub/path///")).toBe(
+      "https://example.com/sub/path/",
+    );
+    expect(resolveSiteBaseUrl("https://example.com/", "/")).toBe("https://example.com/");
+    expect(resolveSiteBaseUrl("https://example.com", "")).toBe("https://example.com/");
   });
 });

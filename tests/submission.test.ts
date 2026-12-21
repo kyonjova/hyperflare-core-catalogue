@@ -4,8 +4,10 @@ import { validateReleaseFile } from "../src/lib/schema.js";
 import {
   ISSUE_URL_SOFT_LIMIT,
   MAX_CORES_PER_SUBMISSION,
+  MAX_QUANT_COMPONENTS,
   MAX_SUBMISSION_BODY_BYTES,
   MAX_SUBMISSION_PAYLOAD_BYTES,
+  MAX_TECHNIQUES,
   MAX_TP_ENTRIES,
   SUBMISSION_END_MARKER,
   SUBMISSION_START_MARKER,
@@ -1226,5 +1228,17 @@ describe("GitHub Issue codec (buildIssuePayloadBlock, buildPrefilledIssueUrl, ex
       ],
     })}\n\`\`\`\n${SUBMISSION_END_MARKER}`;
     expect(extractSubmissionPayloadFromIssueBody(badMetricTypeBody).ok).toBe(false);
+  });
+
+  it("exports MAX_QUANT_COMPONENTS and MAX_TECHNIQUES and fast-rejects multi-MB bodies", () => {
+    expect(MAX_QUANT_COMPONENTS).toBe(32);
+    expect(MAX_TECHNIQUES).toBe(16);
+
+    const hugeBody = "x".repeat(2_000_000);
+    const start = performance.now();
+    const res = extractSubmissionPayloadFromIssueBody(hugeBody);
+    const elapsedMs = performance.now() - start;
+    expect(res.ok).toBe(false);
+    expect(elapsedMs).toBeLessThan(100);
   });
 });

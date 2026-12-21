@@ -35,8 +35,8 @@ export const MAX_CORES_PER_SUBMISSION = 20;
 export const ISSUE_URL_SOFT_LIMIT = 7500;
 
 export const MAX_TP_ENTRIES = 32;
-const MAX_QUANT_COMPONENTS = 32;
-const MAX_TECHNIQUES = 16;
+export const MAX_QUANT_COMPONENTS = 32;
+export const MAX_TECHNIQUES = 16;
 const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 export interface SubmissionCoreInput {
@@ -98,8 +98,8 @@ export type ExtractSubmissionResult =
 
 const utf8Encoder = new TextEncoder();
 
-function utf8ByteLength(text: string): number {
-  return utf8Encoder.encode(text).byteLength;
+function exceedsUtf8ByteLimit(value: string, limit: number): boolean {
+  return value.length > limit || utf8Encoder.encode(value).byteLength > limit;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -389,15 +389,13 @@ export function validateSubmissionPayload(
 
   try {
     const canonical = canonicalizePayload(payload);
-    const jsonBytes = utf8ByteLength(serializeSafeJson(canonical));
-    if (jsonBytes > MAX_SUBMISSION_PAYLOAD_BYTES) {
+    if (exceedsUtf8ByteLimit(serializeSafeJson(canonical), MAX_SUBMISSION_PAYLOAD_BYTES)) {
       push(
         "payload",
         `Submission payload exceeds maximum allowed size (${MAX_SUBMISSION_PAYLOAD_BYTES} bytes)`,
       );
     }
-    const bodyBytes = utf8ByteLength(buildIssuePayloadBlock(canonical));
-    if (bodyBytes > MAX_SUBMISSION_BODY_BYTES) {
+    if (exceedsUtf8ByteLimit(buildIssuePayloadBlock(canonical), MAX_SUBMISSION_BODY_BYTES)) {
       push(
         "body",
         `Submission issue body exceeds maximum allowed size (${MAX_SUBMISSION_BODY_BYTES} bytes)`,
@@ -1176,7 +1174,7 @@ export function extractSubmissionPayloadFromIssueBody(body: string): ExtractSubm
   if (typeof body !== "string") {
     return { ok: false, error: "Issue body must be a string" };
   }
-  if (utf8ByteLength(body) > MAX_SUBMISSION_BODY_BYTES) {
+  if (exceedsUtf8ByteLimit(body, MAX_SUBMISSION_BODY_BYTES)) {
     return {
       ok: false,
       error: `Issue body exceeds maximum allowed size (${MAX_SUBMISSION_BODY_BYTES} bytes)`,
@@ -1231,7 +1229,7 @@ export function extractSubmissionPayloadFromIssueBody(body: string): ExtractSubm
     return { ok: false, error: "Submission payload block is empty" };
   }
 
-  if (utf8ByteLength(jsonText) > MAX_SUBMISSION_PAYLOAD_BYTES) {
+  if (exceedsUtf8ByteLimit(jsonText, MAX_SUBMISSION_PAYLOAD_BYTES)) {
     return {
       ok: false,
       error: `Submission payload exceeds maximum allowed size (${MAX_SUBMISSION_PAYLOAD_BYTES} bytes)`,

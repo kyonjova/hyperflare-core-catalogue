@@ -6,6 +6,7 @@ import {
   formatCompactNumber,
   formatHostLabel,
   formatKld,
+  formatMetricsSource,
   formatTimestamp,
   formatTokens,
   formatTps,
@@ -152,18 +153,49 @@ describe("format helpers", () => {
         hub: okHub(["a..b"]),
       }),
     ).toBe("flare download org/Unsafe-FLARE");
+
+    // Rejects leading hyphens, leading dots, and empty path segments in revision
+    for (const badRef of ["--flag", "-f", ".hidden", "release/-flag", "release/.hidden", "a//b"]) {
+      expect(
+        buildFlareDownloadCommand({
+          repoFullName: "org/Unsafe-FLARE",
+          explicitRefPath: `${badRef}/README.md`,
+          hub: okHub([badRef]),
+        }),
+      ).toBe("flare download org/Unsafe-FLARE");
+    }
+
+    // Throws cleanly on invalid or unsafe repoFullName
+    for (const badRepo of ["org/repo;rm -rf /", "-org/repo", "org/repo..bad", "noslash", "a/b/c"]) {
+      expect(() =>
+        buildFlareDownloadCommand({
+          repoFullName: badRepo,
+          explicitRefPath: null,
+        }),
+      ).toThrow(/Invalid repository name/);
+    }
   });
 
-  it("formats token counts cleanly", () => {
+  it("formats token counts cleanly (preserving both decimal and binary conventions)", () => {
     expect(formatTokens(1_048_576)).toBe("1M");
     expect(formatTokens(2_097_152)).toBe("2M");
     expect(formatTokens(1_000_000)).toBe("1M");
+    expect(formatTokens(2_000_000)).toBe("2M");
     expect(formatTokens(262_144)).toBe("256K");
     expect(formatTokens(131_072)).toBe("128K");
     expect(formatTokens(65_536)).toBe("64K");
+    expect(formatTokens(256_000)).toBe("256K");
+    expect(formatTokens(128_000)).toBe("128K");
+    expect(formatTokens(64_000)).toBe("64K");
     expect(formatTokens(130_000)).toBe("130K");
     expect(formatTokens(8_192)).toBe("8K");
     expect(formatTokens(512)).toBe("512");
+  });
+
+  it("formats metrics source labels consistently", () => {
+    expect(formatMetricsSource("astrolabe")).toBe("Reported (Astrolabe)");
+    expect(formatMetricsSource("publisher")).toBe("Publisher-reported");
+    expect(formatMetricsSource(undefined)).toBe("Publisher-reported");
   });
 
   it("formats TPS values cleanly", () => {

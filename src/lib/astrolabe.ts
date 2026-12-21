@@ -21,8 +21,10 @@ function isPositiveInt(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
+function roundPositiveTps(value: number): number | undefined {
+  if (!Number.isFinite(value) || value <= 0) return undefined;
+  const rounded = value < 1 ? Math.round(value * 1000) / 1000 : Math.round(value * 10) / 10;
+  return Number.isFinite(rounded) && rounded > 0 ? rounded : undefined;
 }
 
 function cleanNote(text: string): string | undefined {
@@ -115,19 +117,22 @@ function parseAstrolabeJson(trimmed: string): AstrolabeParseResult {
       if (!isPositiveFinite(point.prefill_tok_s)) continue;
       if (point.ok === false) continue;
 
+      const tps = roundPositiveTps(point.prefill_tok_s);
+      if (tps === undefined) continue;
+
       if (point.ok === true && point.verified_cold === true) {
-        if (bestCold === undefined || point.prefill_tok_s > bestCold) {
-          bestCold = point.prefill_tok_s;
+        if (bestCold === undefined || tps > bestCold) {
+          bestCold = tps;
         }
       }
-      if (bestAnyOk === undefined || point.prefill_tok_s > bestAnyOk) {
-        bestAnyOk = point.prefill_tok_s;
+      if (bestAnyOk === undefined || tps > bestAnyOk) {
+        bestAnyOk = tps;
       }
     }
 
     const chosenPrefill = bestCold ?? bestAnyOk;
     if (chosenPrefill !== undefined) {
-      metrics.prefill_tps = round1(chosenPrefill);
+      metrics.prefill_tps = chosenPrefill;
       extractedFields.push("prefill_tps");
     }
   }
@@ -145,31 +150,34 @@ function parseAstrolabeJson(trimmed: string): AstrolabeParseResult {
       const concurrency = cell.concurrency;
       if (!isPositiveInt(concurrency)) continue;
 
-      const rawTps = isPositiveFinite(cell.overlap_agg_tok_s)
-        ? cell.overlap_agg_tok_s
-        : isPositiveFinite(cell.sustained_agg_tok_s)
-          ? cell.sustained_agg_tok_s
-          : isPositiveFinite(cell.aggregate_tok_s)
-            ? cell.aggregate_tok_s
-            : undefined;
-      if (rawTps === undefined) continue;
+      const tps =
+        (isPositiveFinite(cell.overlap_agg_tok_s)
+          ? roundPositiveTps(cell.overlap_agg_tok_s)
+          : undefined) ??
+        (isPositiveFinite(cell.sustained_agg_tok_s)
+          ? roundPositiveTps(cell.sustained_agg_tok_s)
+          : undefined) ??
+        (isPositiveFinite(cell.aggregate_tok_s)
+          ? roundPositiveTps(cell.aggregate_tok_s)
+          : undefined);
+      if (tps === undefined) continue;
 
       if (concurrency === 1) {
-        if (bestC1 === undefined || rawTps > bestC1) {
-          bestC1 = rawTps;
+        if (bestC1 === undefined || tps > bestC1) {
+          bestC1 = tps;
         }
-      } else if (bestPeakTps === undefined || rawTps > bestPeakTps) {
-        bestPeakTps = rawTps;
+      } else if (bestPeakTps === undefined || tps > bestPeakTps) {
+        bestPeakTps = tps;
         bestPeakConcurrency = concurrency;
       }
     }
 
     if (bestC1 !== undefined) {
-      metrics.decode_c1_tps = round1(bestC1);
+      metrics.decode_c1_tps = bestC1;
       extractedFields.push("decode_c1_tps");
     }
     if (bestPeakTps !== undefined && bestPeakConcurrency !== undefined) {
-      metrics.decode_peak_tps = round1(bestPeakTps);
+      metrics.decode_peak_tps = bestPeakTps;
       metrics.decode_peak_concurrency = bestPeakConcurrency;
       extractedFields.push("decode_peak_tps", "decode_peak_concurrency");
     }
@@ -205,19 +213,21 @@ function parseAstrolabeJson(trimmed: string): AstrolabeParseResult {
 }
 
 function parseSpeedToken(rawValue: string): number | undefined {
+  if (rawValue.length > 64) return undefined;
   const match = rawValue
     .trim()
     .replace(/,/g, "")
-    .match(/^(\d+(?:\.\d+)?)\s*([kKmM])?(?:\s*(?:t\/s|tok\/s|toks?\/s))?$/i);
+    .match(/^(\d+(?:\.\d+)?)\s*(?:([kKmM])\s*)?(?:t\/s|tok\/s|toks?\/s)?$/i);
   if (!match || !match[1]) return undefined;
   const base = Number(match[1]);
   if (!Number.isFinite(base) || base <= 0) return undefined;
   const suffix = match[2]?.toLowerCase();
   const scaled = suffix === "k" ? base * 1_000 : suffix === "m" ? base * 1_000_000 : base;
-  return Number.isFinite(scaled) && scaled > 0 ? round1(scaled) : undefined;
+  return roundPositiveTps(scaled);
 }
 
 function parseContextTokens(rawValue: string): number | undefined {
+  if (rawValue.length > 64) return undefined;
   const match = rawValue
     .trim()
     .replace(/,/g, "")
@@ -243,7 +253,7 @@ function parseAstrolabeMarkdown(trimmed: string): AstrolabeParseResult {
   const extractedFields: string[] = [];
 
   // 1. Prefill: **Prefill** `4,520 t/s` / `4520.5 t/s` / `4.5k t/s`
-  const prefillMatch = trimmed.match(/\*\*Prefill\*\*\s*`([^`]+)`/i);
+  const prefillMatch = trimmed.match(/\*\*Prefill\*\*\s*`([^`\r\n]{1,64})`/i);
   if (prefillMatch?.[1]) {
     const prefillTps = parseSpeedToken(prefillMatch[1]);
     if (prefillTps !== undefined) {
@@ -253,7 +263,7 @@ function parseAstrolabeMarkdown(trimmed: string): AstrolabeParseResult {
   }
 
   // 2. Decode cells: **C1** `42.1` and **C(\d+)** `210.4`
-  const cellRegex = /\*\*C(\d+)\*\*\s*`([^`]+)`/gi;
+  const cellRegex = /\*\*C(\d+)\*\*\s*`([^`\r\n]{1,64})`/gi;
   let bestC1: number | undefined;
   let bestPeakTps: number | undefined;
   let bestPeakConcurrency: number | undefined;
@@ -286,7 +296,7 @@ function parseAstrolabeMarkdown(trimmed: string): AstrolabeParseResult {
   }
 
   // 3. Context length: ctx `1M` / ctx `256K` / ctx `131072`
-  const ctxMatch = trimmed.match(/\bctx\s*:?\s*`([^`]+)`/i);
+  const ctxMatch = trimmed.match(/\bctx[ \t]*(?::[ \t]*)?`([^`\r\n]{1,64})`/i);
   if (ctxMatch?.[1]) {
     const contextTokens = parseContextTokens(ctxMatch[1]);
     if (contextTokens !== undefined) {
@@ -305,23 +315,28 @@ function parseAstrolabeMarkdown(trimmed: string): AstrolabeParseResult {
 
   // 4. Concise hardware/profile note from `> ...` line and profile token
   const noteParts: string[] = [];
-  const hwLineMatch = trimmed.match(/^\s*>\s*(.+)$/m);
-  if (hwLineMatch?.[1]) {
-    const hw = cleanNote(hwLineMatch[1].replace(/\*\*/g, ""));
-    if (hw) noteParts.push(hw);
+  const lines = trimmed.split(/\r?\n/);
+  for (const line of lines) {
+    const stripped = line.trimStart();
+    if (!stripped.startsWith(">")) continue;
+    const hw = cleanNote(stripped.slice(1).replace(/\*\*/g, ""));
+    if (hw) {
+      noteParts.push(hw);
+      break;
+    }
   }
 
   let profile: string | undefined;
-  const explicitProfileMatch = trimmed.match(/\bprofile\s*:?\s*`([^`]+)`/i);
+  const explicitProfileMatch = trimmed.match(/\bprofile[ \t]*(?::[ \t]*)?`([^`\r\n]{1,64})`/i);
   if (explicitProfileMatch?.[1]) {
     profile = explicitProfileMatch[1].trim();
   } else {
     // Config line typically starts with `` `Standard` · ... `` and contains ctx/seed/agg/chunk
-    for (const line of trimmed.split(/\r?\n/)) {
+    for (const line of lines) {
       const stripped = line.trim();
       if (!stripped.startsWith("`")) continue;
       if (!/\b(?:ctx|seed|think|agg|chunk)\b/i.test(stripped)) continue;
-      const tokenMatch = stripped.match(/^`([^`]+)`/);
+      const tokenMatch = stripped.match(/^`([^`\r\n]{1,64})`/);
       if (tokenMatch?.[1]) {
         profile = tokenMatch[1].trim();
         break;
@@ -348,7 +363,10 @@ export function parseAstrolabeInput(raw: string): AstrolabeParseResult {
   if (typeof raw !== "string") {
     return { ok: false, error: "Astrolabe input must be a string" };
   }
-  if (utf8Encoder.encode(raw).byteLength > MAX_ASTROLABE_INPUT_BYTES) {
+  if (
+    raw.length > MAX_ASTROLABE_INPUT_BYTES ||
+    utf8Encoder.encode(raw).byteLength > MAX_ASTROLABE_INPUT_BYTES
+  ) {
     return {
       ok: false,
       error: `Astrolabe input exceeds maximum allowed size (${MAX_ASTROLABE_INPUT_BYTES} bytes)`,

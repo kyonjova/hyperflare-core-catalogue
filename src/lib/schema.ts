@@ -66,6 +66,15 @@ export const ALLOWED_METRICS_KEYS: ReadonlySet<string> = new Set([
   "notes",
 ]);
 
+const NUMERIC_METRIC_KEYS = [
+  "decode_c1_tps",
+  "decode_peak_tps",
+  "prefill_tps",
+  "kld",
+  "context_tokens",
+  "kv_cache_tokens",
+] as const;
+
 const ALLOWED_QUANT_KEYS: ReadonlySet<string> = new Set([
   "method",
   "bpw",
@@ -372,7 +381,18 @@ export function validateReleaseFile(
       if (!isRecord(core.metrics)) {
         push(mPrefix, "`metrics` must be a mapping");
       } else {
-        checkAllowedKeys(core.metrics, ALLOWED_METRICS_KEYS, mPrefix, push);
+        const metrics = core.metrics;
+        checkAllowedKeys(metrics, ALLOWED_METRICS_KEYS, mPrefix, push);
+
+        const hasAnyNumericMetric = NUMERIC_METRIC_KEYS.some(
+          (field) => metrics[field] !== undefined,
+        );
+        if (!hasAnyNumericMetric) {
+          push(
+            mPrefix,
+            "`metrics` must include at least one numeric metric (`decode_c1_tps`, `decode_peak_tps`, `prefill_tps`, `kld`, `context_tokens`, or `kv_cache_tokens`)",
+          );
+        }
 
         for (const field of ["decode_c1_tps", "decode_peak_tps", "prefill_tps"] as const) {
           const val = core.metrics[field];

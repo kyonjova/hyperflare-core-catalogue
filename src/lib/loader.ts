@@ -6,6 +6,7 @@ import { validateCatalogueFiles, type RawCatalogueFileInput } from "./schema.js"
 import type {
   CatalogueData,
   CoreMetrics,
+  HubMetadataFile,
   HubRepoMetadata,
   NormalizedCore,
   NormalizedRelease,
@@ -13,8 +14,10 @@ import type {
   ValidationIssue,
   VariantEntry,
 } from "./types.js";
-import { coreIdentityKey, parseCoreUrl } from "./url.js";
+import { coreIdentityKey, parseCoreUrl, resolveSiteBaseUrl } from "./url.js";
 import { HARDWARE_MAP } from "./vocab.js";
+
+export { resolveSiteBaseUrl };
 
 function collectYamlFiles(rootDir: string): { absPath: string; relPath: string }[] {
   const results: { absPath: string; relPath: string }[] = [];
@@ -226,4 +229,50 @@ export function loadCatalogue(
     },
     issues: allIssues,
   };
+}
+
+export interface LoadProjectCatalogueOptions {
+  projectRoot?: string;
+  includeHubMetadata?: boolean;
+}
+
+export function loadProjectCatalogue(options: LoadProjectCatalogueOptions = {}): CatalogueData {
+  const projectRoot = path.resolve(options.projectRoot ?? process.cwd());
+  const coresDir = path.join(projectRoot, "cores");
+  let hubRepos: Record<string, HubRepoMetadata> = {};
+  let hubRefreshedAt: string | null = null;
+
+  if (options.includeHubMetadata) {
+    const publicHubFile = path.join(projectRoot, "public", "hub-metadata.json");
+    const distHubFile = path.join(projectRoot, "dist", "hub-metadata.json");
+    const hubFile = fs.existsSync(publicHubFile)
+      ? publicHubFile
+      : fs.existsSync(distHubFile)
+        ? distHubFile
+        : null;
+
+    if (hubFile !== null) {
+      const parsed = JSON.parse(fs.readFileSync(hubFile, "utf8")) as Partial<HubMetadataFile>;
+      if (parsed && typeof parsed.repos === "object" && parsed.repos !== null && !Array.isArray(parsed.repos)) {
+        hubRepos = parsed.repos;
+      }
+      if (typeof parsed?.refreshedAt === "string" && parsed.refreshedAt.length > 0) {
+        hubRefreshedAt = parsed.refreshedAt;
+      }
+    }
+  }
+
+  const { catalogue, issues } = loadCatalogue(coresDir, hubRepos, hubRefreshedAt);
+  if (issues.length > 0) {
+    const details = issues
+      .slice(0, 10)
+      .map((issue) => `${issue.file} [${issue.field}]: ${issue.message}`)
+      .join("\n");
+    const suffix = issues.length > 10 ? `\n...and ${issues.length - 10} more` : "";
+    throw new Error(
+      `Catalogue validation failed with ${issues.length} issue(s):\n${details}${suffix}`,
+    );
+  }
+
+  return catalogue;
 }

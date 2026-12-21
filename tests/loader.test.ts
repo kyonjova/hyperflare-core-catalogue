@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadCatalogue } from "../src/lib/loader.js";
+import { loadCatalogue, loadProjectCatalogue } from "../src/lib/loader.js";
 import type { HubRepoMetadata } from "../src/lib/types.js";
 
 const fixturesDir = path.resolve("tests/fixtures");
@@ -207,5 +207,96 @@ describe("loadCatalogue", () => {
     const badDup = loadCatalogue(path.join(fixturesDir, "invalid/bad-duplicate"));
     expect(badDup.issues.some((i) => i.message.includes("Duplicate core identity"))).toBe(true);
     expect(badDup.catalogue.cores).toEqual([]);
+  });
+});
+
+describe("loadProjectCatalogue", () => {
+  it("loads cores and merges public/hub-metadata.json with dist/hub-metadata.json fallback", () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hyperflare-project-"));
+    try {
+      fs.mkdirSync(path.join(tmpRoot, "cores", "qwen"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpRoot, "cores", "qwen", "qwen4-35b-a3b.yml"),
+        [
+          "name: Qwen4-35B-A3B",
+          "company: Qwen",
+          "family: Qwen",
+          "type: llm",
+          "base_model: https://huggingface.co/Qwen/Qwen4-35B-A3B",
+          "cores:",
+          "  - url: https://huggingface.co/example/Qwen4-35B-A3B-FLARE",
+          "    hardware: gb10",
+          "    tp: [1]",
+          "    added: 2026-12-20",
+          "    quant:",
+          "      method: nvfp4",
+          "",
+        ].join("\n"),
+      );
+
+      // Without hub metadata
+      const withoutHub = loadProjectCatalogue({ projectRoot: tmpRoot });
+      expect(withoutHub.cores).toHaveLength(1);
+      expect(withoutHub.hubRefreshedAt).toBeNull();
+      expect(withoutHub.cores[0]?.hub).toBeUndefined();
+
+      // Fallback to dist/hub-metadata.json
+      fs.mkdirSync(path.join(tmpRoot, "dist"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpRoot, "dist", "hub-metadata.json"),
+        JSON.stringify({
+          refreshedAt: "2026-12-20T01:00:00Z",
+          repos: {
+            "huggingface:example/qwen4-35b-a3b-flare": {
+              downloads: 111,
+              health: "ok",
+              errorCount: 0,
+              checkedAt: "2026-12-20T01:00:00Z",
+            },
+          },
+        }),
+      );
+      const fromDist = loadProjectCatalogue({ projectRoot: tmpRoot, includeHubMetadata: true });
+      expect(fromDist.hubRefreshedAt).toBe("2026-12-20T01:00:00Z");
+      expect(fromDist.cores[0]?.hub?.downloads).toBe(111);
+
+      // public/hub-metadata.json takes precedence over dist/hub-metadata.json
+      fs.mkdirSync(path.join(tmpRoot, "public"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpRoot, "public", "hub-metadata.json"),
+        JSON.stringify({
+          refreshedAt: "2026-12-21T02:00:00Z",
+          repos: {
+            "huggingface:example/qwen4-35b-a3b-flare": {
+              downloads: 999,
+              health: "ok",
+              errorCount: 0,
+              checkedAt: "2026-12-21T02:00:00Z",
+            },
+          },
+        }),
+      );
+      const fromPublic = loadProjectCatalogue({ projectRoot: tmpRoot, includeHubMetadata: true });
+      expect(fromPublic.hubRefreshedAt).toBe("2026-12-21T02:00:00Z");
+      expect(fromPublic.cores[0]?.hub?.downloads).toBe(999);
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("throws a descriptive Error when validation issues exist", () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "hyperflare-project-invalid-"));
+    try {
+      fs.mkdirSync(path.join(tmpRoot, "cores", "bad"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpRoot, "cores", "bad", "broken.yml"),
+        "name: Broken\ncores: not-a-list\n",
+      );
+      expect(() => loadProjectCatalogue({ projectRoot: tmpRoot })).toThrow(
+        /Catalogue validation failed with \d+ issue\(s\)/,
+      );
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 });
