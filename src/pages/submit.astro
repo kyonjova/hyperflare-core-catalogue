@@ -1,0 +1,77 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import SubmissionForm, { type RecipeSuggestion } from "../components/SubmissionForm.svelte";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { loadCatalogue } from "../lib/loader.js";
+
+const projectRoot = process.cwd();
+const coresDir = path.resolve(projectRoot, "cores");
+const recipeSuggestionsPath = path.resolve(projectRoot, "data/recipe-suggestions.json");
+
+const { catalogue, issues } = loadCatalogue(coresDir);
+
+if (issues.length > 0) {
+  const details = issues
+    .map((issue) => `  - ${issue.file} [${issue.field}]: ${issue.message}`)
+    .join("\n");
+  throw new Error(
+    `Cannot build submission page: ${issues.length} validation issue(s) found in ${coresDir}:\n${details}`,
+  );
+}
+
+let recipeSuggestions: RecipeSuggestion[] = [];
+if (fs.existsSync(recipeSuggestionsPath)) {
+  const raw = JSON.parse(fs.readFileSync(recipeSuggestionsPath, "utf8")) as unknown;
+  if (Array.isArray(raw)) {
+    recipeSuggestions = raw as RecipeSuggestion[];
+  }
+}
+
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+---
+
+<BaseLayout
+  title="Submit a Core — Hyperflare Core Catalogue"
+  description="Submit one or more pre-quantized Hyperflare model cores via a schema-validated GitHub Issue."
+>
+  <div class="submit-page">
+    <div class="submit-breadcrumb">
+      <a class="back-link" href={base}>
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        <span>Back to Catalogue</span>
+      </a>
+    </div>
+
+    <header class="submit-hero">
+      <h1 class="submit-hero-title">Submit a Hyperflare Core</h1>
+      <p class="submit-hero-desc">
+        Fill out the schema-validated form below to generate a prefilled GitHub Issue. Once submitted,
+        automation validates your entry and opens a clean YAML pull request automatically — or copy
+        the live YAML preview to open a PR yourself.
+      </p>
+    </header>
+
+    <SubmissionForm
+      client:load
+      releases={catalogue.releases}
+      cores={catalogue.cores}
+      recipeSuggestions={recipeSuggestions}
+      basePath={import.meta.env.BASE_URL}
+    />
+  </div>
+</BaseLayout>
