@@ -33,7 +33,7 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 
 ---
 
-## v1.1 Enhancements (Spec: [v1.1-spec.md](v1.1-spec.md))
+## v2.0 Enhancements (Spec: [v2.0-spec.md](v2.0-spec.md))
 
 - [x] **Grouped-by-model default view** (`Models | All Cores | Table` view switcher, drill-down `"← Back to all models"` bar, and `"Group by model"` toggle with underlined model headings in `All Cores`).
 - [x] **Built-in `flare download` command** (`flare download ORG/NAME[@REVISION]` on cards/table + full command block in Detail Drawer, synthesized strictly from validated repo/branch fields).
@@ -44,7 +44,7 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 
 ---
 
-## Optional / Later Backlog (v1.2+)
+## Optional / Later Backlog (v2.1+)
 
 ### Agent, REST API & MCP Tiers (Tier 2 & Tier 3)
 
