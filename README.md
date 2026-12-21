@@ -1,89 +1,73 @@
-# Hyperflare-Inference GB10 Cores
+# Hyperflare Core Catalogue
 
-Hyperflare is a local inference server for NVIDIA SM103/SM120/SM121 GPUs, built for
-long conversations, coding agents, and repeated tool use. Its goal is to make
-the memory, bandwidth, and compute in workstations and compact systems such
-as DGX Spark go further, while keeping generation responsive.
+A community-maintained, searchable catalogue of compiled [Hyperflare](https://github.com/NVIDIA/hyperflare-inference) cores across NVIDIA GPU targets (**GB10** / SM121, **GB202** / SM120, **GB300** / SM103, and **GA10B** / SM87).
 
-- [Hyperflare-Inference](https://github.com/NVIDIA/hyperflare-inference)
-- [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes)
-- [Hyperflare-Diffusion-Recipes](https://github.com/local-inference-lab/hyperflare-diffusion-recipes)
+- **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/>
+- **Submit a Core:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit>
+- **Contribution & Schema Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
-## LLM Cores
+## Related Repositories
 
-__**Deepseek V4.1 Flash 1214:**__
-- TP3/4 [local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE](<https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md>)
-- TP4 [kyonjova/DeepSeek-V4.1-Flash-1214-FLARE](<https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-FLARE>)
-- TP2 [allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10](<https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10>)
-- TP2 [aliasocracy/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Flare-GB10-TP2](<https://huggingface.co/aliasocracy/DeepSeek-V4.1-Flash-1214-EXL3-v3-2.9bpw-Flare-GB10-TP2>)
-- TP2 [eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE](<https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-PRQ-TP2-FLARE>)
-- TP2 [superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10](<https://huggingface.co/superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10>)
+- [Hyperflare-Inference](https://github.com/NVIDIA/hyperflare-inference) — local inference server for NVIDIA GPUs built for long conversations, coding agents, and repeated tool use
+- [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes) — LLM compilation recipes
+- [Hyperflare-Diffusion-Recipes](https://github.com/local-inference-lab/hyperflare-diffusion-recipes) — diffusion model compilation recipes
 
-__**Warmind 1214:**__
-- TP4 [JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10>)
-- TP4 [kyonjova/WARMIND-1214-DUO-FLARE](<https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE>)
-- TP2 [allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-WARMIND-DUO-FLARE-GB10-TP2](<https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-WARMIND-DUO-FLARE-GB10-TP2>)
+## Supported GPU Targets
 
-__**NemoChonk-Flash-422B-A24B-Preview:**__
-- TP4 [rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10](<https://huggingface.co/rickybrent/NemoChonk-Flash-422B-A24B-Preview-HYPERFLARE-TP4-gb10>)
+| Target | Architecture | Common Hardware |
+| --- | --- | --- |
+| `gb10` (**GB10**) | SM121 | DGX Spark |
+| `gb202` (**GB202**) | SM120 | RTX 5090, RTX Pro 6000 |
+| `gb300` (**GB300**) | SM103 | B300 |
+| `ga10b` (**GA10B**) | SM87 | Jetson Orin, Orin Nano, AGX Orin |
 
-__**NemoChonk-Nano-95B-A7B-Preview:**__
-- TP1/2 [eidonix/NemoChonk-Nano-95B-A7B-Preview-FLARE](<https://huggingface.co/eidonix/NemoChonk-Nano-95B-A7B-Preview-FLARE>)
-- TP1 [aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1](<https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1>)
-- TP2 [aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2](<https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP2>)
+## Submitting a Core
 
-__**Deepseek V4.1 Flash 1017:**__
-- TP4 [local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10>)
-- TP3/4/6  [JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE>)
-- TP4 [kyonjova/DeepSeek-V4.1-Flash-1017-FLARE](<https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1017-FLARE>)
-- TP2 [JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE>)
+1. **Web Submission Form (recommended):** Open <https://kyonjova.github.io/hyperflare-core-catalogue/submit>, select an existing release (or add a new one), enter one or more hardware targets/builds, and click **Submit via GitHub Issue**. The `submission.yml` workflow validates the payload and opens a clean pull request for maintainer review.
+2. **Direct Pull Request:** Edit or add a YAML file under `cores/` following [CONTRIBUTING.md](CONTRIBUTING.md) and open a pull request against `main`.
 
-__**Warmind 1017:**__
-- TP4 [JMNI-Labs/DeepSeek-V4.1-Flash-1017-WARMIND-FLARE-GB10](<https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1017-WARMIND-FLARE-GB10>)
-- TP4 [kyonjova/WARMIND-1017-DUO-FLARE](<https://huggingface.co/kyonjova/WARMIND-1017-DUO-FLARE>)
+## Data Layout
 
-__**GLM 5.3 Flash:**__
--  TP2/4 [jedi-95/GLM-5.3-Flash-FP4-Local-FLARE](<https://huggingface.co/jedi-95/GLM-5.3-Flash-FP4-Local-FLARE>)
+Catalogue entries are stored as one YAML file per upstream base-model release under `cores/{company}/{release}.yml`:
 
-__**Inkling 2 Small:**__
-- TP4 [local-inference-lab/Inkling-2-Small-FLARE](<https://huggingface.co/local-inference-lab/Inkling-2-Small-FLARE/tree/gb10>)
+```text
+cores/
+  deepseek/
+    deepseek-v4-1-flash-1214.yml
+  google/
+    gemma-4-31b-it.yml
+  qwen/
+    qwen-image-2-1.yml
+```
 
-__**Inkling 2 Mini:**__
-- TP1 [local-inference-lab/Inkling-2-Mini-FLARE](<https://huggingface.co/local-inference-lab/Inkling-2-Mini-FLARE/tree/gb10>)
+- Derivatives and fine-tunes (such as Warmind, Artemis, Spectre, or Turbo checkpoints) are modeled as `variants` inside their base release file.
+- Recipe-seeded barebones release skeletons (`cores: []`) appear in the `/submit` form dropdown while staying hidden on the public catalogue grid until populated.
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for the complete schema, vocabularies, duplicate-identity rules, and maintainer review checklist.
 
-__**Qwen4-35-A3B:**__
-- TP1 [JMNI-Labs/Qwen4-35B-A3B-FLARE](<https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-FLARE/tree/gb10-tp1>)
+## Local Development & Validation
 
-__**Qwen4-35-A3B Warmind Duo:**__
-- TP1 [JMNI-Labs/Qwen4-35B-A3B-WARMIND-DUO-FLARE](<https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-WARMIND-DUO-FLARE>)
+Requires Node.js `>=22.0.0`.
 
-__**Qwen3.8-Flash-Next:**__
-- TP1 [local-inference-lab/Qwen3.8-Flash-Next-FLARE](<https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-FLARE/tree/gb10>)
-- TP1/TP2 [JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE](<https://huggingface.co/JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE>)
+```bash
+npm install
+npm run validate    # Validate cores/**/*.yml against schema & cross-file rules
+npm test            # Run unit & integration tests (Vitest)
+npm run fetch:hub   # Refresh Hugging Face Hub metadata cache (dist/hub-metadata.json)
+npm run dev         # Start local Astro development server
+npm run build       # Build static catalogue site into dist/
+```
 
-__**TheDrummer GLM-Steam-320B-A18B-v2:**__
-- TP2 [rickybrent/GLM-Steam-320B-A18B-v2-NVFP4-HYPERFLARE-TP2-gb10](<https://huggingface.co/rickybrent/GLM-Steam-320B-A18B-v2-NVFP4-HYPERFLARE-TP2-gb10>)
-- TP4 [rickybrent/GLM-Steam-320B-A18B-v2-FP8-HYPERFLARE-TP4-gb10](<https://huggingface.co/rickybrent/GLM-Steam-320B-A18B-v2-FP8-HYPERFLARE-TP4-gb10>)
+Additional helper commands:
 
-__**MiniMax M3.1 Flash:**__
-- TP4 [rickybrent/MiniMax-M3.1-Flash-HYPERFLARE-TP4-gb10](<https://huggingface.co/rickybrent/MiniMax-M3.1-Flash-HYPERFLARE-TP4-gb10>)
+```bash
+npm run typecheck   # Run TypeScript typechecking
+npm run build:data  # Emit dist/catalogue.json
+```
 
-__**Gemma 4 31B IT:**__
-- TP1 [rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10](<https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10>)
+## GitHub Repository Setup
 
-__**TheDrummer Artemis 31B v1.2:**__
-- TP1/2 [rickybrent/Artemis-31B-v1.2-HYPERFLARE](<https://huggingface.co/rickybrent/Artemis-31B-v1.2-HYPERFLARE>)
+To enable the full automated deployment and Issue-to-PR submission flow:
 
-__**TheDrummer Spectre 37B v1:**__
-- TP1/2 [rickybrent/Spectre-37B-v1-HYPERFLARE](<https://huggingface.co/rickybrent/Spectre-37B-v1-HYPERFLARE>)
-
-## Diffusion Cores
-
-__**Qwen Image 2.1:**__
-- TP1 [kyonjova/Qwen-Image-2.1-FLARE](<https://huggingface.co/kyonjova/Qwen-Image-2.1-FLARE>)
-
-__**Qwen Image 2.1 Turbo:**__
-- TP1 [kyonjova/Qwen-Image-2.1-Turbo-FLARE](<https://huggingface.co/kyonjova/Qwen-Image-2.1-Turbo-FLARE>)
-
-__**Z-Image Turbo:**__
-- TP1 [kyonjova/Z-Image-Turbo-FLARE](<https://huggingface.co/kyonjova/Z-Image-Turbo-FLARE>)
+1. **GitHub Pages:** Set **Settings → Pages → Source** to **GitHub Actions** (`.github/workflows/deploy.yml` builds and publishes daily and on pushes to `main`).
+2. **Submission Label:** Ensure the `core-submission` label exists in **Issues → Labels**.
+3. **GitHub App Secrets (recommended):** Configure repository secrets `SUBMISSION_APP_ID` and `SUBMISSION_APP_PRIVATE_KEY` for a repo-scoped GitHub App with `contents: write`, `issues: write`, and `pull-requests: write` permissions so PRs opened by `.github/workflows/submission.yml` automatically trigger `.github/workflows/ci.yml`. (If omitted, the workflow falls back to `GITHUB_TOKEN`.)

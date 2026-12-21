@@ -14,6 +14,7 @@
     "build:data": "tsx scripts/build-data.ts",
     "fetch:hub": "tsx scripts/fetch-hub-metadata.ts",
     "check:links": "tsx scripts/check-changed-links.ts",
+    "apply:submission": "tsx scripts/apply-submission.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"
