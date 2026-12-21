@@ -20,6 +20,7 @@ describe("loadCatalogue", () => {
     expect(first.publisher).toBe("local-inference-lab");
     expect(first.explicitRefPath).toBe("gb10/README.md");
     expect(first.isDerivative).toBe(false);
+    expect(first.searchText).toContain("llm");
 
     const second = result.catalogue.cores[1]!;
     expect(second.isDerivative).toBe(true);

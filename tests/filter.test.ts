@@ -224,9 +224,12 @@ describe("filterCores and computeFacetCounts", () => {
     expect(counts.techniques.qad).toBeUndefined();
   });
 
-  it("supports tokenized AND search across hardware aliases and quant methods", () => {
+  it("supports tokenized AND search across hardware aliases, type, and quant methods", () => {
     const state: FilterState = { ...DEFAULT_FILTER_STATE, query: "  5090   TRELLISMX  " };
     expect(filterCores(sampleCores, state).map((c) => c.id)).toEqual(["2"]);
+
+    const ocrSearch: FilterState = { ...DEFAULT_FILTER_STATE, query: "ocr" };
+    expect(filterCores(sampleCores, ocrSearch).map((c) => c.id)).toEqual(["4"]);
 
     const noMatch: FilterState = { ...DEFAULT_FILTER_STATE, query: "5090 fp8" };
     expect(filterCores(sampleCores, noMatch)).toEqual([]);
@@ -280,6 +283,7 @@ describe("filterCores and computeFacetCounts", () => {
     expect(counts.family["__proto__"]).toBeUndefined();
     expect(counts.publisher["valueOf"]).toBeUndefined();
     expect(counts.host["hasOwnProperty"]).toBeUndefined();
+    expect(Object.getPrototypeOf(counts.type)).toBeNull();
     expect(Object.getPrototypeOf(counts.company)).toBeNull();
     expect(Object.getPrototypeOf(counts.hardware)).toBeNull();
     expect(Object.getPrototypeOf(counts.tp)).toBeNull();

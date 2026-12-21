@@ -44,10 +44,11 @@
   }
 
   // 2. Type segmented options (hide empty modalities unless currently selected)
+  const presentTypes = $derived(new Set<ReleaseType>(cores.map((c) => c.type)));
+
   const typeOptions = $derived.by<
     Array<{ value: ReleaseType | "all"; label: string; count: number; active: boolean }>
   >(() => {
-    const presentTypes = new Set<ReleaseType>(cores.map((c) => c.type));
     const totalCount = RELEASE_TYPES.reduce(
       (sum, t) => sum + (facetCounts.type[t] ?? 0),
       0,

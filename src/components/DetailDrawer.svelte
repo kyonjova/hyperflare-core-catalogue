@@ -12,6 +12,7 @@
   import {
     COMPONENT_SCOPE_LABELS,
     PRECISION_LABELS,
+    RELEASE_TYPE_LABELS,
     TECHNIQUE_LABELS,
   } from "../lib/vocab.js";
 
@@ -161,7 +162,7 @@
             {core.isDerivative && core.variantName ? core.variantName : core.releaseName}
           </h2>
           <div class="core-card-badges">
-            <span class="badge badge-type">{core.type}</span>
+            <span class="badge badge-type">{RELEASE_TYPE_LABELS[core.type]}</span>
             {#if core.isDerivative && core.variantName}
               <span class="badge badge-derivative">Base: {core.releaseName}</span>
             {/if}

@@ -414,7 +414,7 @@ and filters it entirely in the browser.
 Filter dimensions:
 
 - tokenized free-text query (space-separated tokens AND-matched) over release
-  name, variant name, company, family, publisher, repo, hardware and hardware
+  name, variant name, company, family, type, publisher, repo, hardware and hardware
   aliases (e.g. `dgx spark`, `rtx 5090`, `sm121`), `quant.method`,
   `quant.details`, `techniques`, and `notes`;
 - type (`All | LLM | Diffusion | OCR`);

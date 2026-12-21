@@ -15,7 +15,7 @@ import type {
   VariantEntry,
 } from "./types.js";
 import { coreIdentityKey, parseCoreUrl, resolveSiteBaseUrl } from "./url.js";
-import { HARDWARE_MAP } from "./vocab.js";
+import { HARDWARE_MAP, RELEASE_TYPE_LABELS } from "./vocab.js";
 
 export { resolveSiteBaseUrl };
 
@@ -153,6 +153,7 @@ export function loadCatalogue(
           release.company,
           release.family,
           release.type,
+          RELEASE_TYPE_LABELS[release.type],
           parsed.publisher,
           parsed.repo,
           repoFullName,

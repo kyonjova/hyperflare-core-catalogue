@@ -254,7 +254,8 @@
         rel.company.toLowerCase().includes(q) ||
         rel.family.toLowerCase().includes(q) ||
         rel.releaseId.toLowerCase().includes(q) ||
-        rel.type.toLowerCase().includes(q)
+        rel.type.toLowerCase().includes(q) ||
+        RELEASE_TYPE_LABELS[rel.type].toLowerCase().includes(q)
       );
     });
   });
@@ -848,7 +849,7 @@
               {#if selectedRelease && !filteredReleases.some((r) => r.releaseId === selectedRelease.releaseId)}
                 <optgroup label="Currently selected">
                   <option value={selectedRelease.releaseId}>
-                    {selectedRelease.company} — {selectedRelease.name} ({selectedRelease.type.toUpperCase()}) · {selectedRelease.coreCount === 0
+                    {selectedRelease.company} — {selectedRelease.name} ({RELEASE_TYPE_LABELS[selectedRelease.type]}) · {selectedRelease.coreCount === 0
                       ? "ready for first core"
                       : `${selectedRelease.coreCount} ${selectedRelease.coreCount === 1 ? "core" : "cores"}`}
                   </option>
@@ -858,7 +859,7 @@
                 <optgroup label={company}>
                   {#each companyReleases as rel (rel.releaseId)}
                     <option value={rel.releaseId}>
-                      {rel.name} ({rel.type.toUpperCase()}) — {rel.coreCount === 0
+                      {rel.name} ({RELEASE_TYPE_LABELS[rel.type]}) — {rel.coreCount === 0
                         ? "ready for first core"
                         : `${rel.coreCount} ${rel.coreCount === 1 ? "core" : "cores"}`}
                     </option>
@@ -874,7 +875,7 @@
             <div class="release-summary-top">
               <span class="release-summary-name">{selectedRelease.name}</span>
               <div class="release-summary-meta">
-                <span class="badge badge-type">{selectedRelease.type}</span>
+                <span class="badge badge-type">{RELEASE_TYPE_LABELS[selectedRelease.type]}</span>
                 {#if selectedRelease.coreCount === 0}
                   <span class="badge badge-quant">Ready for first core</span>
                 {:else}
@@ -915,7 +916,7 @@
               {#each recipeSuggestions as suggestion, idx (`${suggestion.company}:${suggestion.name}`)}
                 {@const exists = releaseById.has(slugify(suggestion.name))}
                 <option value={String(idx)}>
-                  {suggestion.company} — {suggestion.name} ({suggestion.type.toUpperCase()}){exists
+                  {suggestion.company} — {suggestion.name} ({RELEASE_TYPE_LABELS[suggestion.type]}){exists
                     ? " [already in catalogue]"
                     : ""}
                 </option>

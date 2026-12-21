@@ -43,7 +43,7 @@ tests/                          # Vitest unit tests & valid/invalid YAML fixture
 ## Non-Negotiable Invariants
 
 1. **Single source of truth for vocabularies (`src/lib/vocab.ts`)**:
-   - Adding a new GPU die (`HARDWARE_LIST`), precision (`PRECISION_METHODS` + `PRECISION_LABELS`), component scope (`COMPONENT_SCOPES`), or technique (`TECHNIQUES`) happens in `src/lib/vocab.ts` (plus matching rows in `CONTRIBUTING.md`). Do not duplicate label maps in Svelte components.
+   - Adding a new release type (`RELEASE_TYPES` + `RELEASE_TYPE_LABELS`), GPU die (`HARDWARE_LIST`), precision (`PRECISION_METHODS` + `PRECISION_LABELS`), component scope (`COMPONENT_SCOPES`), or technique (`TECHNIQUES`) happens in `src/lib/vocab.ts` (plus matching rows in `CONTRIBUTING.md`). Do not duplicate label maps in Svelte components.
 2. **YAML 1.2 strictness**:
    - Always load YAML with `yaml` v2 (`{ schema: "core", uniqueKeys: true }`) so unquoted ISO dates (`added: 2026-12-20`) stay strings instead of coercing to `Date` objects.
    - Use `parseDocument()` from `yaml` when editing existing release files so comments and formatting are preserved.

@@ -211,9 +211,8 @@ export function computeFacetCounts(
   state: FilterState,
 ): FacetCounts {
   const tokens = tokenizeQuery(state.query);
-  const typeCounts = Object.fromEntries(
-    RELEASE_TYPES.map((t) => [t, 0]),
-  ) as Record<ReleaseType, number>;
+  const typeCounts = createCountMap<ReleaseType>();
+  for (const t of RELEASE_TYPES) typeCounts[t] = 0;
   const counts: FacetCounts = {
     type: typeCounts,
     hardware: createCountMap(),
@@ -231,7 +230,9 @@ export function computeFacetCounts(
   };
 
   for (const core of cores) {
-    if (matchesFilter(core, state, tokens, "type")) counts.type[core.type] += 1;
+    if (matchesFilter(core, state, tokens, "type") && Object.hasOwn(counts.type, core.type)) {
+      counts.type[core.type] += 1;
+    }
     if (matchesFilter(core, state, tokens, "hardware")) inc(counts.hardware, core.hardware);
     if (matchesFilter(core, state, tokens, "architecture")) {
       inc(counts.architecture, core.architecture);
