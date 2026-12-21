@@ -580,6 +580,99 @@ button {
   padding: 1.25rem;
 }
 
+/* About Hyperflare Banner */
+.about-banner {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.about-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--flare-gradient);
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+.about-banner-copy {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.about-banner-heading {
+  margin: 0 0 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--flare-gold);
+}
+
+[data-theme="light"] .about-banner-heading {
+  color: var(--flare-orange);
+}
+
+.about-banner-text {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.about-banner-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.about-repo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.78rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: none;
+  background: var(--bg-chip);
+  border: 1px solid var(--border-subtle);
+  transition:
+    border-color var(--transition-fast),
+    background var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.about-repo-pill:hover,
+.about-repo-pill:focus-visible {
+  border-color: var(--flare-orange);
+  background: var(--bg-surface-hover);
+  color: var(--flare-gold);
+  transform: translateY(-1px);
+}
+
+[data-theme="light"] .about-repo-pill:hover,
+[data-theme="light"] .about-repo-pill:focus-visible {
+  color: var(--flare-orange);
+}
+
 .catalogue-layout {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
