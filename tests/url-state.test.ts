@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_FILTER_STATE } from "../src/lib/filter.js";
+import {
+  DEFAULT_VIEW_STATE,
+  parseUrlState,
+  serializeUrlState,
+  type CatalogueViewState,
+} from "../src/lib/url-state.js";
+
+describe("url-state", () => {
+  it("serializes default state to an empty string and parses empty search to defaults", () => {
+    expect(serializeUrlState(DEFAULT_VIEW_STATE)).toBe("");
+    expect(parseUrlState("")).toEqual(DEFAULT_VIEW_STATE);
+    expect(parseUrlState("?")).toEqual(DEFAULT_VIEW_STATE);
+  });
+
+  it("returns fresh arrays from parseUrlState without aliasing defaults", () => {
+    const parsed = parseUrlState("");
+    parsed.filters.hardware.push("gb10");
+    parsed.filters.tp.push(2);
+    expect(DEFAULT_VIEW_STATE.filters.hardware).toEqual([]);
+    expect(DEFAULT_VIEW_STATE.filters.tp).toEqual([]);
+    expect(DEFAULT_FILTER_STATE.hardware).toEqual([]);
+  });
+
+  it("round-trips a populated CatalogueViewState with multi-value facets and view controls", () => {
+    const state: CatalogueViewState = {
+      filters: {
+        query: "5090 trellismx",
+        type: "llm",
+        hardware: ["gb10", "gb202"],
+        architecture: ["SM121", "SM120"],
+        tp: [2, 4],
+        company: ["DeepSeek", "Qwen"],
+        family: ["DeepSeek", "Qwen Image"],
+        release: ["deepseek-v4-1-flash-1214"],
+        publisher: ["local-inference-lab", "eidonix"],
+        quant: ["mxfp4", "trellismx"],
+        techniques: ["qad", "csf"],
+        bpwMin: 2.25,
+        bpwMax: 4.5,
+        includeUnlistedBpw: false,
+        lineage: ["base", "derivative"],
+        variant: ["warmind-duo"],
+        host: ["huggingface"],
+      },
+      sort: "downloads",
+      view: "table",
+      page: 2,
+      pageSize: 36,
+    };
+
+    const serialized = serializeUrlState(state);
+    expect(serialized.startsWith("?")).toBe(true);
+    expect(serialized).toContain("hardware=gb10,gb202");
+    expect(serialized).toContain("tp=2,4");
+    expect(serialized).toContain("quant=mxfp4,trellismx");
+    expect(serialized).toContain("unlistedBpw=0");
+    expect(serialized).toContain("view=table");
+    expect(serialized).toContain("page=2");
+    expect(serialized).toContain("perPage=36");
+
+    expect(parseUrlState(serialized)).toEqual(state);
+    expect(parseUrlState(serialized.slice(1))).toEqual(state);
+  });
+
+  it("round-trips pageSize='all' and omits default page=1 / sort='newest' / view='cards'", () => {
+    const state: CatalogueViewState = {
+      ...DEFAULT_VIEW_STATE,
+      filters: { ...DEFAULT_FILTER_STATE, type: "diffusion" },
+      pageSize: "all",
+    };
+
+    const serialized = serializeUrlState(state);
+    expect(serialized).toBe("?type=diffusion&perPage=all");
+    expect(parseUrlState(serialized)).toEqual(state);
+  });
+
+  it("supports both comma-separated and repeated query parameters and deduplicates values", () => {
+    const parsed = parseUrlState(
+      "?hardware=gb10,gb202&hardware=gb10&tp=2,4&tp=2&quant=mxfp4&quant=mxfp4,fp8",
+    );
+    expect(parsed.filters.hardware).toEqual(["gb10", "gb202"]);
+    expect(parsed.filters.tp).toEqual([2, 4]);
+    expect(parsed.filters.quant).toEqual(["mxfp4", "fp8"]);
+  });
+
+  it("falls back cleanly to safe defaults on invalid enums, prototype keys, and bad numbers", () => {
+    const parsed = parseUrlState(
+      [
+        "?type=audio",
+        "hardware=rtx4090,constructor,__proto__,toString,gb10",
+        "quant=gguf,mxfp4,bogus",
+        "techniques=flashattn,qad",
+        "lineage=fork,derivative",
+        "tp=0,-2,2.5,abc,1e2,4,Infinity",
+        "bpwMin=-1.5",
+        "bpwMax=0",
+        "unlistedBpw=maybe",
+        "sort=random",
+        "view=grid",
+        "page=-3",
+        "perPage=99",
+        "unknownParam=ignored",
+      ].join("&"),
+    );
+
+    expect(parsed).toEqual({
+      filters: {
+        ...DEFAULT_FILTER_STATE,
+        hardware: ["gb10"],
+        quant: ["mxfp4"],
+        techniques: ["qad"],
+        lineage: ["derivative"],
+        tp: [4],
+        bpwMin: null,
+        bpwMax: null,
+        includeUnlistedBpw: true,
+      },
+      sort: "newest",
+      view: "cards",
+      page: 1,
+      pageSize: 18,
+    });
+  });
+
+  it("rejects non-finite, zero, negative, and non-decimal values for bpwMin, bpwMax, and page", () => {
+    const cases = [
+      "?bpwMin=NaN&bpwMax=Infinity&page=0",
+      "?bpwMin=0x10&bpwMax=2.5px&page=1.5",
+      "?bpwMin=&bpwMax=%20%20&page=abc",
+      "?bpwMin=-0.1&bpwMax=-Infinity&page=1e3",
+    ];
+
+    for (const search of cases) {
+      const parsed = parseUrlState(search);
+      expect(parsed.filters.bpwMin).toBeNull();
+      expect(parsed.filters.bpwMax).toBeNull();
+      expect(parsed.page).toBe(1);
+    }
+  });
+
+  it("handles whitespace-only query and false/0 unlistedBpw encodings cleanly", () => {
+    expect(
+      serializeUrlState({
+        ...DEFAULT_VIEW_STATE,
+        filters: { ...DEFAULT_FILTER_STATE, query: "   " },
+      }),
+    ).toBe("");
+
+    expect(parseUrlState("?q=%20%20&unlistedBpw=false")).toEqual({
+      ...DEFAULT_VIEW_STATE,
+      filters: {
+        ...DEFAULT_FILTER_STATE,
+        query: "",
+        includeUnlistedBpw: false,
+      },
+    });
+  });
+
+  it("strips invalid values when serializing defensively", () => {
+    const dirty: CatalogueViewState = {
+      filters: {
+        ...DEFAULT_FILTER_STATE,
+        tp: [0, -1, 2.5, 3, 3],
+        bpwMin: -2,
+        bpwMax: Number.POSITIVE_INFINITY,
+      },
+      sort: "newest",
+      view: "cards",
+      page: 0,
+      pageSize: 18,
+    };
+
+    expect(serializeUrlState(dirty)).toBe("?tp=3");
+  });
+});
