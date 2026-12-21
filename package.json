@@ -7,6 +7,9 @@
     "node": ">=22.0.0"
   },
   "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
     "validate": "tsx scripts/validate.ts",
     "build:data": "tsx scripts/build-data.ts",
     "fetch:hub": "tsx scripts/fetch-hub-metadata.ts",
@@ -16,6 +19,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@astrojs/svelte": "^7.0.5",
+    "astro": "^5.5.0",
+    "svelte": "^5.25.0",
     "yaml": "^2.7.0"
   },
   "devDependencies": {
