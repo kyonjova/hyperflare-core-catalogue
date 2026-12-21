@@ -28,10 +28,16 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 - [x] **Branch protection on `main`**: Require pull request with maintainer review and require status check **`validate`** (`ci.yml`); disallow force pushes and branch deletion (`enforce_admins: false` so repo admin can merge cleanly).
 - [x] **Auto-delete head branches**: Enabled **Automatically delete head branches** on merge and set repository homepage URL.
 - [x] **Labels**: Created the `core-submission` issue/PR label.
-- [ ] **GitHub App for `submission.yml` (recommended so automated PRs auto-trigger `ci.yml`; falls back to `GITHUB_TOKEN` until set)**:
-  - [ ] Create a minimal GitHub App installed **only** on `hyperflare-core-catalogue` with `Contents: Read & write`, `Pull requests: Read & write`, and `Issues: Read & write`.
-  - [ ] Add repo Actions secrets `SUBMISSION_APP_ID` and `SUBMISSION_APP_PRIVATE_KEY`.
-- [ ] Run one live end-to-end test: submit a core via `https://kyonjova.github.io/hyperflare-core-catalogue/submit/` → confirm `submission.yml` opens a clean PR → confirm `ci.yml` validates & runs advisory link check → merge/close and confirm branch deletion and Pages deploy.
+- [x] **GitHub App for `submission.yml`**: Created repo-scoped GitHub App and configured `SUBMISSION_APP_ID` / `SUBMISSION_APP_PRIVATE_KEY` secrets.
+- [x] Run one live end-to-end test: submitted NemoChonk-Flash GB202 via `/submit` → `submission.yml` opened PR #5 → `ci.yml` ran & passed → merged → Issue #4 closed, branch deleted, and `deploy.yml` published live in ~30s.
+
+---
+
+## v1.1 Planned Enhancements (Spec: [v1.1-spec.md](v1.1-spec.md))
+
+- [ ] **Grouped-by-model default view** (`By Model | All Cores | Table` view switcher; clicking a model shows its cores).
+- [ ] **Built-in `flare download` command** (`flare download ORG/NAME[@REVISION]`, synthesized strictly from validated repo/branch fields — never scraped from untrusted READMEs).
+- [ ] **Optional Perf, KLD & KV Cache metrics + Astrolabe paste parser** (optional `metrics` YAML block + browser parser for [Astrolabe](https://github.com/original-el8/astrolabe) `y` Discord summary cards & JSON in `/submit`).
 
 ---
 
