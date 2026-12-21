@@ -1,11 +1,10 @@
 <script lang="ts">
+  import { copyToClipboard, formatTimestamp } from "../lib/format.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import {
-    COMPONENT_SCOPES,
-    TECHNIQUES,
-    type ComponentScope,
-    type PrecisionMethod,
-    type TechniqueId,
+    COMPONENT_SCOPE_LABELS,
+    PRECISION_LABELS,
+    TECHNIQUE_LABELS,
   } from "../lib/vocab.js";
 
   interface Props {
@@ -19,49 +18,9 @@
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let closeButton = $state<HTMLButtonElement | undefined>(undefined);
 
-  const COMPONENT_SCOPE_LABELS: Record<ComponentScope, string> = Object.fromEntries(
-    COMPONENT_SCOPES.map((s) => [s.id, s.display]),
-  ) as Record<ComponentScope, string>;
-
-  const TECHNIQUE_LABELS: Record<TechniqueId, string> = Object.fromEntries(
-    TECHNIQUES.map((t) => [t.id, t.display]),
-  ) as Record<TechniqueId, string>;
-
-  const QUANT_LABELS: Record<PrecisionMethod, string> = {
-    fp32: "FP32",
-    bf16: "BF16",
-    fp16: "FP16",
-    bf12: "BF12",
-    fp8: "FP8",
-    mxfp8: "MXFP8",
-    int8: "INT8",
-    fp4: "FP4",
-    mxfp4: "MXFP4",
-    nvfp4: "NVFP4",
-    int4: "INT4",
-    exl3: "EXL3",
-    trellismx: "TrellisMX",
-    prq: "PRQ",
-    mixed: "Mixed",
-    other: "Other",
-    unknown: "unknown",
-  };
-
   function formatExactNumber(value: number | undefined): string {
     if (value === undefined) return "—";
     return value.toLocaleString("en-US");
-  }
-
-  function formatTimestamp(iso: string | undefined): string {
-    if (!iso) return "—";
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return iso;
-    const yyyy = date.getUTCFullYear();
-    const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
-    const dd = String(date.getUTCDate()).padStart(2, "0");
-    const hh = String(date.getUTCHours()).padStart(2, "0");
-    const min = String(date.getUTCMinutes()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd} ${hh}:${min} UTC`;
   }
 
   function formatModelUrlLabel(url: string): string {
@@ -138,29 +97,17 @@
 
   async function handleCopy() {
     if (!core) return;
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(core.repoFullName);
-      } else if (typeof document !== "undefined") {
-        const textarea = document.createElement("textarea");
-        textarea.value = core.repoFullName;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textarea);
-      }
-      copied = true;
-      if (copyTimer !== undefined) clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => {
-        copied = false;
-        copyTimer = undefined;
-      }, 1800);
-    } catch {
+    const ok = await copyToClipboard(core.repoFullName);
+    if (!ok) {
       copied = false;
+      return;
     }
+    copied = true;
+    if (copyTimer !== undefined) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copied = false;
+      copyTimer = undefined;
+    }, 1800);
   }
 </script>
 
@@ -256,7 +203,7 @@
             <div class="drawer-kv">
               <span class="drawer-kv-label">Primary Method</span>
               <div class="drawer-kv-value">
-                <span class="badge badge-quant">{QUANT_LABELS[core.quant.method]}</span>
+                <span class="badge badge-quant">{PRECISION_LABELS[core.quant.method]}</span>
               </div>
             </div>
 
@@ -303,7 +250,7 @@
                   <tr>
                     <td>{COMPONENT_SCOPE_LABELS[comp.scope]}</td>
                     <td>
-                      <span class="badge badge-quant">{QUANT_LABELS[comp.method]}</span>
+                      <span class="badge badge-quant">{PRECISION_LABELS[comp.method]}</span>
                     </td>
                     <td class="mono">{comp.bpw !== undefined ? `${comp.bpw} bpw` : "—"}</td>
                   </tr>

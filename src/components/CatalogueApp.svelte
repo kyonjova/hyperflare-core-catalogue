@@ -6,15 +6,16 @@
   import FilterSidebar from "./FilterSidebar.svelte";
   import {
     computeFacetCounts,
-    DEFAULT_FILTER_STATE,
     filterCores,
     sortCores,
     type FilterState,
     type SortMode,
   } from "../lib/filter.js";
+  import { formatHostLabel, formatTimestamp } from "../lib/format.js";
   import type { CatalogueData, NormalizedCore } from "../lib/types.js";
   import {
-    DEFAULT_VIEW_STATE,
+    createDefaultFilterState,
+    createDefaultViewState,
     parseUrlState,
     serializeUrlState,
     type CatalogueViewState,
@@ -23,49 +24,24 @@
   } from "../lib/url-state.js";
   import {
     HARDWARE_MAP,
-    TECHNIQUES,
-    type PrecisionMethod,
-    type TechniqueId,
+    PRECISION_LABELS,
+    TECHNIQUE_LABELS,
   } from "../lib/vocab.js";
 
   interface Props {
     catalogue: CatalogueData;
     basePath: string;
-    submitUrl?: string;
+    contributingUrl?: string;
   }
 
   const REPO_URL = "https://github.com/kyonjova/hyperflare-core-catalogue";
-  const DEFAULT_SUBMIT_URL = `${REPO_URL}/blob/main/CONTRIBUTING.md`;
+  const DEFAULT_CONTRIBUTING_URL = `${REPO_URL}/blob/main/CONTRIBUTING.md`;
 
-  let { catalogue, basePath, submitUrl = DEFAULT_SUBMIT_URL }: Props = $props();
-
-  function createEmptyFilters(): FilterState {
-    return {
-      ...DEFAULT_FILTER_STATE,
-      hardware: [],
-      architecture: [],
-      tp: [],
-      company: [],
-      family: [],
-      release: [],
-      publisher: [],
-      quant: [],
-      techniques: [],
-      lineage: [],
-      variant: [],
-      host: [],
-    };
-  }
-
-  function createDefaultViewState(): CatalogueViewState {
-    return {
-      filters: createEmptyFilters(),
-      sort: DEFAULT_VIEW_STATE.sort,
-      view: DEFAULT_VIEW_STATE.view,
-      page: DEFAULT_VIEW_STATE.page,
-      pageSize: DEFAULT_VIEW_STATE.pageSize,
-    };
-  }
+  let {
+    catalogue,
+    basePath,
+    contributingUrl = DEFAULT_CONTRIBUTING_URL,
+  }: Props = $props();
 
   let viewState = $state<CatalogueViewState>(createDefaultViewState());
   let selectedCore = $state<NormalizedCore | null>(null);
@@ -73,37 +49,6 @@
   let mobileCloseBtn = $state<HTMLButtonElement | undefined>(undefined);
 
   const normalizedBasePath = $derived(basePath.endsWith("/") ? basePath : `${basePath}/`);
-
-  const TECHNIQUE_LABELS: Record<TechniqueId, string> = Object.fromEntries(
-    TECHNIQUES.map((t) => [t.id, t.display]),
-  ) as Record<TechniqueId, string>;
-
-  const QUANT_LABELS: Partial<Record<PrecisionMethod, string>> = {
-    trellismx: "TrellisMX",
-    mixed: "Mixed",
-    other: "Other",
-    unknown: "Unknown",
-  };
-
-  function formatQuantLabel(method: PrecisionMethod): string {
-    return QUANT_LABELS[method] ?? method.toUpperCase();
-  }
-
-  function formatHostLabel(host: string): string {
-    if (host === "huggingface") return "Hugging Face";
-    return host.length > 0 ? host.charAt(0).toUpperCase() + host.slice(1) : host;
-  }
-
-  function formatTimestamp(iso: string): string {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return iso;
-    const yyyy = date.getUTCFullYear();
-    const mm = String(date.getUTCMonth() + 1).padStart(2, "0");
-    const dd = String(date.getUTCDate()).padStart(2, "0");
-    const hh = String(date.getUTCHours()).padStart(2, "0");
-    const min = String(date.getUTCMinutes()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd} ${hh}:${min} UTC`;
-  }
 
   function syncUrl(next: CatalogueViewState, mode: "push" | "replace"): void {
     if (typeof window === "undefined") return;
@@ -178,6 +123,18 @@
 
   const variantNameById = $derived.by(() => {
     const map = new Map<string, string>();
+    const selectedReleases = viewState.filters.release;
+    if (selectedReleases.length > 0) {
+      for (const core of catalogue.cores) {
+        if (
+          core.isDerivative &&
+          selectedReleases.includes(core.releaseId) &&
+          !map.has(core.variantId)
+        ) {
+          map.set(core.variantId, core.variantName ?? core.variantId);
+        }
+      }
+    }
     for (const core of catalogue.cores) {
       if (core.isDerivative && !map.has(core.variantId)) {
         map.set(core.variantId, core.variantName ?? core.variantId);
@@ -289,7 +246,7 @@
     updateViewState(
       {
         ...viewState,
-        filters: createEmptyFilters(),
+        filters: createDefaultFilterState(),
         page: 1,
       },
       "push",
@@ -482,7 +439,7 @@
       chips.push({
         id: `quant:${q}`,
         key: "Quant",
-        label: formatQuantLabel(q),
+        label: PRECISION_LABELS[q],
         remove: () =>
           handleFilterChange({
             quant: f.quant.filter((item) => item !== q),
@@ -897,7 +854,7 @@
         <a href={`${normalizedBasePath}hub-metadata.json`}>hub-metadata.json</a>
       {/if}
       <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a href={submitUrl} target="_blank" rel="noopener noreferrer">Contributing</a>
+      <a href={contributingUrl} target="_blank" rel="noopener noreferrer">Contributing</a>
     </div>
   </div>
 </footer>

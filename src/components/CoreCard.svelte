@@ -1,6 +1,12 @@
 <script lang="ts">
+  import {
+    copyToClipboard,
+    formatBpw,
+    formatCompactNumber,
+    getAlertHealth,
+  } from "../lib/format.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
-  import { TECHNIQUES, type PrecisionMethod, type TechniqueId } from "../lib/vocab.js";
+  import { PRECISION_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
 
   interface Props {
     core: NormalizedCore;
@@ -12,75 +18,35 @@
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const TECHNIQUE_LABELS: Record<TechniqueId, string> = Object.fromEntries(
-    TECHNIQUES.map((t) => [t.id, t.display]),
-  ) as Record<TechniqueId, string>;
-
-  const QUANT_LABELS: Record<PrecisionMethod, string> = {
-    fp32: "FP32",
-    bf16: "BF16",
-    fp16: "FP16",
-    bf12: "BF12",
-    fp8: "FP8",
-    mxfp8: "MXFP8",
-    int8: "INT8",
-    fp4: "FP4",
-    mxfp4: "MXFP4",
-    nvfp4: "NVFP4",
-    int4: "INT4",
-    exl3: "EXL3",
-    trellismx: "TrellisMX",
-    prq: "PRQ",
-    mixed: "Mixed",
-    other: "Other",
-    unknown: "Quant: unknown",
-  };
-
-  function formatCompactNumber(value: number | undefined): string {
-    if (value === undefined) return "—";
-    if (value >= 1_000_000) {
-      return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-    }
-    if (value >= 1_000) {
-      return `${(value / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-    }
-    return String(value);
-  }
-
-  function formatBpw(bpw: number): string {
-    return `${Number(bpw.toFixed(2))} bpw`;
-  }
-
-  function getAlertHealth(
+  function getHealthBadge(
     hub: HubRepoMetadata | undefined,
   ): { label: string; className: string; title: string } | null {
-    if (!hub) return null;
-    if (hub.health === "missing") {
-      return {
-        label: "Missing",
-        className: "badge-health-missing",
-        title: `Repository or branch returned 404 (checked ${hub.checkedAt})`,
-      };
+    const status = getAlertHealth(hub);
+    if (!status || !hub) return null;
+    switch (status) {
+      case "missing":
+        return {
+          label: "Missing",
+          className: "badge-health-missing",
+          title: `Repository or branch returned 404 (checked ${hub.checkedAt})`,
+        };
+      case "restricted":
+        return {
+          label: "Restricted",
+          className: "badge-health-restricted",
+          title: `Repository is gated or restricted (checked ${hub.checkedAt})`,
+        };
+      case "error":
+        return {
+          label: "Unreachable",
+          className: "badge-health-error",
+          title: `Link check failed ${hub.errorCount} consecutive times (checked ${hub.checkedAt})`,
+        };
     }
-    if (hub.health === "restricted") {
-      return {
-        label: "Restricted",
-        className: "badge-health-restricted",
-        title: `Repository is gated or restricted (checked ${hub.checkedAt})`,
-      };
-    }
-    if (hub.health === "error" && hub.errorCount >= 2) {
-      return {
-        label: "Unreachable",
-        className: "badge-health-error",
-        title: `Link check failed ${hub.errorCount} consecutive times (checked ${hub.checkedAt})`,
-      };
-    }
-    return null;
   }
 
-  let healthBadge = $derived(getAlertHealth(core.hub));
-  let quantLabel = $derived(QUANT_LABELS[core.quant.method]);
+  let healthBadge = $derived(getHealthBadge(core.hub));
+  let quantLabel = $derived(PRECISION_LABELS[core.quant.method]);
 
   $effect(() => {
     const _repo = core.repoFullName;
@@ -95,29 +61,17 @@
 
   async function handleCopy(event: MouseEvent) {
     event.stopPropagation();
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(core.repoFullName);
-      } else if (typeof document !== "undefined") {
-        const textarea = document.createElement("textarea");
-        textarea.value = core.repoFullName;
-        textarea.setAttribute("readonly", "");
-        textarea.style.position = "fixed";
-        textarea.style.opacity = "0";
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textarea);
-      }
-      copied = true;
-      if (copyTimer !== undefined) clearTimeout(copyTimer);
-      copyTimer = setTimeout(() => {
-        copied = false;
-        copyTimer = undefined;
-      }, 1800);
-    } catch {
+    const ok = await copyToClipboard(core.repoFullName);
+    if (!ok) {
       copied = false;
+      return;
     }
+    copied = true;
+    if (copyTimer !== undefined) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copied = false;
+      copyTimer = undefined;
+    }, 1800);
   }
 
   function handleBodyKeydown(event: KeyboardEvent) {

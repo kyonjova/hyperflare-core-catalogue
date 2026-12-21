@@ -28,6 +28,12 @@ if (fs.existsSync(recipeSuggestionsPath)) {
   }
 }
 
+const releaseYamlById: Record<string, string> = {};
+for (const rel of catalogue.releases) {
+  const absPath = path.resolve(projectRoot, rel.filePath);
+  releaseYamlById[rel.releaseId] = fs.readFileSync(absPath, "utf8");
+}
+
 const rawBase = import.meta.env.BASE_URL;
 const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
 ---
@@ -71,6 +77,7 @@ const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
       releases={catalogue.releases}
       cores={catalogue.cores}
       recipeSuggestions={recipeSuggestions}
+      releaseYamlById={releaseYamlById}
       basePath={import.meta.env.BASE_URL}
     />
   </div>

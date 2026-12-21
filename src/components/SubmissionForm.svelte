@@ -11,7 +11,8 @@
 </script>
 
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
+  import { copyToClipboard } from "../lib/format.js";
   import { slugify } from "../lib/slug.js";
   import {
     applySubmissionToYaml,
@@ -34,6 +35,7 @@
   import {
     COMPONENT_SCOPES,
     HARDWARE_LIST,
+    PRECISION_LABELS,
     PRECISION_METHODS,
     RELEASE_TYPES,
     TECHNIQUES,
@@ -48,6 +50,7 @@
     releases: readonly NormalizedRelease[];
     cores: readonly NormalizedCore[];
     recipeSuggestions: readonly RecipeSuggestion[];
+    releaseYamlById?: Record<string, string>;
     repoSlug?: string;
     basePath: string;
   }
@@ -77,17 +80,6 @@
   const COMMON_TP_VALUES = [1, 2, 3, 4, 6, 8, 16] as const;
   const MAX_QUANT_COMPONENTS = 32;
 
-  const QUANT_LABELS: Partial<Record<PrecisionMethod, string>> = {
-    trellismx: "TrellisMX",
-    mixed: "Mixed",
-    other: "Other",
-    unknown: "Unknown",
-  };
-
-  function formatQuantLabel(method: PrecisionMethod): string {
-    return QUANT_LABELS[method] ?? method.toUpperCase();
-  }
-
   function formatHardwareOption(hw: (typeof HARDWARE_LIST)[number]): string {
     const primaryAlias = hw.aliases[0];
     return primaryAlias
@@ -114,12 +106,17 @@
     releases,
     cores,
     recipeSuggestions,
+    releaseYamlById = {},
     repoSlug = DEFAULT_REPO_SLUG,
     basePath,
   }: Props = $props();
 
   const normalizedBasePath = $derived(basePath.endsWith("/") ? basePath : `${basePath}/`);
-  const todayIso = new Date().toISOString().slice(0, 10);
+  let todayIso = $state(new Date().toISOString().slice(0, 10));
+
+  onMount(() => {
+    todayIso = new Date().toISOString().slice(0, 10);
+  });
 
   let nextUid = 1;
   function allocUid(): number {
@@ -336,10 +333,11 @@
 
   const yamlPreview = $derived.by(() => {
     try {
-      if (payload.release.mode === "new") {
-        return applySubmissionToYaml(null, payload, todayIso);
-      }
-      return applySubmissionToYaml("cores: []\n", payload, todayIso);
+      const existingYaml =
+        payload.release.mode === "existing"
+          ? (releaseYamlById?.[selectedReleaseId] ?? null)
+          : null;
+      return applySubmissionToYaml(existingYaml, payload, todayIso);
     } catch (err) {
       return `# Unable to render YAML preview:\n# ${err instanceof Error ? err.message : String(err)}`;
     }
@@ -350,6 +348,7 @@
   const blankIssueFallbackUrl = $derived.by(() => {
     const cleanSlug = repoSlug.replace(/^\/+|\/+$/g, "");
     const params = new URLSearchParams({
+      template: "core-submission.md",
       labels: "core-submission",
       title: issueResult.title,
     });
@@ -524,32 +523,8 @@
     );
   }
 
-  async function copyToClipboard(text: string): Promise<boolean> {
-    try {
-      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        return true;
-      }
-    } catch {
-      // Fallback below
-    }
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = text;
-      textarea.setAttribute("readonly", "");
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(textarea);
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-
   async function handleCopyYaml(): Promise<void> {
+    if (!isValid) return;
     const ok = await copyToClipboard(yamlPreview);
     if (!ok) return;
     copiedYaml = true;
@@ -1027,7 +1002,7 @@
               <div class="core-entry-title-group">
                 <h3 class="core-entry-title">Core #{idx + 1}</h3>
                 <span class="badge badge-hardware">{draft.hardware.toUpperCase()}</span>
-                <span class="badge badge-quant">{formatQuantLabel(draft.quantMethod)}</span>
+                <span class="badge badge-quant">{PRECISION_LABELS[draft.quantMethod]}</span>
                 {#if draft.build.trim()}
                   <span class="badge mono">{draft.build.trim()}</span>
                 {/if}
@@ -1146,7 +1121,7 @@
                   bind:value={draft.quantMethod}
                 >
                   {#each PRECISION_METHODS as method (method)}
-                    <option value={method}>{formatQuantLabel(method)} ({method})</option>
+                    <option value={method}>{PRECISION_LABELS[method]} ({method})</option>
                   {/each}
                 </select>
               </div>
@@ -1206,7 +1181,7 @@
                           bind:value={comp.method}
                         >
                           {#each PRECISION_METHODS as method (method)}
-                            <option value={method}>{formatQuantLabel(method)} ({method})</option>
+                            <option value={method}>{PRECISION_LABELS[method]} ({method})</option>
                           {/each}
                         </select>
 
@@ -1405,6 +1380,8 @@
           <button
             type="button"
             class={["btn", copiedYaml && "btn-copied"]}
+            disabled={!isValid}
+            title={!isValid ? "Fix validation issues before copying YAML" : undefined}
             onclick={handleCopyYaml}
           >
             {copiedYaml ? "Copied!" : "Copy YAML"}
@@ -1433,7 +1410,7 @@
               {#if payload.release.mode === "new"}
                 New file: <span class="mono">{targetPath?.filePath ?? "cores/{company}/{release}.yml"}</span>
               {:else}
-                YAML block to merge into <span class="mono">{targetPath?.filePath ?? "existing file"}</span>
+                Updated file: <span class="mono">{targetPath?.filePath ?? "existing file"}</span>
               {/if}
             </p>
           </div>
@@ -1441,6 +1418,8 @@
           <button
             type="button"
             class={["btn btn-sm", copiedYaml && "btn-copied"]}
+            disabled={!isValid}
+            title={!isValid ? "Fix validation issues before copying YAML" : undefined}
             onclick={handleCopyYaml}
           >
             {copiedYaml ? "Copied!" : "Copy YAML"}
@@ -1450,9 +1429,15 @@
         <pre class="yaml-preview-code"><code>{yamlPreview}</code></pre>
 
         <p class="form-hint">
-          Prefer opening a pull request manually? Copy this YAML into
-          <code class="mono">{targetPath?.filePath ?? "cores/{company}/{release}.yml"}</code> or
-          return to the <a href={normalizedBasePath}>catalogue</a>.
+          {#if !isValid}
+            Fix the validation issues above to copy the complete YAML file for
+            <code class="mono">{targetPath?.filePath ?? "cores/{company}/{release}.yml"}</code>, or
+            return to the <a href={normalizedBasePath}>catalogue</a>.
+          {:else}
+            Prefer opening a pull request manually? Copy this complete YAML file into
+            <code class="mono">{targetPath?.filePath ?? "cores/{company}/{release}.yml"}</code> or
+            return to the <a href={normalizedBasePath}>catalogue</a>.
+          {/if}
         </p>
       </div>
     </section>

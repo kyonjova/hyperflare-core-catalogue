@@ -13,8 +13,10 @@
 <script lang="ts">
   import BpwSlider, { type BpwChangePayload } from "./BpwSlider.svelte";
   import type { LineageFilter } from "../lib/filter.js";
+  import { formatHostLabel } from "../lib/format.js";
   import {
     HARDWARE_LIST,
+    PRECISION_LABELS,
     PRECISION_METHODS,
     TECHNIQUES,
     type HardwareId,
@@ -26,22 +28,6 @@
   let { cores, filters, facetCounts, onChange }: FilterSidebarProps = $props();
 
   let releaseSearch = $state("");
-
-  const QUANT_LABELS: Partial<Record<PrecisionMethod, string>> = {
-    trellismx: "TrellisMX",
-    mixed: "Mixed",
-    other: "Other",
-    unknown: "Unknown",
-  };
-
-  function formatQuantLabel(method: PrecisionMethod): string {
-    return QUANT_LABELS[method] ?? method.toUpperCase();
-  }
-
-  function formatHostLabel(host: string): string {
-    if (host === "huggingface") return "Hugging Face";
-    return host.length > 0 ? host.charAt(0).toUpperCase() + host.slice(1) : host;
-  }
 
   function toggleString<T extends string>(list: readonly T[], value: T): T[] {
     return list.includes(value)
@@ -286,7 +272,7 @@
     return PRECISION_METHODS.filter((method) => present.has(method)).map(
       (method) => ({
         method,
-        label: formatQuantLabel(method),
+        label: PRECISION_LABELS[method],
         checked: filters.quant.includes(method),
         count: facetCounts.quant[method] ?? 0,
       }),
