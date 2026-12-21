@@ -4,6 +4,7 @@
   import CoreTable from "./CoreTable.svelte";
   import DetailDrawer from "./DetailDrawer.svelte";
   import FilterSidebar from "./FilterSidebar.svelte";
+  import ModelCard from "./ModelCard.svelte";
   import {
     computeFacetCounts,
     filterCores,
@@ -26,6 +27,7 @@
     HARDWARE_MAP,
     PRECISION_LABELS,
     TECHNIQUE_LABELS,
+    type ReleaseType,
   } from "../lib/vocab.js";
 
   interface Props {
@@ -143,18 +145,60 @@
     return map;
   });
 
-  // Filtered, sorted, faceted, and paginated derivations
+  interface ModelGroup {
+    releaseId: string;
+    releaseName: string;
+    company: string;
+    family: string;
+    type: ReleaseType;
+    cores: NormalizedCore[];
+  }
+
+  function groupCoresByRelease(cores: readonly NormalizedCore[]): ModelGroup[] {
+    const byId = new Map<string, ModelGroup>();
+    const groups: ModelGroup[] = [];
+    for (const core of cores) {
+      let group = byId.get(core.releaseId);
+      if (!group) {
+        group = {
+          releaseId: core.releaseId,
+          releaseName: core.releaseName,
+          company: core.company,
+          family: core.family,
+          type: core.type,
+          cores: [],
+        };
+        byId.set(core.releaseId, group);
+        groups.push(group);
+      }
+      group.cores.push(core);
+    }
+    return groups;
+  }
+
+  // Filtered, sorted, grouped, faceted, and paginated derivations
   const filtered = $derived(filterCores(catalogue.cores, viewState.filters));
   const sorted = $derived(sortCores(filtered, viewState.sort));
+  const modelGroups = $derived(groupCoresByRelease(sorted));
   const facetCounts = $derived(computeFacetCounts(catalogue.cores, viewState.filters));
+
+  const totalItems = $derived(
+    viewState.view === "models" ? modelGroups.length : sorted.length,
+  );
 
   const totalPages = $derived(
     viewState.pageSize === "all"
       ? 1
-      : Math.max(1, Math.ceil(sorted.length / viewState.pageSize)),
+      : Math.max(1, Math.ceil(totalItems / viewState.pageSize)),
   );
 
   const currentPage = $derived(Math.min(Math.max(1, viewState.page), totalPages));
+
+  const pagedModelGroups = $derived.by(() => {
+    if (viewState.pageSize === "all") return modelGroups;
+    const start = (currentPage - 1) * viewState.pageSize;
+    return modelGroups.slice(start, start + viewState.pageSize);
+  });
 
   const pagedCores = $derived.by(() => {
     if (viewState.pageSize === "all") return sorted;
@@ -162,8 +206,20 @@
     return sorted.slice(start, start + viewState.pageSize);
   });
 
+  const groupedPagedCores = $derived(
+    viewState.view === "cards" && viewState.groupByModel
+      ? groupCoresByRelease(pagedCores)
+      : [],
+  );
+
+  const selectedReleaseHeading = $derived.by(() => {
+    const ids = viewState.filters.release;
+    if (ids.length === 0) return "";
+    return ids.map((id) => releaseNameById.get(id) ?? id).join(", ");
+  });
+
   const rangeStart = $derived(
-    sorted.length === 0
+    totalItems === 0
       ? 0
       : viewState.pageSize === "all"
         ? 1
@@ -171,11 +227,11 @@
   );
 
   const rangeEnd = $derived(
-    sorted.length === 0
+    totalItems === 0
       ? 0
       : viewState.pageSize === "all"
-        ? sorted.length
-        : Math.min(currentPage * viewState.pageSize, sorted.length),
+        ? totalItems
+        : Math.min(currentPage * viewState.pageSize, totalItems),
   );
 
   interface PageToken {
@@ -280,10 +336,57 @@
 
   function handleViewChange(nextView: ViewMode): void {
     if (viewState.view === nextView) return;
+    const resetPage = viewState.view === "models" || nextView === "models";
     updateViewState(
       {
         ...viewState,
         view: nextView,
+        groupByModel: nextView === "cards" ? viewState.groupByModel : false,
+        page: resetPage ? 1 : viewState.page,
+      },
+      "push",
+    );
+  }
+
+  function handleToggleGroupByModel(): void {
+    if (viewState.view !== "cards") return;
+    updateViewState(
+      {
+        ...viewState,
+        groupByModel: !viewState.groupByModel,
+      },
+      "push",
+    );
+  }
+
+  function handleSelectRelease(releaseId: string): void {
+    updateViewState(
+      {
+        ...viewState,
+        filters: {
+          ...viewState.filters,
+          release: [releaseId],
+          variant: [],
+        },
+        view: "cards",
+        page: 1,
+      },
+      "push",
+    );
+  }
+
+  function handleBackToModels(): void {
+    updateViewState(
+      {
+        ...viewState,
+        filters: {
+          ...viewState.filters,
+          release: [],
+          variant: [],
+        },
+        view: "models",
+        groupByModel: false,
+        page: 1,
       },
       "push",
     );
@@ -624,6 +727,22 @@
         <div class="result-count" aria-live="polite">
           {#if sorted.length === 0}
             Showing <strong>0</strong> of <strong>{catalogue.cores.length}</strong> cores
+          {:else if viewState.view === "models"}
+            {#if pagedModelGroups.length === modelGroups.length}
+              {#if sorted.length === catalogue.cores.length}
+                Showing <strong>{modelGroups.length}</strong>
+                {modelGroups.length === 1 ? "model" : "models"} (<strong>{sorted.length}</strong>
+                {sorted.length === 1 ? "core" : "cores"})
+              {:else}
+                Showing <strong>{modelGroups.length}</strong>
+                {modelGroups.length === 1 ? "model" : "models"} (<strong>{sorted.length}</strong>
+                matching {sorted.length === 1 ? "core" : "cores"})
+              {/if}
+            {:else}
+              Showing <strong>{rangeStart}–{rangeEnd}</strong> of
+              <strong>{modelGroups.length}</strong> models (<strong>{sorted.length}</strong>
+              {sorted.length === 1 ? "core" : "cores"})
+            {/if}
           {:else if sorted.length === catalogue.cores.length}
             Showing <strong>{rangeStart}–{rangeEnd}</strong> of <strong>{sorted.length}</strong>
             cores
@@ -655,7 +774,7 @@
           <span>Per page</span>
           <select
             class="toolbar-select"
-            aria-label="Cores per page"
+            aria-label={viewState.view === "models" ? "Models per page" : "Cores per page"}
             value={String(viewState.pageSize)}
             onchange={handlePageSizeChange}
           >
@@ -665,7 +784,58 @@
           </select>
         </label>
 
+        {#if viewState.view === "cards"}
+          <button
+            type="button"
+            class={["toolbar-group-toggle", viewState.groupByModel && "is-active"]}
+            aria-pressed={viewState.groupByModel}
+            onclick={handleToggleGroupByModel}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M3 7h18" />
+              <rect x="3" y="11" width="7" height="9" rx="1" />
+              <rect x="14" y="11" width="7" height="9" rx="1" />
+            </svg>
+            <span>Group by model</span>
+          </button>
+        {/if}
+
         <div class="view-toggle" role="group" aria-label="View mode">
+          <button
+            type="button"
+            class={["view-toggle-btn", viewState.view === "models" && "is-active"]}
+            aria-pressed={viewState.view === "models"}
+            onclick={() => handleViewChange("models")}
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M12 2 2 7l10 5 10-5-10-5Z" />
+              <path d="m2 17 10 5 10-5" />
+              <path d="m2 12 10 5 10-5" />
+            </svg>
+            <span>Models</span>
+          </button>
           <button
             type="button"
             class={["view-toggle-btn", viewState.view === "cards" && "is-active"]}
@@ -689,7 +859,7 @@
               <rect x="3" y="14" width="7" height="7" rx="1" />
               <rect x="14" y="14" width="7" height="7" rx="1" />
             </svg>
-            <span>Cards</span>
+            <span>All Cores</span>
           </button>
           <button
             type="button"
@@ -742,11 +912,27 @@
       </div>
     {/if}
 
+    <!-- Back to all models bar (Option A drill-down) -->
+    {#if viewState.view === "cards" && viewState.filters.release.length >= 1}
+      <div class="back-to-models-bar">
+        <button type="button" class="btn btn-sm back-to-models-btn" onclick={handleBackToModels}>
+          <span aria-hidden="true">←</span>
+          <span>Back to all models</span>
+        </button>
+        <div class="back-to-models-context">
+          <span class="back-to-models-name">{selectedReleaseHeading}</span>
+          <span class="badge model-card-count">
+            {sorted.length} {sorted.length === 1 ? "core" : "cores"}
+          </span>
+        </div>
+      </div>
+    {/if}
+
     <!-- Top pagination -->
     {@render paginationBar("top")}
 
     <!-- Results grid, table, or empty state -->
-    {#if pagedCores.length === 0}
+    {#if sorted.length === 0}
       <div class="empty-state" role="status">
         <div class="empty-state-icon" aria-hidden="true">
           <svg
@@ -773,12 +959,49 @@
           Clear all filters
         </button>
       </div>
-    {:else if viewState.view === "cards"}
-      <div class="core-grid cards-grid">
-        {#each pagedCores as core (core.id)}
-          <CoreCard {core} onSelect={(c) => (selectedCore = c)} />
+    {:else if viewState.view === "models"}
+      <div class="model-grid">
+        {#each pagedModelGroups as group (group.releaseId)}
+          <ModelCard
+            releaseId={group.releaseId}
+            releaseName={group.releaseName}
+            company={group.company}
+            family={group.family}
+            type={group.type}
+            cores={group.cores}
+            onSelectRelease={handleSelectRelease}
+          />
         {/each}
       </div>
+    {:else if viewState.view === "cards"}
+      {#if viewState.groupByModel}
+        <div class="model-group-list">
+          {#each groupedPagedCores as group (group.releaseId)}
+            <section class="model-group-section" aria-label={group.releaseName}>
+              <header class="model-group-heading">
+                <div class="model-group-heading-left">
+                  <h2 class="model-group-title">{group.releaseName}</h2>
+                  <span class="model-group-meta">{group.company} · {group.family}</span>
+                </div>
+                <span class="badge model-card-count">
+                  {group.cores.length} {group.cores.length === 1 ? "core" : "cores"}
+                </span>
+              </header>
+              <div class="core-grid cards-grid">
+                {#each group.cores as core (core.id)}
+                  <CoreCard {core} onSelect={(c) => (selectedCore = c)} />
+                {/each}
+              </div>
+            </section>
+          {/each}
+        </div>
+      {:else}
+        <div class="core-grid cards-grid">
+          {#each pagedCores as core (core.id)}
+            <CoreCard {core} onSelect={(c) => (selectedCore = c)} />
+          {/each}
+        </div>
+      {/if}
     {:else}
       <CoreTable cores={pagedCores} onSelect={(c) => (selectedCore = c)} />
     {/if}

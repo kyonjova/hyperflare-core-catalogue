@@ -33,11 +33,11 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 
 ---
 
-## v1.1 Planned Enhancements (Spec: [v1.1-spec.md](v1.1-spec.md))
+## v1.1 Enhancements (Spec: [v1.1-spec.md](v1.1-spec.md))
 
-- [ ] **Grouped-by-model default view** (`By Model | All Cores | Table` view switcher; clicking a model shows its cores).
-- [ ] **Built-in `flare download` command** (`flare download ORG/NAME[@REVISION]`, synthesized strictly from validated repo/branch fields — never scraped from untrusted READMEs).
-- [ ] **Optional Perf, KLD & KV Cache metrics + Astrolabe paste parser** (optional `metrics` YAML block + browser parser for [Astrolabe](https://github.com/original-el8/astrolabe) `y` Discord summary cards & JSON in `/submit`).
+- [x] **Grouped-by-model default view** (`Models | All Cores | Table` view switcher, drill-down `"← Back to all models"` bar, and `"Group by model"` toggle with underlined model headings in `All Cores`).
+- [x] **Built-in `flare download` command** (`flare download ORG/NAME[@REVISION]` on cards/table + full command block in Detail Drawer, synthesized strictly from validated repo/branch fields).
+- [x] **Optional Perf, KLD & KV Cache metrics + Astrolabe paste parser** (optional `metrics` YAML block with strict unquantized KLD rejection + opt-in checkbox, quick guide, and browser parser for [Astrolabe](https://github.com/original-el8/astrolabe) `y` Discord cards & JSON in `/submit`).
 
 ---
 

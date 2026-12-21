@@ -1,6 +1,13 @@
 <script lang="ts">
-  import { copyToClipboard, formatTimestamp } from "../lib/format.js";
-  import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
+  import {
+    buildFlareDownloadCommand,
+    copyToClipboard,
+    formatKld,
+    formatTimestamp,
+    formatTokens,
+    formatTps,
+  } from "../lib/format.js";
+  import type { HubRepoMetadata, MetricsSource, NormalizedCore } from "../lib/types.js";
   import {
     COMPONENT_SCOPE_LABELS,
     PRECISION_LABELS,
@@ -16,6 +23,8 @@
 
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  let copiedCmd = $state(false);
+  let cmdCopyTimer: ReturnType<typeof setTimeout> | undefined;
   let closeButton = $state<HTMLButtonElement | undefined>(undefined);
 
   function formatExactNumber(value: number | undefined): string {
@@ -46,14 +55,39 @@
     }
   }
 
+  function formatMetricsSource(source: MetricsSource | undefined): string {
+    if (source === "astrolabe") return "Reported (Astrolabe)";
+    if (source === "publisher") return "Publisher-reported";
+    return "Reported";
+  }
+
   let healthDisplay = $derived(core?.hub ? getHealthDisplay(core.hub) : null);
+  let flareDownloadCmd = $derived(core ? buildFlareDownloadCommand(core) : "");
+  let hasMetrics = $derived.by(() => {
+    const m = core?.metrics;
+    if (!m) return false;
+    return (
+      m.decode_c1_tps !== undefined ||
+      m.decode_peak_tps !== undefined ||
+      m.prefill_tps !== undefined ||
+      m.kld !== undefined ||
+      m.context_tokens !== undefined ||
+      m.kv_cache_tokens !== undefined ||
+      (m.notes !== undefined && m.notes.trim().length > 0)
+    );
+  });
 
   $effect(() => {
     const activeCore = core;
     copied = false;
+    copiedCmd = false;
     if (copyTimer !== undefined) {
       clearTimeout(copyTimer);
       copyTimer = undefined;
+    }
+    if (cmdCopyTimer !== undefined) {
+      clearTimeout(cmdCopyTimer);
+      cmdCopyTimer = undefined;
     }
 
     if (!activeCore || typeof window === "undefined" || typeof document === "undefined") {
@@ -85,6 +119,10 @@
         clearTimeout(copyTimer);
         copyTimer = undefined;
       }
+      if (cmdCopyTimer !== undefined) {
+        clearTimeout(cmdCopyTimer);
+        cmdCopyTimer = undefined;
+      }
       previousFocus?.focus();
     };
   });
@@ -107,6 +145,21 @@
     copyTimer = setTimeout(() => {
       copied = false;
       copyTimer = undefined;
+    }, 1800);
+  }
+
+  async function handleCopyCmd() {
+    if (!flareDownloadCmd) return;
+    const ok = await copyToClipboard(flareDownloadCmd);
+    if (!ok) {
+      copiedCmd = false;
+      return;
+    }
+    copiedCmd = true;
+    if (cmdCopyTimer !== undefined) clearTimeout(cmdCopyTimer);
+    cmdCopyTimer = setTimeout(() => {
+      copiedCmd = false;
+      cmdCopyTimer = undefined;
     }, 1800);
   }
 </script>
@@ -149,6 +202,21 @@
       </header>
 
       <div class="drawer-body">
+        <section class="drawer-section">
+          <h3 class="drawer-section-title">Quick Download</h3>
+          <div class="drawer-command-box">
+            <pre class="drawer-command-code"><span class="drawer-command-prompt" aria-hidden="true">$</span> <code>{flareDownloadCmd}</code></pre>
+            <button
+              type="button"
+              class={copiedCmd ? "btn btn-sm btn-copied drawer-command-copy" : "btn btn-sm drawer-command-copy"}
+              onclick={handleCopyCmd}
+              aria-label={`Copy command: ${flareDownloadCmd}`}
+            >
+              {copiedCmd ? "Copied!" : "Copy"}
+            </button>
+          </div>
+        </section>
+
         <section class="drawer-section">
           <h3 class="drawer-section-title">Hardware &amp; Deployment</h3>
           <div class="drawer-kv-grid">
@@ -261,6 +329,91 @@
             </table>
           {/if}
         </section>
+
+        {#if hasMetrics && core.metrics}
+          <section class="drawer-section">
+            <div class="drawer-section-header">
+              <h3 class="drawer-section-title">Performance &amp; Quality Metrics</h3>
+              <span class="badge badge-metric">
+                {formatMetricsSource(core.metrics.source)}
+              </span>
+            </div>
+
+            {#if core.metrics.decode_c1_tps !== undefined || core.metrics.decode_peak_tps !== undefined || core.metrics.prefill_tps !== undefined || core.metrics.kld !== undefined || core.metrics.context_tokens !== undefined || core.metrics.kv_cache_tokens !== undefined}
+              <div class="drawer-kv-grid">
+                {#if core.metrics.decode_c1_tps !== undefined}
+                  <div class="drawer-kv">
+                    <span class="drawer-kv-label">Decode (C1)</span>
+                    <span class="drawer-kv-value mono">
+                      {formatTps(core.metrics.decode_c1_tps)}
+                    </span>
+                  </div>
+                {/if}
+
+                {#if core.metrics.decode_peak_tps !== undefined}
+                  <div class="drawer-kv">
+                    <span class="drawer-kv-label">Peak Decode</span>
+                    <span class="drawer-kv-value mono">
+                      {formatTps(core.metrics.decode_peak_tps)}{#if core.metrics.decode_peak_concurrency !== undefined}
+                        {" "}@ C{core.metrics.decode_peak_concurrency}{/if}
+                    </span>
+                  </div>
+                {/if}
+
+                {#if core.metrics.prefill_tps !== undefined}
+                  <div class="drawer-kv">
+                    <span class="drawer-kv-label">Cold Prefill</span>
+                    <span class="drawer-kv-value mono">
+                      {formatTps(core.metrics.prefill_tps)}
+                    </span>
+                  </div>
+                {/if}
+
+                {#if core.metrics.kld !== undefined}
+                  <div class="drawer-kv">
+                    <span class="drawer-kv-label">KLD</span>
+                    <span class="drawer-kv-value mono">
+                      {formatKld(core.metrics.kld)}
+                    </span>
+                  </div>
+                {/if}
+
+                {#if core.metrics.context_tokens !== undefined}
+                  <div class="drawer-kv">
+                    <span class="drawer-kv-label">Max Context</span>
+                    <span
+                      class="drawer-kv-value mono"
+                      title={`${core.metrics.context_tokens.toLocaleString("en-US")} tokens`}
+                    >
+                      {formatTokens(core.metrics.context_tokens)}
+                    </span>
+                  </div>
+                {/if}
+
+                {#if core.metrics.kv_cache_tokens !== undefined}
+                  <div class="drawer-kv">
+                    <span class="drawer-kv-label">KV Cache</span>
+                    <span
+                      class="drawer-kv-value mono"
+                      title={`${core.metrics.kv_cache_tokens.toLocaleString("en-US")} tokens`}
+                    >
+                      {formatTokens(core.metrics.kv_cache_tokens)}
+                    </span>
+                  </div>
+                {/if}
+              </div>
+            {/if}
+
+            {#if core.metrics.notes}
+              <p class="drawer-notes">{core.metrics.notes}</p>
+            {/if}
+
+            <div class="drawer-footnote">
+              Reported metrics depend on TP configuration, interconnect topology, and Hyperflare
+              runtime version.
+            </div>
+          </section>
+        {/if}
 
         {#if core.notes}
           <section class="drawer-section">

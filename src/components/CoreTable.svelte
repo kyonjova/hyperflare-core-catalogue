@@ -1,11 +1,14 @@
 <script lang="ts">
   import {
+    buildFlareDownloadCommand,
     copyToClipboard,
     formatBpw,
     formatCompactNumber,
+    formatKld,
+    formatTps,
     getAlertHealth,
   } from "../lib/format.js";
-  import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
+  import type { HubRepoMetadata, MetricsSource, NormalizedCore } from "../lib/types.js";
   import { PRECISION_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
 
   interface Props {
@@ -45,10 +48,21 @@
     }
   }
 
+  function formatMetricsSource(source: MetricsSource | undefined): string {
+    if (source === "astrolabe") return "Reported (Astrolabe)";
+    if (source === "publisher") return "Publisher-reported";
+    return "Reported";
+  }
+
+  let hasDecodeC1 = $derived(cores.some((c) => c.metrics?.decode_c1_tps !== undefined));
+  let hasKld = $derived(cores.some((c) => c.metrics?.kld !== undefined));
+
   let rows = $derived(
     cores.map((core) => ({
       core,
       healthBadge: getHealthBadge(core.hub),
+      flareDownloadCmd: buildFlareDownloadCommand(core),
+      metricsSourceLabel: formatMetricsSource(core.metrics?.source),
     })),
   );
 
@@ -61,14 +75,14 @@
     };
   });
 
-  async function handleCopy(event: MouseEvent, core: NormalizedCore) {
+  async function handleCopy(event: MouseEvent, coreId: string, command: string) {
     event.stopPropagation();
-    const ok = await copyToClipboard(core.repoFullName);
+    const ok = await copyToClipboard(command);
     if (!ok) {
       copiedId = null;
       return;
     }
-    copiedId = core.id;
+    copiedId = coreId;
     if (copyTimer !== undefined) clearTimeout(copyTimer);
     copyTimer = setTimeout(() => {
       copiedId = null;
@@ -87,6 +101,12 @@
         <th scope="col">TP</th>
         <th scope="col">Quant / BPW</th>
         <th scope="col">Techniques</th>
+        {#if hasDecodeC1}
+          <th scope="col" class="table-num">Decode (C1)</th>
+        {/if}
+        {#if hasKld}
+          <th scope="col" class="table-num">KLD</th>
+        {/if}
         <th scope="col" class="table-num">Downloads</th>
         <th scope="col" class="table-num">Likes</th>
         <th scope="col" class="table-num">Added</th>
@@ -94,7 +114,7 @@
       </tr>
     </thead>
     <tbody>
-      {#each rows as { core, healthBadge } (core.id)}
+      {#each rows as { core, healthBadge, flareDownloadCmd, metricsSourceLabel } (core.id)}
         <tr onclick={() => onSelect(core)}>
           <td>
             <div class="table-model-cell">
@@ -157,6 +177,28 @@
               <span class="mono">—</span>
             {/if}
           </td>
+          {#if hasDecodeC1}
+            <td
+              class="table-num"
+              title={core.metrics?.decode_c1_tps !== undefined
+                ? `Decode (C1): ${formatTps(core.metrics.decode_c1_tps)} · ${metricsSourceLabel}`
+                : "Not reported"}
+            >
+              {core.metrics?.decode_c1_tps !== undefined
+                ? formatTps(core.metrics.decode_c1_tps)
+                : "—"}
+            </td>
+          {/if}
+          {#if hasKld}
+            <td
+              class="table-num"
+              title={core.metrics?.kld !== undefined
+                ? `KLD: ${formatKld(core.metrics.kld)} · ${metricsSourceLabel}`
+                : "Not reported"}
+            >
+              {core.metrics?.kld !== undefined ? formatKld(core.metrics.kld) : "—"}
+            </td>
+          {/if}
           <td
             class="table-num"
             title={core.hub?.downloads !== undefined
@@ -189,10 +231,11 @@
               <button
                 type="button"
                 class={copiedId === core.id ? "btn btn-sm btn-copied" : "btn btn-sm"}
-                onclick={(e) => handleCopy(e, core)}
-                aria-label={`Copy repo ID ${core.repoFullName}`}
+                onclick={(e) => handleCopy(e, core.id, flareDownloadCmd)}
+                title={flareDownloadCmd}
+                aria-label={`Copy command: ${flareDownloadCmd}`}
               >
-                {copiedId === core.id ? "Copied!" : "Copy ID"}
+                {copiedId === core.id ? "Copied!" : "Copy cmd"}
               </button>
               <a
                 class="btn btn-sm btn-primary"

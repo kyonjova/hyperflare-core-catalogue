@@ -1,11 +1,15 @@
 <script lang="ts">
   import {
+    buildFlareDownloadCommand,
     copyToClipboard,
     formatBpw,
     formatCompactNumber,
+    formatKld,
+    formatTokens,
+    formatTps,
     getAlertHealth,
   } from "../lib/format.js";
-  import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
+  import type { HubRepoMetadata, MetricsSource, NormalizedCore } from "../lib/types.js";
   import { PRECISION_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
 
   interface Props {
@@ -47,9 +51,79 @@
 
   let healthBadge = $derived(getHealthBadge(core.hub));
   let quantLabel = $derived(PRECISION_LABELS[core.quant.method]);
+  let flareDownloadCmd = $derived(buildFlareDownloadCommand(core));
+
+  function formatMetricsSource(source: MetricsSource | undefined): string {
+    if (source === "astrolabe") return "Reported (Astrolabe)";
+    if (source === "publisher") return "Publisher-reported";
+    return "Reported";
+  }
+
+  interface MetricBadge {
+    key: string;
+    label: string;
+    title: string;
+  }
+
+  let metricBadges = $derived.by<MetricBadge[]>(() => {
+    const m = core.metrics;
+    if (!m) return [];
+    const sourceLabel = formatMetricsSource(m.source);
+    const out: MetricBadge[] = [];
+
+    if (m.decode_c1_tps !== undefined) {
+      out.push({
+        key: "decode_c1",
+        label: `${formatTps(m.decode_c1_tps)} C1`,
+        title: `Decode (C1): ${formatTps(m.decode_c1_tps)} · ${sourceLabel}`,
+      });
+    } else if (m.decode_peak_tps !== undefined) {
+      const conc =
+        m.decode_peak_concurrency !== undefined ? ` C${m.decode_peak_concurrency}` : " pk";
+      out.push({
+        key: "decode_peak",
+        label: `${formatTps(m.decode_peak_tps)}${conc}`,
+        title: `Peak decode: ${formatTps(m.decode_peak_tps)}${conc} · ${sourceLabel}`,
+      });
+    }
+
+    if (m.prefill_tps !== undefined) {
+      const compactPrefill = formatTps(m.prefill_tps).replace(/ t\/s$/, "");
+      out.push({
+        key: "prefill",
+        label: `${compactPrefill} prefill`,
+        title: `Cold prefill: ${formatTps(m.prefill_tps)} · ${sourceLabel}`,
+      });
+    }
+
+    if (m.kld !== undefined) {
+      const formatted = formatKld(m.kld);
+      out.push({
+        key: "kld",
+        label: `KLD ${formatted}`,
+        title: `KL divergence: ${formatted} · ${sourceLabel}`,
+      });
+    }
+
+    if (m.kv_cache_tokens !== undefined) {
+      out.push({
+        key: "kv",
+        label: `KV ${formatTokens(m.kv_cache_tokens)}`,
+        title: `KV cache capacity: ${m.kv_cache_tokens.toLocaleString("en-US")} tokens · ${sourceLabel}`,
+      });
+    } else if (m.context_tokens !== undefined) {
+      out.push({
+        key: "ctx",
+        label: `Ctx ${formatTokens(m.context_tokens)}`,
+        title: `Max context: ${m.context_tokens.toLocaleString("en-US")} tokens · ${sourceLabel}`,
+      });
+    }
+
+    return out;
+  });
 
   $effect(() => {
-    const _repo = core.repoFullName;
+    const _cmd = flareDownloadCmd;
     copied = false;
     return () => {
       if (copyTimer !== undefined) {
@@ -61,7 +135,7 @@
 
   async function handleCopy(event: MouseEvent) {
     event.stopPropagation();
-    const ok = await copyToClipboard(core.repoFullName);
+    const ok = await copyToClipboard(flareDownloadCmd);
     if (!ok) {
       copied = false;
       return;
@@ -132,6 +206,14 @@
       {/if}
     </div>
 
+    {#if metricBadges.length > 0}
+      <div class="core-card-metrics">
+        {#each metricBadges as metric (metric.key)}
+          <span class="badge badge-metric" title={metric.title}>{metric.label}</span>
+        {/each}
+      </div>
+    {/if}
+
     <div class="core-card-stats">
       <div class="core-card-stat-group">
         <span
@@ -199,9 +281,10 @@
         type="button"
         class={copied ? "btn btn-sm btn-copied" : "btn btn-sm"}
         onclick={handleCopy}
-        aria-label={`Copy repo ID ${core.repoFullName}`}
+        title={flareDownloadCmd}
+        aria-label={`Copy command: ${flareDownloadCmd}`}
       >
-        {copied ? "Copied!" : "Copy repo ID"}
+        {copied ? "Copied!" : "Copy flare download"}
       </button>
     </div>
     <a
