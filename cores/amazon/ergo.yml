@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: Amazon Ergo
+company: Amazon
+family: Ergo
+type: llm
+base_model: https://huggingface.co/Amazon-FMR/Ergo
+
+cores: []

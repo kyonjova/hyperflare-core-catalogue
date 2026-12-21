@@ -7,8 +7,10 @@ import type {
   CatalogueData,
   HubRepoMetadata,
   NormalizedCore,
+  NormalizedRelease,
   ReleaseFile,
   ValidationIssue,
+  VariantEntry,
 } from "./types.js";
 import { coreIdentityKey, parseCoreUrl } from "./url.js";
 import { HARDWARE_MAP } from "./vocab.js";
@@ -81,10 +83,31 @@ export function loadCatalogue(
   const schemaIssues = validateCatalogueFiles(inputs);
   const allIssues = [...parseIssues, ...schemaIssues];
 
+  const releases: NormalizedRelease[] = [];
   const cores: NormalizedCore[] = [];
   if (allIssues.length === 0) {
     for (const input of inputs) {
       const release = input.data as ReleaseFile;
+      const variants: Record<string, VariantEntry> = {};
+      if (release.variants) {
+        for (const [variantId, variantMeta] of Object.entries(release.variants)) {
+          variants[variantId] = { ...variantMeta };
+        }
+      }
+
+      releases.push({
+        releaseId: input.releaseId,
+        name: release.name,
+        company: release.company,
+        companySlug: input.companySlug,
+        family: release.family,
+        type: release.type,
+        baseModel: release.base_model,
+        variants,
+        filePath: `cores/${input.companySlug}/${input.releaseId}.yml`,
+        coreCount: release.cores.length,
+      });
+
       for (const core of release.cores) {
         const parsed = parseCoreUrl(core.url);
         if (!parsed.ok) continue;
@@ -162,12 +185,20 @@ export function loadCatalogue(
         cores.push(normalized);
       }
     }
+
+    releases.sort(
+      (a, b) =>
+        a.company.localeCompare(b.company) ||
+        a.name.localeCompare(b.name) ||
+        a.releaseId.localeCompare(b.releaseId),
+    );
   }
 
   return {
     catalogue: {
       generatedAt: new Date().toISOString(),
       hubRefreshedAt,
+      releases,
       cores,
     },
     issues: allIssues,

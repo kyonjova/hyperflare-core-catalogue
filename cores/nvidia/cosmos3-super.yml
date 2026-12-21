@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-diffusion-recipes — add verified core entries below.
+name: Cosmos3 Super
+company: NVIDIA
+family: Cosmos
+type: diffusion
+base_model: https://huggingface.co/nvidia/Cosmos3-Super
+
+cores: []

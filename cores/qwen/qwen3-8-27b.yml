@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: Qwen3.8 27B
+company: Qwen
+family: Qwen
+type: llm
+base_model: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
+
+cores: []

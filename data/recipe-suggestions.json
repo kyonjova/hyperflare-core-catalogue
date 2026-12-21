@@ -1,16 +1,17 @@
 [
   {
-    "company": "DeepSeek",
-    "family": "DeepSeek",
-    "name": "DeepSeek V4",
-    "type": "llm"
+    "company": "Amazon",
+    "family": "Ergo",
+    "name": "Amazon Ergo",
+    "type": "llm",
+    "base_model": "https://huggingface.co/Amazon-FMR/Ergo"
   },
   {
     "company": "DeepSeek",
     "family": "DeepSeek",
-    "name": "DeepSeek V4.1 Flash 1214",
+    "name": "DeepSeek V4 Flash Vision Exp",
     "type": "llm",
-    "base_model": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+    "base_model": "https://huggingface.co/local-inference-lab/DeepSeek-V4-Flash-Vision-Exp-lossless-CSF"
   },
   {
     "company": "DeepSeek",
@@ -20,10 +21,39 @@
     "base_model": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017"
   },
   {
-    "company": "Ergo",
-    "family": "Ergo",
-    "name": "Ergo",
-    "type": "llm"
+    "company": "DeepSeek",
+    "family": "DeepSeek",
+    "name": "DeepSeek V4.1 Flash 1214",
+    "type": "llm",
+    "base_model": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  },
+  {
+    "company": "Google",
+    "family": "Gemma",
+    "name": "Gemma 4 E2B IT",
+    "type": "llm",
+    "base_model": "https://huggingface.co/google/gemma-4-E2B-it"
+  },
+  {
+    "company": "Google",
+    "family": "Gemma",
+    "name": "Gemma 4 E4B IT",
+    "type": "llm",
+    "base_model": "https://huggingface.co/google/gemma-4-E4B-it"
+  },
+  {
+    "company": "Google",
+    "family": "Gemma",
+    "name": "Gemma 4 12B IT",
+    "type": "llm",
+    "base_model": "https://huggingface.co/google/gemma-4-12B-it"
+  },
+  {
+    "company": "Google",
+    "family": "Gemma",
+    "name": "Gemma 4 26B A4B IT",
+    "type": "llm",
+    "base_model": "https://huggingface.co/google/gemma-4-26B-A4B-it"
   },
   {
     "company": "Google",
@@ -33,55 +63,11 @@
     "base_model": "https://huggingface.co/google/gemma-4-31B-it"
   },
   {
-    "company": "Google",
-    "family": "Gemma",
-    "name": "Gemma 4 E4B",
-    "type": "llm"
-  },
-  {
-    "company": "Google",
-    "family": "Gemma",
-    "name": "Gemma 4 E2B",
-    "type": "llm"
-  },
-  {
-    "company": "Z.ai",
-    "family": "GLM",
-    "name": "GLM 5.3 Flash",
+    "company": "Meta",
+    "family": "Muse",
+    "name": "Muse Spark Open 816B A42B",
     "type": "llm",
-    "base_model": "https://huggingface.co/zai-org/GLM-5.3-Flash"
-  },
-  {
-    "company": "Thinking Machines",
-    "family": "Inkling",
-    "name": "Inkling 2 Small",
-    "type": "llm",
-    "base_model": "https://huggingface.co/thinkingmachines/Inkling-2-Small-MXFP8"
-  },
-  {
-    "company": "Thinking Machines",
-    "family": "Inkling",
-    "name": "Inkling 2 Mini",
-    "type": "llm",
-    "base_model": "https://huggingface.co/thinkingmachines/Inkling-2-Mini"
-  },
-  {
-    "company": "Moonshot AI",
-    "family": "Kimi",
-    "name": "Kimi K3",
-    "type": "llm"
-  },
-  {
-    "company": "Moonshot AI",
-    "family": "Kimi",
-    "name": "Kimi K3.1",
-    "type": "llm"
-  },
-  {
-    "company": "Xiaomi",
-    "family": "MiMo",
-    "name": "MiMo V2",
-    "type": "llm"
+    "base_model": "https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B-NVFP4"
   },
   {
     "company": "MiniMax",
@@ -89,6 +75,13 @@
     "name": "MiniMax M3.1 Flash",
     "type": "llm",
     "base_model": "https://huggingface.co/MiniMaxAI/MiniMax-M3.1-Flash"
+  },
+  {
+    "company": "MiniMax",
+    "family": "MiniMax Image",
+    "name": "MiniMax H3 Image",
+    "type": "diffusion",
+    "base_model": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image"
   },
   {
     "company": "Mistral AI",
@@ -105,48 +98,18 @@
     "base_model": "https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview"
   },
   {
-    "company": "Muse",
-    "family": "Muse",
-    "name": "Muse Spark",
-    "type": "llm"
-  },
-  {
-    "company": "NVIDIA",
-    "family": "Nemotron",
-    "name": "Nemotron H",
-    "type": "llm"
-  },
-  {
-    "company": "Qwen",
-    "family": "Qwen",
-    "name": "Qwen4-35B-A3B",
+    "company": "Moonshot AI",
+    "family": "Kimi",
+    "name": "Kimi K3",
     "type": "llm",
-    "base_model": "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+    "base_model": "https://huggingface.co/moonshotai/Kimi-K3"
   },
   {
-    "company": "Qwen",
-    "family": "Qwen",
-    "name": "Qwen3.8-Flash-Next",
+    "company": "Moonshot AI",
+    "family": "Kimi",
+    "name": "Kimi K3.1 Pro",
     "type": "llm",
-    "base_model": "https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD"
-  },
-  {
-    "company": "Qwen",
-    "family": "Qwen",
-    "name": "Qwen3.8 Dense",
-    "type": "llm"
-  },
-  {
-    "company": "Qwen",
-    "family": "Qwen",
-    "name": "Qwen3.5 Dense",
-    "type": "llm"
-  },
-  {
-    "company": "StepFun",
-    "family": "Step",
-    "name": "Step 5",
-    "type": "llm"
+    "base_model": "https://huggingface.co/moonshotai/Kimi-K3.1-Pro"
   },
   {
     "company": "NVIDIA",
@@ -161,6 +124,62 @@
     "name": "Cosmos3 Super Text2Image 4Step",
     "type": "diffusion",
     "base_model": "https://huggingface.co/nvidia/Cosmos3-Super-Text2Image-4Step"
+  },
+  {
+    "company": "NVIDIA",
+    "family": "Nemotron",
+    "name": "NVIDIA Nemotron 3.5 Bolt 74B A9B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB"
+  },
+  {
+    "company": "NVIDIA",
+    "family": "Nemotron",
+    "name": "NVIDIA Nemotron 3.5 Super VL 120B A12B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4"
+  },
+  {
+    "company": "Qwen",
+    "family": "Qwen",
+    "name": "Qwen3.5 0.8B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/Qwen/Qwen3.5-0.8B"
+  },
+  {
+    "company": "Qwen",
+    "family": "Qwen",
+    "name": "Qwen3.5 4B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/Qwen/Qwen3.5-4B"
+  },
+  {
+    "company": "Qwen",
+    "family": "Qwen",
+    "name": "Qwen3.5 9B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/Qwen/Qwen3.5-9B"
+  },
+  {
+    "company": "Qwen",
+    "family": "Qwen",
+    "name": "Qwen3.8 27B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4"
+  },
+  {
+    "company": "Qwen",
+    "family": "Qwen",
+    "name": "Qwen3.8-Flash-Next",
+    "type": "llm",
+    "base_model": "https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD"
+  },
+  {
+    "company": "Qwen",
+    "family": "Qwen",
+    "name": "Qwen4-35B-A3B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/Qwen/Qwen4-35B-A3B"
   },
   {
     "company": "Qwen",
@@ -184,6 +203,34 @@
     "base_model": "https://huggingface.co/Qwen/Qwen-Image-Edit-2509"
   },
   {
+    "company": "StepFun",
+    "family": "Step",
+    "name": "Step 5 Preview",
+    "type": "llm",
+    "base_model": "https://huggingface.co/stepfun-ai/Step-5-Preview-NVFP4"
+  },
+  {
+    "company": "Thinking Machines",
+    "family": "Inkling",
+    "name": "Inkling 2 Mini",
+    "type": "llm",
+    "base_model": "https://huggingface.co/thinkingmachines/Inkling-2-Mini"
+  },
+  {
+    "company": "Thinking Machines",
+    "family": "Inkling",
+    "name": "Inkling 2 Small",
+    "type": "llm",
+    "base_model": "https://huggingface.co/thinkingmachines/Inkling-2-Small-MXFP8"
+  },
+  {
+    "company": "Thinking Machines",
+    "family": "Inkling",
+    "name": "TML d24 Varloop Research",
+    "type": "llm",
+    "base_model": "https://huggingface.co/thinkingmachines/TML-d24-varloop-research"
+  },
+  {
     "company": "Tongyi",
     "family": "Z-Image",
     "name": "Z-Image Turbo",
@@ -191,10 +238,31 @@
     "base_model": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo"
   },
   {
-    "company": "MiniMax",
-    "family": "MiniMax Image",
-    "name": "MiniMax H3 Image",
-    "type": "diffusion",
-    "base_model": "https://huggingface.co/MiniMaxAI/MiniMax-H3-Image"
+    "company": "Xiaomi",
+    "family": "MiMo",
+    "name": "MiMo V2.6 Flash MOPD",
+    "type": "llm",
+    "base_model": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD"
+  },
+  {
+    "company": "Xiaomi",
+    "family": "MiMo",
+    "name": "MiMo V2.6 Flash RL",
+    "type": "llm",
+    "base_model": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-RL"
+  },
+  {
+    "company": "Xiaomi",
+    "family": "MiMo",
+    "name": "MiMo V2.6 Pro MOPD",
+    "type": "llm",
+    "base_model": "https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-MOPD"
+  },
+  {
+    "company": "Z.ai",
+    "family": "GLM",
+    "name": "GLM 5.3 Flash",
+    "type": "llm",
+    "base_model": "https://huggingface.co/zai-org/GLM-5.3-Flash"
   }
 ]

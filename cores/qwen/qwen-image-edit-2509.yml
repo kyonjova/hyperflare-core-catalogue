@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-diffusion-recipes — add verified core entries below.
+name: Qwen Image Edit 2509
+company: Qwen
+family: Qwen Image
+type: diffusion
+base_model: https://huggingface.co/Qwen/Qwen-Image-Edit-2509
+
+cores: []

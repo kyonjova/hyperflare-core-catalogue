@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: TML d24 Varloop Research
+company: Thinking Machines
+family: Inkling
+type: llm
+base_model: https://huggingface.co/thinkingmachines/TML-d24-varloop-research
+
+cores: []

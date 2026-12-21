@@ -118,6 +118,40 @@ describe("validateReleaseFile", () => {
     expect(validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", badScope).length).toBeGreaterThan(0);
   });
 
+  it("accepts a barebones release skeleton with empty cores array", () => {
+    const skeleton = {
+      name: "Amazon Ergo",
+      company: "Amazon",
+      family: "Ergo",
+      type: "llm",
+      base_model: "https://huggingface.co/Amazon-FMR/Ergo",
+      cores: [],
+    };
+    expect(validateReleaseFile("cores/amazon/ergo.yml", "amazon", "ergo", skeleton)).toEqual([]);
+  });
+
+  it("rejects missing or non-array cores", () => {
+    const missingCores = {
+      name: "Amazon Ergo",
+      company: "Amazon",
+      family: "Ergo",
+      type: "llm",
+      base_model: "https://huggingface.co/Amazon-FMR/Ergo",
+    };
+    expect(
+      validateReleaseFile("cores/amazon/ergo.yml", "amazon", "ergo", missingCores).some(
+        (i) => i.field === "cores",
+      ),
+    ).toBe(true);
+
+    const stringCores = { ...missingCores, cores: "not-a-list" };
+    expect(
+      validateReleaseFile("cores/amazon/ergo.yml", "amazon", "ergo", stringCores).some(
+        (i) => i.field === "cores",
+      ),
+    ).toBe(true);
+  });
+
   it("rejects prototype property names as hardware ids", () => {
     const protoHardware = {
       ...validRelease,

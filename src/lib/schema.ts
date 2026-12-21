@@ -114,8 +114,8 @@ export function validateReleaseFile(
     }
   }
 
-  if (!Array.isArray(raw.cores) || raw.cores.length === 0) {
-    push("cores", "`cores` must be a non-empty list");
+  if (!Array.isArray(raw.cores)) {
+    push("cores", "`cores` must be a list");
     return issues;
   }
 

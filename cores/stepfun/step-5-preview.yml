@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: Step 5 Preview
+company: StepFun
+family: Step
+type: llm
+base_model: https://huggingface.co/stepfun-ai/Step-5-Preview-NVFP4
+
+cores: []

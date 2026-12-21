@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadCatalogue } from "../src/lib/loader.js";
@@ -23,6 +25,97 @@ describe("loadCatalogue", () => {
     expect(second.isDerivative).toBe(true);
     expect(second.variantName).toBe("Warmind Duo 1214");
     expect(second.architecture).toBe("SM120");
+
+    expect(result.catalogue.releases).toEqual([
+      {
+        releaseId: "deepseek-v4-1-flash-1214",
+        name: "DeepSeek V4.1 Flash 1214",
+        company: "DeepSeek",
+        companySlug: "deepseek",
+        family: "DeepSeek",
+        type: "llm",
+        baseModel: "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+        variants: {
+          "warmind-duo": { name: "Warmind Duo 1214" },
+        },
+        filePath: "cores/deepseek/deepseek-v4-1-flash-1214.yml",
+        coreCount: 2,
+      },
+    ]);
+  });
+
+  it("exposes 0-core barebones skeletons in releases sorted by company and name while keeping cores strictly populated", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hyperflare-loader-"));
+    try {
+      fs.mkdirSync(path.join(tmpDir, "qwen"), { recursive: true });
+      fs.mkdirSync(path.join(tmpDir, "amazon"), { recursive: true });
+
+      fs.writeFileSync(
+        path.join(tmpDir, "qwen", "qwen4-35b-a3b.yml"),
+        [
+          "name: Qwen4-35B-A3B",
+          "company: Qwen",
+          "family: Qwen",
+          "type: llm",
+          "base_model: https://huggingface.co/Qwen/Qwen4-35B-A3B",
+          "cores:",
+          "  - url: https://huggingface.co/example/Qwen4-35B-A3B-FLARE",
+          "    hardware: gb10",
+          "    tp: [1]",
+          "    added: 2026-12-20",
+          "    quant:",
+          "      method: nvfp4",
+          "",
+        ].join("\n"),
+      );
+
+      fs.writeFileSync(
+        path.join(tmpDir, "amazon", "ergo.yml"),
+        [
+          "# Barebones release skeleton",
+          "name: Amazon Ergo",
+          "company: Amazon",
+          "family: Ergo",
+          "type: llm",
+          "base_model: https://huggingface.co/Amazon-FMR/Ergo",
+          "cores: []",
+          "",
+        ].join("\n"),
+      );
+
+      const result = loadCatalogue(tmpDir);
+      expect(result.issues).toEqual([]);
+      expect(result.catalogue.cores).toHaveLength(1);
+      expect(result.catalogue.cores[0]?.releaseId).toBe("qwen4-35b-a3b");
+      expect(result.catalogue.releases).toEqual([
+        {
+          releaseId: "ergo",
+          name: "Amazon Ergo",
+          company: "Amazon",
+          companySlug: "amazon",
+          family: "Ergo",
+          type: "llm",
+          baseModel: "https://huggingface.co/Amazon-FMR/Ergo",
+          variants: {},
+          filePath: "cores/amazon/ergo.yml",
+          coreCount: 0,
+        },
+        {
+          releaseId: "qwen4-35b-a3b",
+          name: "Qwen4-35B-A3B",
+          company: "Qwen",
+          companySlug: "qwen",
+          family: "Qwen",
+          type: "llm",
+          baseModel: "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+          variants: {},
+          filePath: "cores/qwen/qwen4-35b-a3b.yml",
+          coreCount: 1,
+        },
+      ]);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 
   it("attaches optional hub metadata by repoKey and preserves hubRefreshedAt", () => {
@@ -50,6 +143,7 @@ describe("loadCatalogue", () => {
     const badDate = loadCatalogue(path.join(fixturesDir, "invalid/bad-date"));
     expect(badDate.issues.some((i) => i.field.includes("added"))).toBe(true);
     expect(badDate.catalogue.cores).toEqual([]);
+    expect(badDate.catalogue.releases).toEqual([]);
 
     const badQuant = loadCatalogue(path.join(fixturesDir, "invalid/bad-quant"));
     expect(badQuant.issues.some((i) => i.field.includes("quant.details"))).toBe(true);

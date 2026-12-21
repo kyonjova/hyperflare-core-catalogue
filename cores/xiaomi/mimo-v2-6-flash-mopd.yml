@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: MiMo V2.6 Flash MOPD
+company: Xiaomi
+family: MiMo
+type: llm
+base_model: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Flash-MOPD
+
+cores: []

@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-diffusion-recipes — add verified core entries below.
+name: MiniMax H3 Image
+company: MiniMax
+family: MiniMax Image
+type: diffusion
+base_model: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
+
+cores: []

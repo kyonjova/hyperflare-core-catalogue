@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: NVIDIA Nemotron 3.5 Bolt 74B A9B
+company: NVIDIA
+family: Nemotron
+type: llm
+base_model: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB
+
+cores: []

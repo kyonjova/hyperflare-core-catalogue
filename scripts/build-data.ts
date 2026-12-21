@@ -29,4 +29,6 @@ if (issues.length > 0) {
 
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, "catalogue.json"), `${JSON.stringify(catalogue, null, 2)}\n`);
-console.log(`Wrote dist/catalogue.json with ${catalogue.cores.length} core(s).`);
+console.log(
+  `Wrote dist/catalogue.json with ${catalogue.cores.length} core(s) across ${catalogue.releases.length} release(s).`,
+);

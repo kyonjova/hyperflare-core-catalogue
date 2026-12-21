@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: DeepSeek V4 Flash Vision Exp
+company: DeepSeek
+family: DeepSeek
+type: llm
+base_model: https://huggingface.co/local-inference-lab/DeepSeek-V4-Flash-Vision-Exp-lossless-CSF
+
+cores: []

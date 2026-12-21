@@ -12,4 +12,6 @@ if (issues.length > 0) {
   process.exit(1);
 }
 
-console.log(`Validated ${catalogue.cores.length} core(s) in ${coresDir} with 0 errors.`);
+console.log(
+  `Validated ${catalogue.cores.length} core(s) across ${catalogue.releases.length} release(s) in ${coresDir} with 0 errors.`,
+);

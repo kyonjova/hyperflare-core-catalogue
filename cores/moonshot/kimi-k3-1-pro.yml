@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: Kimi K3.1 Pro
+company: Moonshot AI
+family: Kimi
+type: llm
+base_model: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
+
+cores: []

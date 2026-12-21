@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: Muse Spark Open 816B A42B
+company: Meta
+family: Muse
+type: llm
+base_model: https://huggingface.co/meta-models/Muse-Spark-Open-816B-A42B-NVFP4
+
+cores: []

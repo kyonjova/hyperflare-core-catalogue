@@ -98,9 +98,23 @@ export interface NormalizedCore {
   hub?: HubRepoMetadata;
 }
 
+export interface NormalizedRelease {
+  releaseId: string;
+  name: string;
+  company: string;
+  companySlug: string;
+  family: string;
+  type: ReleaseType;
+  baseModel: string;
+  variants: Record<string, VariantEntry>;
+  filePath: string;
+  coreCount: number;
+}
+
 export interface CatalogueData {
   generatedAt: string;
   hubRefreshedAt: string | null;
+  releases: NormalizedRelease[];
   cores: NormalizedCore[];
 }
 

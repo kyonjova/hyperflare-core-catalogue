@@ -1,0 +1,8 @@
+# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
+name: Gemma 4 E4B IT
+company: Google
+family: Gemma
+type: llm
+base_model: https://huggingface.co/google/gemma-4-E4B-it
+
+cores: []

@@ -106,10 +106,12 @@ Rules:
   global uniqueness of `{release}` (not a strict formula), so maintainers can
   adjust a proposed path during PR review before merging.
 - Known companies, families, and supported model names from
-  `hyperflare-recipes` and `hyperflare-diffusion-recipes` can seed a curated
-  autocomplete/outline list for the submission form without creating empty
-  release files in `cores/` (since every release file requires non-empty
-  `cores`).
+  `hyperflare-recipes` and `hyperflare-diffusion-recipes` can be pre-seeded as
+  barebones release skeleton files under `cores/` with `cores: []` (as well as
+  in `data/recipe-suggestions.json`). Barebones skeletons appear in
+  `catalogue.releases` for the `/submit` form so contributors can select an
+  existing release without re-entering metadata, while contributing zero cards
+  to the public catalogue grid until at least one verified core entry is added.
 - A release file is created for an upstream base model. A fine-tune, a
   steering sidecar variant, or a derivative that upstream metadata identifies
   as derived from that base model is a variant in the same file.
@@ -124,7 +126,7 @@ Rules:
 | `type` | yes | `llm` or `diffusion`. |
 | `base_model` | yes | URL of the upstream base-model repository. |
 | `variants` | no | Mapping of variant id to metadata. The id `base` is implicit and cannot be redeclared. |
-| `cores` | yes | Non-empty list of core entries. |
+| `cores` | yes | List of core entries (`cores: []` is allowed for barebones recipe-seeded release skeletons, which appear in the submission form but not in the public catalogue grid until populated). |
 
 A variant entry has a required `name` and an optional `base_model` URL. The
 latter identifies the checkpoint a variant derives from when it is not the
@@ -789,7 +791,9 @@ and the site build share one definition.
   lowercase slug; if two or more entries share `(host, publisher, repo,
   hardware)`, every entry in that group must specify a distinct non-empty
   `build` slug.
-- `cores` is non-empty.
+- `cores` is a list (`cores: []` is permitted for barebones recipe-seeded
+  release skeletons, which are exposed in `catalogue.releases` for the
+  submission form but omitted from the public catalogue grid until populated).
 
 Unit tests cover URL parsing, normalization, duplicate detection, variant
 references, component and technique validation, hardware-to-architecture
