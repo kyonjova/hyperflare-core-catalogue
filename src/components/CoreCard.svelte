@@ -87,13 +87,15 @@
     class="core-card-body"
     role="button"
     tabindex="0"
-    aria-label={`View details for ${core.releaseName}${core.isDerivative && core.variantName ? ` (${core.variantName})` : ""}`}
+    aria-label={`View details for ${core.isDerivative && core.variantName ? `${core.variantName} (base: ${core.releaseName})` : core.releaseName}`}
     onclick={() => onSelect(core)}
     onkeydown={handleBodyKeydown}
   >
     <div class="core-card-top">
       <div class="core-card-heading">
-        <h3 class="core-card-title">{core.releaseName}</h3>
+        <h3 class="core-card-title">
+          {core.isDerivative && core.variantName ? core.variantName : core.releaseName}
+        </h3>
         <div class="core-card-repo">{core.repoFullName}</div>
       </div>
       {#if healthBadge}
@@ -105,7 +107,7 @@
 
     <div class="core-card-badges">
       {#if core.isDerivative && core.variantName}
-        <span class="badge badge-derivative">{core.variantName}</span>
+        <span class="badge badge-derivative">Base: {core.releaseName}</span>
       {/if}
       <span
         class="badge badge-hardware"

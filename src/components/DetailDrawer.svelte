@@ -121,11 +121,13 @@
     >
       <header class="drawer-header">
         <div class="drawer-title-group">
-          <h2 id="detail-drawer-title" class="drawer-title">{core.releaseName}</h2>
+          <h2 id="detail-drawer-title" class="drawer-title">
+            {core.isDerivative && core.variantName ? core.variantName : core.releaseName}
+          </h2>
           <div class="core-card-badges">
             <span class="badge badge-type">{core.type}</span>
             {#if core.isDerivative && core.variantName}
-              <span class="badge badge-derivative">{core.variantName}</span>
+              <span class="badge badge-derivative">Base: {core.releaseName}</span>
             {/if}
             {#if core.build}
               <span class="badge">{core.build}</span>

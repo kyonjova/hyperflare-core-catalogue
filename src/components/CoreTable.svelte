@@ -98,11 +98,13 @@
         <tr onclick={() => onSelect(core)}>
           <td>
             <div class="table-model-cell">
-              <span class="table-model-name">{core.releaseName}</span>
+              <span class="table-model-name">
+                {core.isDerivative && core.variantName ? core.variantName : core.releaseName}
+              </span>
               {#if (core.isDerivative && core.variantName) || core.build || healthBadge}
                 <div class="table-badge-row">
                   {#if core.isDerivative && core.variantName}
-                    <span class="badge badge-derivative">{core.variantName}</span>
+                    <span class="badge badge-derivative">Base: {core.releaseName}</span>
                   {/if}
                   {#if core.build}
                     <span class="badge">{core.build}</span>
