@@ -3,6 +3,7 @@ import {
   SUBMISSION_END_MARKER,
   SUBMISSION_START_MARKER,
 } from "../lib/submission.js";
+import { resolveSiteBaseUrl } from "../lib/url.js";
 import {
   COMPONENT_SCOPE_IDS,
   HARDWARE_LIST,
@@ -11,13 +12,7 @@ import {
 } from "../lib/vocab.js";
 
 export const GET: APIRoute = ({ site }) => {
-  const origin = (site?.toString() ?? process.env.SITE_URL ?? "https://kyonjova.github.io").replace(
-    /\/+$/,
-    "",
-  );
-  const rawBase = process.env.BASE_PATH ?? "/hyperflare-core-catalogue";
-  const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
-  const root = `${origin}${base.startsWith("/") ? base : `/${base}`}`;
+  const root = resolveSiteBaseUrl(site, process.env.BASE_PATH);
 
   const hwList = HARDWARE_LIST.map(
     (h) => `- \`${h.id}\` (${h.display} / ${h.architecture}; aliases: ${h.aliases.join(", ")})`,

@@ -19,7 +19,8 @@ jobs:
       github.event.issue.state == 'open' && (
         (github.event.action == 'opened' && (
           contains(github.event.issue.labels.*.name, 'core-submission') ||
-          contains(github.event.issue.body, '<!-- hyperflare-submission-start -->')
+          (contains(github.event.issue.body, '<!-- hyperflare-submission-start -->') &&
+           contains(github.event.issue.body, '<!-- hyperflare-submission-end -->'))
         )) ||
         (github.event.action == 'labeled' &&
           github.event.label.name == 'core-submission' &&
@@ -27,8 +28,26 @@ jobs:
       )
     runs-on: ubuntu-latest
     steps:
+      - name: Skip duplicate labeled event on issue creation
+        id: dedupe
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const issue = context.payload.issue;
+            if (context.payload.action === "labeled" && issue?.created_at && issue?.updated_at) {
+              const createdMs = Date.parse(issue.created_at);
+              const updatedMs = Date.parse(issue.updated_at);
+              if (Number.isFinite(createdMs) && Number.isFinite(updatedMs) && Math.abs(updatedMs - createdMs) < 15_000) {
+                core.info("Skipping labeled event emitted at issue creation (handled by opened event).");
+                core.setOutput("skip", "true");
+                return;
+              }
+            }
+            core.setOutput("skip", "false");
+
       - name: Check GitHub App secret configuration
         id: check_app
+        if: steps.dedupe.outputs.skip != 'true'
         env:
           HAS_APP_ID: ${{ secrets.SUBMISSION_APP_ID != '' }}
           HAS_APP_KEY: ${{ secrets.SUBMISSION_APP_PRIVATE_KEY != '' }}
@@ -41,25 +60,29 @@ jobs:
 
       - name: Generate GitHub App token
         id: app_token
-        if: steps.check_app.outputs.configured == 'true'
+        if: steps.dedupe.outputs.skip != 'true' && steps.check_app.outputs.configured == 'true'
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.SUBMISSION_APP_ID }}
           private-key: ${{ secrets.SUBMISSION_APP_PRIVATE_KEY }}
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - if: steps.dedupe.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           token: ${{ steps.app_token.outputs.token || secrets.GITHUB_TOKEN }}
           fetch-depth: 1
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - if: steps.dedupe.outputs.skip != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
 
-      - run: npm ci
+      - if: steps.dedupe.outputs.skip != 'true'
+        run: npm ci
 
       - name: Write untrusted issue body to temp file
+        if: steps.dedupe.outputs.skip != 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -68,6 +91,7 @@ jobs:
             fs.writeFileSync("/tmp/issue-body.md", body, "utf8");
 
       - name: Validate and apply core submission
+        if: steps.dedupe.outputs.skip != 'true'
         env:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
@@ -87,6 +111,7 @@ jobs:
           fi
 
       - name: Open PR or comment validation errors
+        if: steps.dedupe.outputs.skip != 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           USED_APP_TOKEN: ${{ steps.check_app.outputs.configured }}
@@ -101,22 +126,6 @@ jobs:
             const { owner, repo } = context.repo;
             const issueNumber = context.issue.number;
             const defaultBranch = context.payload.repository?.default_branch ?? "main";
-
-            const hasSubmissionLabel = (context.payload.issue?.labels ?? []).some(
-              (label) => label?.name === "core-submission",
-            );
-            if (!hasSubmissionLabel) {
-              try {
-                await github.rest.issues.addLabels({
-                  owner,
-                  repo,
-                  issue_number: issueNumber,
-                  labels: ["core-submission"],
-                });
-              } catch (labelErr) {
-                core.warning(`Could not auto-apply core-submission label: ${labelErr?.message ?? String(labelErr)}`);
-              }
-            }
 
             if (!result.ok) {
               const errorLines = (result.errors ?? []).map((err) => {
@@ -253,6 +262,22 @@ jobs:
                 body: `Automated PR creation is temporarily paused because the repository already has ${openSubmissionPrs.length} open \`core-submission\` pull requests awaiting review (limit: ${MAX_OPEN_PRS_REPO}). Please ask a maintainer to re-run once the review queue clears.`,
               });
               return;
+            }
+
+            const hasSubmissionLabel = (context.payload.issue?.labels ?? []).some(
+              (label) => label?.name === "core-submission",
+            );
+            if (!hasSubmissionLabel) {
+              try {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: issueNumber,
+                  labels: ["core-submission"],
+                });
+              } catch (labelErr) {
+                core.warning(`Could not auto-apply core-submission label: ${labelErr?.message ?? String(labelErr)}`);
+              }
             }
 
             const git = (args) =>

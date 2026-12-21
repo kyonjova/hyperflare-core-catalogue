@@ -1,9 +1,14 @@
-import path from "node:path";
 import type { APIRoute } from "astro";
-import { loadCatalogue } from "../../lib/loader.js";
+import { loadProjectCatalogue } from "../../lib/loader.js";
 import { MAX_LONG_TEXT_LENGTH, MAX_METRICS_NOTES_LENGTH, MAX_SHORT_TEXT_LENGTH } from "../../lib/schema.js";
 import { MAX_SLUG_LENGTH } from "../../lib/slug.js";
-import { MAX_CORES_PER_SUBMISSION, MAX_TP_ENTRIES } from "../../lib/submission.js";
+import {
+  MAX_CORES_PER_SUBMISSION,
+  MAX_QUANT_COMPONENTS,
+  MAX_TECHNIQUES,
+  MAX_TP_ENTRIES,
+} from "../../lib/submission.js";
+import { resolveSiteBaseUrl } from "../../lib/url.js";
 import {
   ALLOWED_HOSTS,
   COMPONENT_SCOPE_IDS,
@@ -15,19 +20,45 @@ import {
   UNQUANTIZED_PRECISION_METHODS,
 } from "../../lib/vocab.js";
 
-export const GET: APIRoute = () => {
-  const { catalogue } = loadCatalogue(path.resolve(process.cwd(), "cores"));
+export const GET: APIRoute = ({ site }) => {
+  const catalogue = loadProjectCatalogue({ includeHubMetadata: false });
   const existingReleaseIds = catalogue.releases.map((r) => r.releaseId);
+  const root = resolveSiteBaseUrl(site, process.env.BASE_PATH);
 
   const schema = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: "https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json",
+    $id: `${root}schema/submission.schema.json`,
     title: "Hyperflare Core Catalogue Submission Payload",
     description:
       "Structured JSON payload embedded between <!-- hyperflare-submission-start --> and <!-- hyperflare-submission-end --> markers in a GitHub Issue on kyonjova/hyperflare-core-catalogue.",
     type: "object",
     additionalProperties: false,
     required: ["schemaVersion", "release", "variant", "cores"],
+    allOf: [
+      {
+        if: {
+          properties: {
+            release: {
+              type: "object",
+              properties: { mode: { const: "new" } },
+              required: ["mode"],
+            },
+          },
+          required: ["release"],
+        },
+        then: {
+          not: {
+            properties: {
+              variant: {
+                properties: { mode: { const: "existing" } },
+                required: ["mode"],
+              },
+            },
+            required: ["variant"],
+          },
+        },
+      },
+    ],
     properties: {
       schemaVersion: { const: 1 },
       release: {
@@ -50,9 +81,24 @@ export const GET: APIRoute = () => {
             required: ["mode", "name", "company", "family", "type", "base_model"],
             properties: {
               mode: { const: "new" },
-              name: { type: "string", minLength: 1, maxLength: MAX_SHORT_TEXT_LENGTH },
-              company: { type: "string", minLength: 1, maxLength: MAX_SHORT_TEXT_LENGTH },
-              family: { type: "string", minLength: 1, maxLength: MAX_SHORT_TEXT_LENGTH },
+              name: {
+                type: "string",
+                minLength: 1,
+                maxLength: MAX_SHORT_TEXT_LENGTH,
+                pattern: "\\S",
+              },
+              company: {
+                type: "string",
+                minLength: 1,
+                maxLength: MAX_SHORT_TEXT_LENGTH,
+                pattern: "\\S",
+              },
+              family: {
+                type: "string",
+                minLength: 1,
+                maxLength: MAX_SHORT_TEXT_LENGTH,
+                pattern: "\\S",
+              },
               type: { type: "string", enum: [...RELEASE_TYPES] },
               base_model: {
                 type: "string",
@@ -96,7 +142,12 @@ export const GET: APIRoute = () => {
                 maxLength: MAX_SLUG_LENGTH,
                 not: { const: "base" },
               },
-              name: { type: "string", minLength: 1, maxLength: MAX_SHORT_TEXT_LENGTH },
+              name: {
+                type: "string",
+                minLength: 1,
+                maxLength: MAX_SHORT_TEXT_LENGTH,
+                pattern: "\\S",
+              },
               base_model: { type: "string", format: "uri" },
             },
           },
@@ -110,6 +161,65 @@ export const GET: APIRoute = () => {
           type: "object",
           additionalProperties: false,
           required: ["url", "hardware", "tp", "quant"],
+          allOf: [
+            {
+              if: {
+                properties: {
+                  quant: {
+                    type: "object",
+                    properties: {
+                      method: { enum: [...UNQUANTIZED_PRECISION_METHODS] },
+                    },
+                    required: ["method"],
+                  },
+                },
+                required: ["quant"],
+              },
+              then: {
+                properties: {
+                  metrics: {
+                    not: { required: ["kld"] },
+                  },
+                },
+              },
+            },
+            {
+              if: {
+                properties: {
+                  quant: {
+                    type: "object",
+                    anyOf: [
+                      {
+                        properties: { method: { enum: ["mixed", "other"] } },
+                        required: ["method"],
+                      },
+                      {
+                        properties: {
+                          components: {
+                            type: "array",
+                            contains: {
+                              type: "object",
+                              properties: { scope: { const: "other" } },
+                              required: ["scope"],
+                            },
+                          },
+                        },
+                        required: ["components"],
+                      },
+                    ],
+                  },
+                },
+                required: ["quant"],
+              },
+              then: {
+                properties: {
+                  quant: {
+                    required: ["details"],
+                  },
+                },
+              },
+            },
+          ],
           properties: {
             url: {
               type: "string",
@@ -141,6 +251,7 @@ export const GET: APIRoute = () => {
                 bpw: { type: "number", exclusiveMinimum: 0 },
                 components: {
                   type: "array",
+                  maxItems: MAX_QUANT_COMPONENTS,
                   items: {
                     type: "object",
                     additionalProperties: false,
@@ -152,15 +263,26 @@ export const GET: APIRoute = () => {
                     },
                   },
                 },
-                details: { type: "string", minLength: 1, maxLength: MAX_LONG_TEXT_LENGTH },
+                details: {
+                  type: "string",
+                  minLength: 1,
+                  maxLength: MAX_LONG_TEXT_LENGTH,
+                  pattern: "\\S",
+                },
               },
             },
             techniques: {
               type: "array",
+              maxItems: MAX_TECHNIQUES,
               uniqueItems: true,
               items: { type: "string", enum: [...TECHNIQUE_IDS] },
             },
-            notes: { type: "string", minLength: 1, maxLength: MAX_LONG_TEXT_LENGTH },
+            notes: {
+              type: "string",
+              minLength: 1,
+              maxLength: MAX_LONG_TEXT_LENGTH,
+              pattern: "\\S",
+            },
             metrics: {
               type: "object",
               additionalProperties: false,
@@ -174,8 +296,21 @@ export const GET: APIRoute = () => {
                 context_tokens: { type: "integer", minimum: 1 },
                 kv_cache_tokens: { type: "integer", minimum: 1 },
                 source: { type: "string", enum: [...METRICS_SOURCES] },
-                notes: { type: "string", minLength: 1, maxLength: MAX_METRICS_NOTES_LENGTH },
+                notes: {
+                  type: "string",
+                  minLength: 1,
+                  maxLength: MAX_METRICS_NOTES_LENGTH,
+                  pattern: "\\S",
+                },
               },
+              anyOf: [
+                { required: ["decode_c1_tps"] },
+                { required: ["decode_peak_tps"] },
+                { required: ["prefill_tps"] },
+                { required: ["kld"] },
+                { required: ["context_tokens"] },
+                { required: ["kv_cache_tokens"] },
+              ],
               dependentRequired: {
                 decode_peak_concurrency: ["decode_peak_tps"],
               },

@@ -1,0 +1,73 @@
+# AGENTS.md — Hyperflare Core Catalogue
+
+Concise orientation for coding agents working in or submitting to `hyperflare-core-catalogue`.
+
+## Repository Layout
+
+```text
+cores/{company}/{release}.yml   # Source of truth (YAML 1.2); cores: [] allowed for barebones recipe skeletons
+data/recipe-suggestions.json    # Curated model suggestions seeded from hyperflare-recipes & diffusion-recipes
+src/lib/
+  vocab.ts                      # Single source of truth for hardware dies, precisions, component scopes, techniques, hosts
+  types.ts                      # Raw YAML and normalized catalogue types (incl. CoreMetrics)
+  slug.ts                       # Slug validation & deterministic slugify (max 100 chars, dots -> hyphens)
+  url.ts                        # Strict HTTPS Hugging Face URL parsing & duplicate identity keys
+  schema.ts                     # Per-file and cross-file validation rules (explicit key allowlists)
+  loader.ts                     # YAML 1.2 loader (schema: "core", uniqueKeys: true) & CatalogueData compiler
+  filter.ts                     # Disjunctive faceting, tokenized AND search, BPW range, 5 sort modes
+  url-state.ts                  # Shareable URL query-string state (view=models|cards|table, group=1)
+  format.ts                     # Shared display formatters, clipboard helper, safe buildFlareDownloadCommand
+  astrolabe.ts                  # Pure parser for Astrolabe Discord (y) summaries & AstrolabeReport JSON
+  submission.ts                 # Submission validation, yaml v2 parseDocument AST merger, GitHub Issue codec
+  hub.ts                        # Unauthenticated HF API metadata + /refs link-health fetcher & fallback cache
+src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard, CoreCard, CoreTable, DetailDrawer, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm)
+src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
+src/pages/
+  index.astro                   # Main catalogue page
+  submit.astro                  # Schema-driven web submission form (/submit)
+  catalogue.json.ts             # Static JSON API (/catalogue.json)
+  llms.txt.ts                   # Agent/API discovery guide (/llms.txt)
+  schema/submission.schema.json.ts # Draft 2020-12 JSON Schema (/schema/submission.schema.json)
+scripts/
+  validate.ts                   # Validates cores/**/*.yml + data/recipe-suggestions.json
+  build-data.ts                 # Emits dist/catalogue.json (merging public/hub-metadata.json if present)
+  fetch-hub-metadata.ts         # Unified HF metadata + link-health CLI (writes public/ or dist/hub-metadata.json)
+  check-changed-links.ts        # PR advisory link-health checker for changed cores
+  apply-submission.ts           # Applies issue payload via YAML AST edit with symlink/path-traversal guards
+tests/                          # Vitest unit tests & valid/invalid YAML fixtures
+.github/
+  ISSUE_TEMPLATE/core-submission.md
+  workflows/{ci,deploy,submission}.yml
+```
+
+## Non-Negotiable Invariants
+
+1. **Single source of truth for vocabularies (`src/lib/vocab.ts`)**:
+   - Adding a new GPU die (`HARDWARE_LIST`), precision (`PRECISION_METHODS` + `PRECISION_LABELS`), component scope (`COMPONENT_SCOPES`), or technique (`TECHNIQUES`) happens in `src/lib/vocab.ts` (plus matching rows in `CONTRIBUTING.md`). Do not duplicate label maps in Svelte components.
+2. **YAML 1.2 strictness**:
+   - Always load YAML with `yaml` v2 (`{ schema: "core", uniqueKeys: true }`) so unquoted ISO dates (`added: 2026-12-20`) stay strings instead of coercing to `Date` objects.
+   - Use `parseDocument()` from `yaml` when editing existing release files so comments and formatting are preserved.
+3. **Data & curation integrity**:
+   - Never guess `hardware`, `quant.method`, `bpw`, or `metrics` from repository/branch names; derive from verified model cards or use `unknown`.
+   - `metrics.kld` is strictly disallowed on unquantized precisions (`bf16`, `fp16`, `fp32`).
+   - Duplicate identity is `(host, publisher, repo, hardware, build ?? "")`. Multiple distinct builds for the same `(host, publisher, repo, hardware)` require distinct non-empty `build` slugs on every entry in that group.
+4. **Security**:
+   - **Never scrape shell commands from Hugging Face READMEs.** `flare download` commands are synthesized strictly from validated `repoFullName` and verified branch names in `src/lib/format.ts`.
+   - **Never interpolate untrusted issue/PR text into shell commands** in GitHub Actions or scripts; pass via files/env vars and `execFileSync` argument arrays, and escape Markdown/`@mentions`/`#refs` in bot-authored comments and PR bodies.
+   - Pin all GitHub Actions in `.github/workflows/*.yml` to verified 40-char commit SHAs.
+   - Keep `src/lib/*` free of `{@html}` / unsafe URL schemes and prototype-safe (`Object.create(null)` or `Object.hasOwn`).
+
+## Common Commands
+
+```bash
+npm run typecheck   # TypeScript strict check (tsc --noEmit)
+npm test            # Run full Vitest suite
+npm run validate    # Validate cores/**/*.yml + data/recipe-suggestions.json
+npm run build       # Build static Astro site + /catalogue.json + /llms.txt + /schema/submission.schema.json
+npm run dev         # Local dev server (http://localhost:4321/hyperflare-core-catalogue/)
+npm run fetch:hub -- --out public/hub-metadata.json  # Refresh live Hugging Face stats & link health
+```
+
+## Submitting Cores Programmatically
+
+Agents submitting new cores to `kyonjova/hyperflare-core-catalogue` can read `/llms.txt` and `/schema/submission.schema.json` on the live site (or `src/pages/llms.txt.ts` locally), then open a GitHub Issue via `gh issue create`, GitHub REST API, or GitHub MCP with the JSON payload wrapped in `<!-- hyperflare-submission-start -->` / `<!-- hyperflare-submission-end -->` markers. `.github/workflows/submission.yml` validates the payload, opens a PR automatically, and runs CI.

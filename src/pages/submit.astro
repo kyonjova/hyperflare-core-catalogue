@@ -3,22 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import SubmissionForm, { type RecipeSuggestion } from "../components/SubmissionForm.svelte";
 import BaseLayout from "../layouts/BaseLayout.astro";
-import { loadCatalogue } from "../lib/loader.js";
+import { loadProjectCatalogue } from "../lib/loader.js";
 
 const projectRoot = process.cwd();
-const coresDir = path.resolve(projectRoot, "cores");
 const recipeSuggestionsPath = path.resolve(projectRoot, "data/recipe-suggestions.json");
-
-const { catalogue, issues } = loadCatalogue(coresDir);
-
-if (issues.length > 0) {
-  const details = issues
-    .map((issue) => `  - ${issue.file} [${issue.field}]: ${issue.message}`)
-    .join("\n");
-  throw new Error(
-    `Cannot build submission page: ${issues.length} validation issue(s) found in ${coresDir}:\n${details}`,
-  );
-}
+const catalogue = loadProjectCatalogue({ includeHubMetadata: false });
 
 let recipeSuggestions: RecipeSuggestion[] = [];
 if (fs.existsSync(recipeSuggestionsPath)) {
