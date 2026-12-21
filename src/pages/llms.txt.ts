@@ -8,6 +8,7 @@ import {
   COMPONENT_SCOPE_IDS,
   HARDWARE_LIST,
   PRECISION_METHODS,
+  RELEASE_TYPES,
   TECHNIQUE_IDS,
 } from "../lib/vocab.js";
 
@@ -20,7 +21,7 @@ export const GET: APIRoute = ({ site }) => {
 
   const text = `# Hyperflare Core Catalogue — Agent & API Guide
 
-> Machine-readable index and automated submission interface for Hyperflare (Flare) LLM & diffusion cores.
+> Machine-readable index and automated submission interface for Hyperflare (Flare) LLM, diffusion, and OCR cores.
 
 ## Read Endpoints (Static JSON, No Auth Required)
 
@@ -103,6 +104,9 @@ ${SUBMISSION_END_MARKER}
 \`\`\`
 
 ## Current Vocabularies
+
+### Release Types (\`release.type\`)
+${RELEASE_TYPES.map((t) => `\`${t}\``).join(", ")}
 
 ### Hardware (\`hardware\`)
 ${hwList}

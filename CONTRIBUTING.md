@@ -35,7 +35,7 @@ cores/
 | `name` | yes | Display name of the upstream model release. |
 | `company` | yes | Organization that published the upstream base model. |
 | `family` | yes | Model family label used for grouping and display. |
-| `type` | yes | `llm` or `diffusion`. |
+| `type` | yes | `llm`, `diffusion`, or `ocr`. |
 | `base_model` | yes | Hugging Face URL of the upstream base-model repository. |
 | `variants` | no | Map of `<variant-slug>` → `{ name, base_model? }`. `base` is implicit and reserved. Use variant `base_model` when a variant derives from another checkpoint (e.g. a fine-tune of another variant). |
 | `cores` | yes | List of core entries. `cores: []` is allowed for barebones recipe-seeded release skeletons (these appear in the `/submit` form so contributors can attach the first core easily, while staying hidden from the public catalogue grid until populated). |

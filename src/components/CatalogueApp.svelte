@@ -26,6 +26,7 @@
   import {
     HARDWARE_MAP,
     PRECISION_LABELS,
+    RELEASE_TYPE_LABELS,
     TECHNIQUE_LABELS,
     type ReleaseType,
   } from "../lib/vocab.js";
@@ -535,7 +536,7 @@
       chips.push({
         id: `type:${f.type}`,
         key: "Type",
-        label: f.type === "llm" ? "LLM" : "Diffusion",
+        label: RELEASE_TYPE_LABELS[f.type],
         remove: () => handleFilterChange({ type: "all" }),
       });
     }

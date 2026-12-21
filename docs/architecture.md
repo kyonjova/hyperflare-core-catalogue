@@ -48,7 +48,7 @@ is configured.
 - One file covers one upstream base-model release and every known core derived
   from it, including fine-tunes and quantized derivatives. Derived models are
   recorded as variants inside that file.
-- `type` is `llm` or `diffusion`.
+- `type` is `llm`, `diffusion`, or `ocr`.
 - Hyperflare/Flare is the runtime and package format, not a quantization method.
 - Each core entry describes one core build for one target hardware family. The
   hardware target is explicit data; it is not derived from a branch name,
@@ -123,7 +123,7 @@ Rules:
 | `name` | yes | Display name of the release. |
 | `company` | yes | Organization that published the upstream base model. |
 | `family` | yes | Model family label used for grouping and display. |
-| `type` | yes | `llm` or `diffusion`. |
+| `type` | yes | `llm`, `diffusion`, or `ocr`. |
 | `base_model` | yes | URL of the upstream base-model repository. |
 | `variants` | no | Mapping of variant id to metadata. The id `base` is implicit and cannot be redeclared. |
 | `cores` | yes | List of core entries (`cores: []` is allowed for barebones recipe-seeded release skeletons, which appear in the submission form but not in the public catalogue grid until populated). |
@@ -417,7 +417,7 @@ Filter dimensions:
   name, variant name, company, family, publisher, repo, hardware and hardware
   aliases (e.g. `dgx spark`, `rtx 5090`, `sm121`), `quant.method`,
   `quant.details`, `techniques`, and `notes`;
-- type (`All | LLM | Diffusion`);
+- type (`All | LLM | Diffusion | OCR`);
 - hardware target (`GB10 · SM121`, `GB202 · SM120`, `GB300 · SM103`, and later
   values), with a separate architecture facet shown automatically only when
   multiple dies share the same SM architecture;
@@ -445,7 +445,7 @@ Desktop and tablet use a two-column layout: a sticky left filter sidebar and a
 wider results area. The sidebar controls, in order, are:
 
 1. Search box
-2. Type segmented toggle (`All | LLM | Diffusion`)
+2. Type segmented toggle (`All | LLM | Diffusion | OCR`)
 3. Hardware (`GB10 · SM121`, `GB202 · SM120`, `GB300 · SM103`; a separate
    Architecture group appears automatically only if multiple dies share an SM)
 4. TP size
@@ -766,8 +766,8 @@ and the site build share one definition.
 
 - Folder and file names use lowercase slugs; files end in `.yml`; release ids
   are unique.
-- Required fields are present with correct types; `type` is `llm` or
-  `diffusion`; `hardware` is in the hardware vocabulary; `tp` is a non-empty
+- Required fields are present with correct types; `type` is `llm`, `diffusion`,
+  or `ocr`; `hardware` is in the hardware vocabulary; `tp` is a non-empty
   list of distinct positive integers. Each hardware value maps to an
   architecture for the architecture filter.
 - `url` and `base_model` are valid URLs on allowed hosts (`huggingface.co`

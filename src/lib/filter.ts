@@ -1,5 +1,11 @@
 import type { NormalizedCore } from "./types.js";
-import type { HardwareId, PrecisionMethod, ReleaseType, TechniqueId } from "./vocab.js";
+import {
+  RELEASE_TYPES,
+  type HardwareId,
+  type PrecisionMethod,
+  type ReleaseType,
+  type TechniqueId,
+} from "./vocab.js";
 
 export type LineageFilter = "base" | "derivative";
 export type SortMode = "newest" | "updated" | "downloads" | "likes" | "name";
@@ -205,8 +211,11 @@ export function computeFacetCounts(
   state: FilterState,
 ): FacetCounts {
   const tokens = tokenizeQuery(state.query);
+  const typeCounts = Object.fromEntries(
+    RELEASE_TYPES.map((t) => [t, 0]),
+  ) as Record<ReleaseType, number>;
   const counts: FacetCounts = {
-    type: { llm: 0, diffusion: 0 },
+    type: typeCounts,
     hardware: createCountMap(),
     architecture: createCountMap(),
     tp: createCountMap<number>(),

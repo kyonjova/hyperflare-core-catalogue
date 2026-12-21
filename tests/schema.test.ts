@@ -31,7 +31,7 @@ const validRelease = {
 };
 
 describe("validateReleaseFile", () => {
-  it("accepts a valid release file", () => {
+  it("accepts a valid release file (including ocr type)", () => {
     const issues = validateReleaseFile(
       "cores/deepseek/deepseek-v4-1-flash-1214.yml",
       "deepseek",
@@ -39,6 +39,14 @@ describe("validateReleaseFile", () => {
       validRelease,
     );
     expect(issues).toEqual([]);
+
+    const ocrIssues = validateReleaseFile(
+      "cores/nvidia/nemotron-3-5-parse.yml",
+      "nvidia",
+      "nemotron-3-5-parse",
+      { ...validRelease, type: "ocr" },
+    );
+    expect(ocrIssues).toEqual([]);
   });
 
   it("rejects reserved variant id 'base' and unknown variant references", () => {

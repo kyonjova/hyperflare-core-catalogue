@@ -101,6 +101,26 @@ const sampleCores: NormalizedCore[] = [
     quant: { method: "fp8" },
     searchText: "qwen image 2.1 turbo qwen gb10 sm121 dgx spark fp8",
   }),
+  makeCore({
+    id: "4",
+    releaseId: "nemotron-3-5-parse",
+    releaseName: "Nemotron 3.5 Parse",
+    company: "NVIDIA",
+    companySlug: "nvidia",
+    family: "Nemotron",
+    type: "ocr",
+    publisher: "local-inference-lab",
+    repo: "Nemotron-3.5-Parse-FLARE",
+    repoFullName: "local-inference-lab/Nemotron-3.5-Parse-FLARE",
+    hardware: "gb202",
+    hardwareDisplay: "GB202",
+    architecture: "SM120",
+    hardwareAliases: ["RTX 5090", "RTX Pro 6000"],
+    tp: [1],
+    added: "2026-12-21",
+    quant: { method: "bf16" },
+    searchText: "nemotron 3.5 parse nvidia nemotron ocr local-inference-lab gb202 sm120 bf16",
+  }),
 ];
 
 describe("filterCores and computeFacetCounts", () => {
@@ -109,6 +129,7 @@ describe("filterCores and computeFacetCounts", () => {
       "1",
       "2",
       "3",
+      "4",
     ]);
   });
 
@@ -127,10 +148,14 @@ describe("filterCores and computeFacetCounts", () => {
     ).toEqual(["3"]);
 
     expect(
+      filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, type: "ocr" }).map((c) => c.id),
+    ).toEqual(["4"]);
+
+    expect(
       filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, architecture: ["SM120"] }).map(
         (c) => c.id,
       ),
-    ).toEqual(["2"]);
+    ).toEqual(["2", "4"]);
 
     expect(
       filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, tp: [4] }).map((c) => c.id),
@@ -170,7 +195,7 @@ describe("filterCores and computeFacetCounts", () => {
 
     expect(
       filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, lineage: ["base"] }).map((c) => c.id),
-    ).toEqual(["1", "2"]);
+    ).toEqual(["1", "2", "4"]);
 
     expect(
       filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, variant: ["turbo"] }).map((c) => c.id),
@@ -178,16 +203,17 @@ describe("filterCores and computeFacetCounts", () => {
 
     expect(
       filterCores(sampleCores, { ...DEFAULT_FILTER_STATE, host: ["huggingface"] }).map((c) => c.id),
-    ).toEqual(["1", "2", "3"]);
+    ).toEqual(["1", "2", "3", "4"]);
   });
 
   it("computes disjunctive facet counts so sibling hardware options stay visible", () => {
     const state: FilterState = { ...DEFAULT_FILTER_STATE, hardware: ["gb10"] };
     const counts = computeFacetCounts(sampleCores, state);
     expect(counts.hardware.gb10).toBe(2);
-    expect(counts.hardware.gb202).toBe(1);
+    expect(counts.hardware.gb202).toBe(2);
     expect(counts.type.llm).toBe(1);
     expect(counts.type.diffusion).toBe(1);
+    expect(counts.type.ocr).toBe(0);
     expect(counts.tp[1]).toBe(1);
     expect(counts.tp[3]).toBe(1);
     expect(counts.tp[4]).toBe(1);
@@ -219,7 +245,12 @@ describe("filterCores and computeFacetCounts", () => {
       ...rangeOnly,
       includeUnlistedBpw: true,
     };
-    expect(filterCores(sampleCores, rangePlusUnlisted).map((c) => c.id)).toEqual(["1", "2", "3"]);
+    expect(filterCores(sampleCores, rangePlusUnlisted).map((c) => c.id)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+    ]);
 
     const outOfRangePlusUnlisted: FilterState = {
       ...DEFAULT_FILTER_STATE,
@@ -227,7 +258,11 @@ describe("filterCores and computeFacetCounts", () => {
       bpwMax: null,
       includeUnlistedBpw: true,
     };
-    expect(filterCores(sampleCores, outOfRangePlusUnlisted).map((c) => c.id)).toEqual(["1", "3"]);
+    expect(filterCores(sampleCores, outOfRangePlusUnlisted).map((c) => c.id)).toEqual([
+      "1",
+      "3",
+      "4",
+    ]);
 
     const noBoundsUnlistedFalse: FilterState = {
       ...DEFAULT_FILTER_STATE,
@@ -253,9 +288,9 @@ describe("filterCores and computeFacetCounts", () => {
 
 describe("sortCores", () => {
   it("sorts newly added with downloads tie-breaker and puts missing Hub metadata last", () => {
-    expect(sortCores(sampleCores, "newest").map((c) => c.id)).toEqual(["2", "1", "3"]);
-    expect(sortCores(sampleCores, "downloads").map((c) => c.id)).toEqual(["2", "1", "3"]);
-    expect(sortCores(sampleCores, "name").map((c) => c.id)).toEqual(["1", "2", "3"]);
+    expect(sortCores(sampleCores, "newest").map((c) => c.id)).toEqual(["4", "2", "1", "3"]);
+    expect(sortCores(sampleCores, "downloads").map((c) => c.id)).toEqual(["2", "1", "4", "3"]);
+    expect(sortCores(sampleCores, "name").map((c) => c.id)).toEqual(["1", "2", "4", "3"]);
   });
 
   it("supports updated and likes sort modes with missing Hub metadata last", () => {

@@ -18,8 +18,14 @@ export const HARDWARE_MAP: Record<HardwareId, HardwareInfo> = Object.fromEntries
   HARDWARE_LIST.map((h) => [h.id, h]),
 ) as unknown as Record<HardwareId, HardwareInfo>;
 
-export const RELEASE_TYPES = ["llm", "diffusion"] as const;
+export const RELEASE_TYPES = ["llm", "diffusion", "ocr"] as const;
 export type ReleaseType = (typeof RELEASE_TYPES)[number];
+
+export const RELEASE_TYPE_LABELS: Record<ReleaseType, string> = {
+  llm: "LLM",
+  diffusion: "Diffusion",
+  ocr: "OCR",
+};
 
 export const PRECISION_METHODS = [
   "fp32",

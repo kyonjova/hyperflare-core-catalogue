@@ -1,0 +1,19 @@
+name: OvisOCR3
+company: ATH-MaaS
+family: OvisOCR
+type: ocr
+base_model: https://huggingface.co/ATH-MaaS/OvisOCR3
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/OvisOCR3-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-21
+    quant:
+      method: bf16
+    metrics:
+      decode_c1_tps: 605.1
+      context_tokens: 32768
+      source: publisher
+      notes: "605.1 tok/s end-to-end C=1 in lossless BF16 on RTX PRO 6000 Blackwell; up to 32,768 visual patches (~300 DPI A4)."
+    notes: "1.7 GB lossless BF16 0.8B 5-in-1 document VLM (12L NaViT + 24L Qwen3.5-0.8B hybrid); standalone recipe, runs on hyperflare-inference@main (HR #595)."

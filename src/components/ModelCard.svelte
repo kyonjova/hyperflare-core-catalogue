@@ -4,6 +4,7 @@
   import {
     HARDWARE_LIST,
     PRECISION_LABELS,
+    RELEASE_TYPE_LABELS,
     type PrecisionMethod,
     type ReleaseType,
   } from "../lib/vocab.js";
@@ -152,7 +153,7 @@
         </div>
       </div>
       <div class="model-card-top-badges">
-        <span class="badge badge-type">{type === "llm" ? "LLM" : "Diffusion"}</span>
+        <span class="badge badge-type">{RELEASE_TYPE_LABELS[type]}</span>
         <span class="badge model-card-count">{coreCountLabel}</span>
       </div>
     </div>

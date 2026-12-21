@@ -18,6 +18,8 @@
     HARDWARE_LIST,
     PRECISION_LABELS,
     PRECISION_METHODS,
+    RELEASE_TYPE_LABELS,
+    RELEASE_TYPES,
     TECHNIQUES,
     type HardwareId,
     type PrecisionMethod,
@@ -41,29 +43,39 @@
       : [...list, value].sort((a, b) => a - b);
   }
 
-  // 2. Type segmented options
-  const typeOptions = $derived<
+  // 2. Type segmented options (hide empty modalities unless currently selected)
+  const typeOptions = $derived.by<
     Array<{ value: ReleaseType | "all"; label: string; count: number; active: boolean }>
-  >([
-    {
-      value: "all",
-      label: "All",
-      count: facetCounts.type.llm + facetCounts.type.diffusion,
-      active: filters.type === "all",
-    },
-    {
-      value: "llm",
-      label: "LLM",
-      count: facetCounts.type.llm,
-      active: filters.type === "llm",
-    },
-    {
-      value: "diffusion",
-      label: "Diffusion",
-      count: facetCounts.type.diffusion,
-      active: filters.type === "diffusion",
-    },
-  ]);
+  >(() => {
+    const presentTypes = new Set<ReleaseType>(cores.map((c) => c.type));
+    const totalCount = RELEASE_TYPES.reduce(
+      (sum, t) => sum + (facetCounts.type[t] ?? 0),
+      0,
+    );
+    const items: Array<{
+      value: ReleaseType | "all";
+      label: string;
+      count: number;
+      active: boolean;
+    }> = [
+      {
+        value: "all",
+        label: "All",
+        count: totalCount,
+        active: filters.type === "all",
+      },
+    ];
+    for (const t of RELEASE_TYPES) {
+      if (!presentTypes.has(t) && filters.type !== t) continue;
+      items.push({
+        value: t,
+        label: RELEASE_TYPE_LABELS[t],
+        count: facetCounts.type[t] ?? 0,
+        active: filters.type === t,
+      });
+    }
+    return items;
+  });
 
   // 3. Hardware + auto-split Architecture when any SM maps to >1 die
   const hardwareItems = $derived(

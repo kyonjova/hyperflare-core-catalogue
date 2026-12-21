@@ -152,6 +152,7 @@ export function loadCatalogue(
           variantMeta?.name ?? "",
           release.company,
           release.family,
+          release.type,
           parsed.publisher,
           parsed.repo,
           repoFullName,

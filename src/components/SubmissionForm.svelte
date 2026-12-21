@@ -40,6 +40,7 @@
     METRICS_SOURCES,
     PRECISION_LABELS,
     PRECISION_METHODS,
+    RELEASE_TYPE_LABELS,
     RELEASE_TYPES,
     TECHNIQUES,
     UNQUANTIZED_PRECISION_METHODS,
@@ -988,7 +989,7 @@
               bind:value={newType}
             >
               {#each RELEASE_TYPES as t (t)}
-                <option value={t}>{t === "llm" ? "LLM (llm)" : "Diffusion (diffusion)"}</option>
+                <option value={t}>{`${RELEASE_TYPE_LABELS[t]} (${t})`}</option>
               {/each}
             </select>
           </div>

@@ -10,7 +10,7 @@ A community-maintained, searchable catalogue of compiled [Hyperflare](https://gi
 ## Related Repositories
 
 - [Hyperflare-Inference](https://github.com/NVIDIA/hyperflare-inference) — local inference server for NVIDIA GPUs built for long conversations, coding agents, and repeated tool use
-- [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes) — LLM compilation recipes
+- [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes) — LLM & OCR model compilation recipes
 - [Hyperflare-Diffusion-Recipes](https://github.com/local-inference-lab/hyperflare-diffusion-recipes) — diffusion model compilation recipes
 
 ## Supported GPU Targets

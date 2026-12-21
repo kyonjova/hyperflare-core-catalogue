@@ -77,6 +77,13 @@ describe("url-state", () => {
     const serialized = serializeUrlState(state);
     expect(serialized).toBe("?type=diffusion&perPage=all");
     expect(parseUrlState(serialized)).toEqual(state);
+
+    const ocrState: CatalogueViewState = {
+      ...DEFAULT_VIEW_STATE,
+      filters: { ...DEFAULT_FILTER_STATE, type: "ocr" },
+    };
+    expect(serializeUrlState(ocrState)).toBe("?type=ocr");
+    expect(parseUrlState("?type=ocr")).toEqual(ocrState);
   });
 
   it("defaults view to 'models', auto-switches to 'cards' for release deep links, and serializes group=1 only in cards view", () => {

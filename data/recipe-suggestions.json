@@ -7,6 +7,13 @@
     "base_model": "https://huggingface.co/Amazon-FMR/Ergo"
   },
   {
+    "company": "ATH-MaaS",
+    "family": "OvisOCR",
+    "name": "OvisOCR3",
+    "type": "ocr",
+    "base_model": "https://huggingface.co/ATH-MaaS/OvisOCR3"
+  },
+  {
     "company": "DeepSeek",
     "family": "DeepSeek",
     "name": "DeepSeek V4 Flash Vision Exp",
@@ -26,6 +33,13 @@
     "name": "DeepSeek V4.1 Flash 1214",
     "type": "llm",
     "base_model": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214"
+  },
+  {
+    "company": "dots.studio",
+    "family": "dots.mocr",
+    "name": "dots.mocr",
+    "type": "ocr",
+    "base_model": "https://huggingface.co/dots-studio/dots.mocr"
   },
   {
     "company": "Google",
@@ -128,6 +142,13 @@
   {
     "company": "NVIDIA",
     "family": "Nemotron",
+    "name": "Nemotron 3.5 Parse",
+    "type": "ocr",
+    "base_model": "https://huggingface.co/nvidia/Nemotron-3.5-Parse"
+  },
+  {
+    "company": "NVIDIA",
+    "family": "Nemotron",
     "name": "NVIDIA Nemotron 3.5 Bolt 74B A9B",
     "type": "llm",
     "base_model": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB"
@@ -140,11 +161,25 @@
     "base_model": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4"
   },
   {
+    "company": "PaddlePaddle",
+    "family": "PaddleOCR",
+    "name": "PaddleOCR-VL 1.8",
+    "type": "ocr",
+    "base_model": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8"
+  },
+  {
     "company": "Qwen",
     "family": "Qwen",
     "name": "Qwen3.5 0.8B",
     "type": "llm",
     "base_model": "https://huggingface.co/Qwen/Qwen3.5-0.8B"
+  },
+  {
+    "company": "Qwen",
+    "family": "Qwen",
+    "name": "Qwen3.5 2B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/Qwen/Qwen3.5-2B"
   },
   {
     "company": "Qwen",

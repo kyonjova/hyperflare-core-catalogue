@@ -1,0 +1,20 @@
+name: PaddleOCR-VL 1.8
+company: PaddlePaddle
+family: PaddleOCR
+type: ocr
+base_model: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/PaddleOCR-VL-1.8-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-21
+    quant:
+      method: bf16
+    metrics:
+      decode_c1_tps: 974
+      decode_peak_tps: 2670
+      decode_peak_concurrency: 4
+      source: publisher
+      notes: "920-974 tok/s C=1 and ~2,670 tok/s aggregate at C=4 in lossless BF16 on RTX PRO 6000 Blackwell (up to 1,179.6 tok/s C=1 with --online-mxfp8)."
+    notes: "1.8 GB lossless BF16 universal 0.9B OCR (scans, screenshots, formulas, tables, multilingual); batched GPU raw-RGB vision + 18L decode megakernel. Requires hyperflare-inference PR #1297 + #1298 (HR #592)."
