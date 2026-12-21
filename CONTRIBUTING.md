@@ -170,8 +170,6 @@ Before merging any PR to `main`, verify:
 
 ## Local Development & Validation
 
-*(Commands will be finalized once the validation scripts and Astro site scaffold are added.)*
-
 ```bash
 npm install
 npm run validate   # Validate cores/**/*.yml against schema & cross-file rules

@@ -5,12 +5,18 @@ import type { HubRepoMetadata } from "../src/lib/types.js";
 
 const coresDir = path.resolve("cores");
 const outDir = path.resolve("dist");
-const hubFile = path.join(outDir, "hub-metadata.json");
+const publicHubFile = path.resolve("public/hub-metadata.json");
+const distHubFile = path.join(outDir, "hub-metadata.json");
+const hubFile = fs.existsSync(publicHubFile)
+  ? publicHubFile
+  : fs.existsSync(distHubFile)
+    ? distHubFile
+    : null;
 
 let hubMap: Record<string, HubRepoMetadata> = {};
 let hubRefreshedAt: string | null = null;
 
-if (fs.existsSync(hubFile)) {
+if (hubFile !== null) {
   const parsed = JSON.parse(fs.readFileSync(hubFile, "utf8")) as {
     refreshedAt?: string;
     repos?: Record<string, HubRepoMetadata>;

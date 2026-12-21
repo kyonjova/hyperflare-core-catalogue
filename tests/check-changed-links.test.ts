@@ -46,4 +46,28 @@ describe("formatAdvisorySummary", () => {
   it("handles empty core lists cleanly", () => {
     expect(formatAdvisorySummary([])).toContain("No changed core files");
   });
+
+  it("escapes pipes and newlines in markdown table cells", () => {
+    const rows: CoreLinkCheckRow[] = [
+      {
+        file: "cores/test/model.yml",
+        repoFullName: "org/repo|injected\nline2",
+        hardware: "gb10|extra",
+        url: "https://huggingface.co/org/repo/tree/a|b\r\nc",
+        health: "ok",
+      },
+    ];
+
+    const md = formatAdvisorySummary(rows);
+    const tableRows = md.split("\n").filter((line) => line.startsWith("| "));
+    // Header, separator, and 1 data row (no injected extra rows from newlines).
+    expect(tableRows).toHaveLength(3);
+    const dataRow = tableRows[2]!;
+    expect(dataRow).toContain("org/repo\\|injected line2");
+    expect(dataRow).toContain("gb10\\|extra");
+    expect(dataRow).toContain("https://huggingface.co/org/repo/tree/a\\|b c");
+    // Exactly 5 unescaped pipe delimiters for 4 columns.
+    const unescapedPipes = dataRow.match(/(?<!\\)\|/g) ?? [];
+    expect(unescapedPipes).toHaveLength(5);
+  });
 });

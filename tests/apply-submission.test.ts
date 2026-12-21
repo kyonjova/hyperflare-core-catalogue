@@ -405,6 +405,142 @@ describe("applySubmissionFromIssueBody", () => {
     expect(fs.readdirSync(outsideDir)).toEqual([]);
   });
 
+  it("refuses to write through a dangling symlink pointing outside coresDir", () => {
+    const coresDir = createTempCoresDir();
+    const outsideDir = fs.mkdtempSync(path.join(os.tmpdir(), "hyperflare-dangling-"));
+    tempDirs.push(outsideDir);
+
+    const externalTargetFile = path.join(outsideDir, "escaped.yml");
+    fs.mkdirSync(path.join(coresDir, "dangling-co"), { recursive: true });
+    fs.symlinkSync(externalTargetFile, path.join(coresDir, "dangling-co", "dangling-model.yml"));
+
+    const filePayload: SubmissionPayload = {
+      schemaVersion: 1,
+      release: {
+        mode: "new",
+        name: "Dangling Model",
+        company: "Dangling Co",
+        family: "Dangling",
+        type: "llm",
+        base_model: "https://huggingface.co/dangling/Dangling-Model",
+      },
+      variant: { mode: "base" },
+      cores: [
+        {
+          url: "https://huggingface.co/mallory/Dangling-Model-FLARE-GB10",
+          hardware: "gb10",
+          tp: [1],
+          quant: { method: "mxfp4" },
+        },
+      ],
+    };
+
+    const fileRes = applySubmissionFromIssueBody({
+      issueBody: buildIssuePayloadBlock(filePayload),
+      issueNumber: 89,
+      author: "mallory",
+      coresDir,
+      addedDate: "2026-12-21",
+    });
+
+    expect(fileRes.ok).toBe(false);
+    expect(fileRes.errors?.some((e) => e.message.toLowerCase().includes("symlink"))).toBe(true);
+    expect(fs.existsSync(externalTargetFile)).toBe(false);
+
+    // Also test a dangling symlink at the company directory level.
+    const externalTargetDir = path.join(outsideDir, "nonexistent-company-dir");
+    fs.symlinkSync(externalTargetDir, path.join(coresDir, "dangling-dir-co"));
+
+    const dirPayload: SubmissionPayload = {
+      schemaVersion: 1,
+      release: {
+        mode: "new",
+        name: "Dangling Dir Model",
+        company: "Dangling Dir Co",
+        family: "Dangling",
+        type: "llm",
+        base_model: "https://huggingface.co/dangling/Dangling-Dir-Model",
+      },
+      variant: { mode: "base" },
+      cores: [
+        {
+          url: "https://huggingface.co/mallory/Dangling-Dir-Model-FLARE-GB10",
+          hardware: "gb10",
+          tp: [1],
+          quant: { method: "mxfp4" },
+        },
+      ],
+    };
+
+    const dirRes = applySubmissionFromIssueBody({
+      issueBody: buildIssuePayloadBlock(dirPayload),
+      issueNumber: 90,
+      author: "mallory",
+      coresDir,
+      addedDate: "2026-12-21",
+    });
+
+    expect(dirRes.ok).toBe(false);
+    expect(dirRes.errors?.some((e) => e.message.toLowerCase().includes("symlink"))).toBe(true);
+    expect(fs.existsSync(externalTargetDir)).toBe(false);
+  });
+
+  it("neutralizes @mentions, Markdown links, and closing keywords in PR title, commit message, and PR body", () => {
+    const coresDir = createTempCoresDir();
+    const payload: SubmissionPayload = {
+      schemaVersion: 1,
+      release: {
+        mode: "new",
+        name: "Model @team [link](https://evil.com) Closes #1",
+        company: "Acme @org [co](https://evil.com)",
+        family: "Fam Fixes #2",
+        type: "llm",
+        base_model: "https://huggingface.co/acme/Model-Test",
+      },
+      variant: {
+        mode: "new",
+        id: "spicy-var",
+        name: "Var @admins [click](https://evil.com) Closes #3",
+      },
+      cores: [
+        {
+          url: "https://huggingface.co/alice/Model-Test-FLARE-GB10",
+          hardware: "gb10",
+          tp: [1],
+          quant: { method: "mxfp4" },
+        },
+      ],
+    };
+
+    const res = applySubmissionFromIssueBody({
+      issueBody: buildIssuePayloadBlock(payload),
+      issueNumber: 77,
+      author: "alice",
+      coresDir,
+      addedDate: "2026-12-21",
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.prTitle).toBeDefined();
+    expect(res.commitMessage).toBeDefined();
+    expect(res.prBody).toBeDefined();
+
+    for (const field of [res.prTitle!, res.commitMessage!, res.prBody!]) {
+      expect(field).not.toContain("@team");
+      expect(field).not.toContain("[link](https://evil.com)");
+      expect(field).not.toContain("https://evil.com");
+      expect(field).not.toContain("Closes #1");
+    }
+
+    expect(res.prBody!).not.toContain("@org");
+    expect(res.prBody!).not.toContain("@admins");
+    expect(res.prBody!).not.toContain("[click](https://evil.com)");
+    expect(res.prBody!).not.toContain("Fixes #2");
+    expect(res.prBody!).not.toContain("Closes #3");
+    // Legitimate issue reference remains intact.
+    expect(res.prBody!).toContain("Closes #77");
+  });
+
   it("supports CLI --body-file and --result-out without shell interpolation", () => {
     const coresDir = createTempCoresDir();
     const scratchDir = fs.mkdtempSync(path.join(os.tmpdir(), "hyperflare-cli-"));

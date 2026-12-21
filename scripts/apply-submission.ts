@@ -5,6 +5,7 @@ import { loadCatalogue } from "../src/lib/loader.js";
 import { isValidSlug } from "../src/lib/slug.js";
 import {
   applySubmissionToYaml,
+  escapeMarkdownInline,
   extractSubmissionPayloadFromIssueBody,
   resolveTargetReleasePath,
   validateSubmissionPayload,
@@ -52,6 +53,32 @@ function sanitizeSingleLine(text: string): string {
   return text.replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
+function neutralizeUntrustedText(text: string): string {
+  return escapeMarkdownInline(sanitizeSingleLine(text))
+    .replace(/:\/\//g, ":\u200B//")
+    .replace(/\b(GH-)(\d+)/gi, "$1\u200B$2");
+}
+
+function sanitizeCodeSpan(text: string): string {
+  return sanitizeSingleLine(text)
+    .replace(/`/g, "'")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/@/g, "@\u200B")
+    .replace(/#/g, "#\u200B")
+    .replace(/\b(GH-)(\d+)/gi, "$1\u200B$2");
+}
+
+function sanitizeUrlInline(text: string): string {
+  return text
+    .replace(/[\r\n\s]+/g, "")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/([`[\]()])/g, "\\$1")
+    .replace(/@/g, "@\u200B")
+    .replace(/#/g, "#\u200B");
+}
+
 function sanitizeGithubLoginDisplay(author: string): string {
   const cleaned = author.trim().replace(/[^A-Za-z0-9-]/g, "");
   return cleaned.length > 0 ? `@${cleaned}` : "a contributor";
@@ -92,26 +119,39 @@ function resolveSafeTargetPath(
     };
   }
 
-  if (fs.existsSync(resolvedCoresDir)) {
+  const coresDirStat = fs.lstatSync(resolvedCoresDir, { throwIfNoEntry: false });
+  if (coresDirStat?.isSymbolicLink()) {
+    return {
+      ok: false,
+      error: "Refusing to write through a symlinked cores directory",
+    };
+  }
+
+  const companyDirStat = fs.lstatSync(companyDir, { throwIfNoEntry: false });
+  if (companyDirStat?.isSymbolicLink()) {
+    return {
+      ok: false,
+      error: "Refusing to write through a symlinked company directory",
+    };
+  }
+
+  const absPathStat = fs.lstatSync(absPath, { throwIfNoEntry: false });
+  if (absPathStat?.isSymbolicLink()) {
+    return {
+      ok: false,
+      error: "Refusing to write through a symlinked target file",
+    };
+  }
+
+  if (coresDirStat && companyDirStat) {
     const realCoresDir = fs.realpathSync(resolvedCoresDir);
-    if (fs.existsSync(companyDir)) {
-      const realCompanyDir = fs.realpathSync(companyDir);
-      const realRel = path.relative(realCoresDir, realCompanyDir);
-      if (realRel.startsWith("..") || path.isAbsolute(realRel) || realRel !== companySlug) {
-        return {
-          ok: false,
-          error: `Target company directory symlink escapes cores directory`,
-        };
-      }
-    }
-    if (fs.existsSync(absPath)) {
-      const lstat = fs.lstatSync(absPath);
-      if (lstat.isSymbolicLink()) {
-        return {
-          ok: false,
-          error: "Refusing to write through a symbolic link target file",
-        };
-      }
+    const realCompanyDir = fs.realpathSync(companyDir);
+    const realRel = path.relative(realCoresDir, realCompanyDir);
+    if (realRel.startsWith("..") || path.isAbsolute(realRel) || realRel !== companySlug) {
+      return {
+        ok: false,
+        error: "Target company directory symlink escapes cores directory",
+      };
     }
   }
 
@@ -132,16 +172,18 @@ function buildPrMetadata(
 } {
   const safeAuthor = sanitizeAuthorForBranch(author);
   const branchName = `submission/issue-${issueNumber}-${safeAuthor}`;
-  const releaseName = sanitizeSingleLine(
+  const rawReleaseName =
     payload.release.mode === "existing"
       ? (existingRelease?.name ?? payload.release.releaseId)
-      : payload.release.name,
-  );
+      : payload.release.name;
+  const releaseName = neutralizeUntrustedText(rawReleaseName);
 
   const uniqueHardware = Array.from(
     new Set(
       payload.cores.map((c) =>
-        Object.hasOwn(HARDWARE_MAP, c.hardware) ? HARDWARE_MAP[c.hardware].display : c.hardware,
+        Object.hasOwn(HARDWARE_MAP, c.hardware)
+          ? HARDWARE_MAP[c.hardware].display
+          : neutralizeUntrustedText(c.hardware),
       ),
     ),
   );
@@ -164,18 +206,26 @@ function buildPrMetadata(
     payload.variant.mode === "base"
       ? "Base model"
       : payload.variant.mode === "existing"
-        ? `\`${sanitizeSingleLine(payload.variant.variantId)}\` (existing variant)`
-        : `${sanitizeSingleLine(payload.variant.name)} (\`${sanitizeSingleLine(payload.variant.id)}\`, new variant)`;
+        ? `\`${sanitizeCodeSpan(payload.variant.variantId)}\` (existing variant)`
+        : `${neutralizeUntrustedText(payload.variant.name)} (\`${sanitizeCodeSpan(payload.variant.id)}\`, new variant)`;
 
   const coreLines = payload.cores.map((core) => {
     const hwLabel = Object.hasOwn(HARDWARE_MAP, core.hardware)
       ? HARDWARE_MAP[core.hardware].display
-      : sanitizeSingleLine(core.hardware);
+      : neutralizeUntrustedText(core.hardware);
     const tpLabel = `TP ${[...core.tp].sort((a, b) => a - b).join("/")}`;
     const bpwLabel = core.quant.bpw !== undefined ? ` (${core.quant.bpw} bpw)` : "";
-    const buildLabel = core.build ? ` [${sanitizeSingleLine(core.build)}]` : "";
-    return `- **${hwLabel}** · ${tpLabel} · \`${sanitizeSingleLine(core.quant.method)}\`${bpwLabel}${buildLabel} — ${sanitizeSingleLine(core.url)}`;
+    const buildLabel = core.build ? ` [${neutralizeUntrustedText(core.build)}]` : "";
+    return `- **${hwLabel}** · ${tpLabel} · \`${sanitizeCodeSpan(core.quant.method)}\`${bpwLabel}${buildLabel} — ${sanitizeUrlInline(core.url)}`;
   });
+
+  const releaseMetaLines =
+    payload.release.mode === "new"
+      ? [
+          `- **Company:** ${neutralizeUntrustedText(payload.release.company)}`,
+          `- **Family:** ${neutralizeUntrustedText(payload.release.family)}`,
+        ]
+      : [];
 
   const prBody = [
     `Automated core submission from ${sanitizeGithubLoginDisplay(author)}.`,
@@ -183,8 +233,9 @@ function buildPrMetadata(
     `Closes #${issueNumber}`,
     "",
     "### Summary",
-    `- **File:** \`${filePath}\``,
+    `- **File:** \`${sanitizeCodeSpan(filePath)}\``,
     `- **Release:** ${releaseName} (${payload.release.mode === "new" ? "new release" : "existing release"})`,
+    ...releaseMetaLines,
     `- **Variant:** ${variantLine}`,
     "",
     `### Submitted ${coreCount === 1 ? "Core" : `Cores (${coreCount})`}`,

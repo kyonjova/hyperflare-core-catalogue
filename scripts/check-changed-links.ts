@@ -14,6 +14,14 @@ export interface CoreLinkCheckRow {
   health: LinkHealthStatus;
 }
 
+function escapeTableCell(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").replace(/\|/g, "\\|");
+}
+
+function escapeTableCodeCell(value: string): string {
+  return escapeTableCell(value).replace(/`/g, "'");
+}
+
 export function formatAdvisorySummary(rows: readonly CoreLinkCheckRow[]): string {
   if (rows.length === 0) {
     return "## Advisory Link Health Check\n\nNo changed core files to check.\n";
@@ -27,7 +35,9 @@ export function formatAdvisorySummary(rows: readonly CoreLinkCheckRow[]): string
   ];
 
   for (const row of rows) {
-    lines.push(`| \`${row.repoFullName}\` | \`${row.hardware}\` | \`${row.health}\` | ${row.url} |`);
+    lines.push(
+      `| \`${escapeTableCodeCell(row.repoFullName)}\` | \`${escapeTableCodeCell(row.hardware)}\` | \`${escapeTableCodeCell(row.health)}\` | ${escapeTableCell(row.url)} |`,
+    );
   }
 
   const nonOk = rows.filter((r) => r.health !== "ok");

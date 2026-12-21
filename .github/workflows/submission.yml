@@ -99,17 +99,22 @@ jobs:
               const errorLines = (result.errors ?? []).map((err) => {
                 const prefix = [err.file, err.field].filter(Boolean).join(" / ");
                 const msg = String(err.message ?? "Unknown error").replace(/[\r\n]+/g, " ");
-                return prefix ? `- **\`${prefix}\`**: ${msg}` : `- ${msg}`;
+                const line = prefix ? `- [${prefix}] ${msg}` : `- ${msg}`;
+                return line.replace(/`{3,}/g, (run) => run.split("").join("\u200B"));
               });
+
+              const errorBlock = (errorLines.length > 0 ? errorLines : ["- Unknown validation error."]).join("\n");
 
               const commentBody = [
                 "### Core submission validation failed",
                 "",
                 "The automated submission processor could not open a pull request because the submission did not pass validation:",
                 "",
-                ...(errorLines.length > 0 ? errorLines : ["- Unknown validation error."]),
+                "```text",
+                errorBlock,
+                "```",
                 "",
-                "Please fix the issue using the [web submission form](https://kyonjova.github.io/hyperflare-core-catalogue/submit) or edit this issue's submission block and re-apply the `core-submission` label to retry.",
+                "Edit the issue and ask a maintainer to re-run, or submit a fresh form entry via the [web submission form](https://kyonjova.github.io/hyperflare-core-catalogue/submit).",
               ].join("\n");
 
               await github.rest.issues.createComment({
@@ -143,25 +148,115 @@ jobs:
               return;
             }
 
-            // Idempotency guard when both `opened` and `labeled` fire on the same issue.
-            const existingPrs = await github.rest.pulls.list({
+            const openPrs = await github.paginate(github.rest.pulls.list, {
               owner,
               repo,
-              head: `${owner}:${branchName}`,
               state: "open",
+              per_page: 100,
             });
-            if (existingPrs.data.length > 0) {
-              const existing = existingPrs.data[0];
-              core.info(`Pull request #${existing.number} already exists for ${branchName}; skipping duplicate creation.`);
+
+            const escapedBranchPrefix = branchName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const issueBranchRe = new RegExp(`^${escapedBranchPrefix}(?:-r\\d+(?:-\\d+)?)?$`);
+
+            // Idempotency guard when both `opened` and `labeled` fire on the same issue.
+            const existingPrs = openPrs.filter((pr) => {
+              const headRef = String(pr.head?.ref ?? "");
+              const headOwner = String(pr.head?.user?.login ?? "").toLowerCase();
+              return headOwner === owner.toLowerCase() && issueBranchRe.test(headRef);
+            });
+            if (existingPrs.length > 0) {
+              const existing = existingPrs[0];
+              core.info(`Pull request #${existing.number} already exists for ${existing.head?.ref ?? branchName}; skipping duplicate creation.`);
+              if (context.payload.action !== "opened") {
+                await github.rest.issues.createComment({
+                  owner,
+                  repo,
+                  issue_number: issueNumber,
+                  body: `Pull request #${existing.number} (${existing.html_url}) is already open for this submission. Edit the issue and ask a maintainer to re-run after closing that PR, or submit a fresh form entry.`,
+                });
+              }
+              return;
+            }
+
+            // Rate cap on open submission PRs (per author and repo-wide).
+            const MAX_OPEN_PRS_PER_AUTHOR = 5;
+            const MAX_OPEN_PRS_REPO = 25;
+            const issueAuthor = String(context.payload.issue?.user?.login ?? "");
+            const issueAuthorLower = issueAuthor.toLowerCase();
+            const safeAuthorMatch = branchName.match(/^submission\/issue-\d+-([a-z0-9-]+)$/);
+            const safeAuthor = safeAuthorMatch ? safeAuthorMatch[1] : "";
+            const authorHeaderLine = `automated core submission from @${issueAuthor.replace(/[^a-z0-9-]/gi, "")}.`.toLowerCase();
+
+            const openSubmissionPrs = openPrs.filter(
+              (pr) =>
+                (pr.labels ?? []).some((label) => label.name === "core-submission") ||
+                String(pr.head?.ref ?? "").startsWith("submission/issue-"),
+            );
+
+            const authorOpenSubmissionPrs = openSubmissionPrs.filter((pr) => {
+              if (issueAuthorLower && String(pr.user?.login ?? "").toLowerCase() === issueAuthorLower) {
+                return true;
+              }
+              const firstLine = String(pr.body ?? "").split(/\r?\n/, 1)[0].trim().toLowerCase();
+              if (issueAuthor && firstLine === authorHeaderLine) {
+                return true;
+              }
+              if (safeAuthor) {
+                const refMatch = String(pr.head?.ref ?? "").match(
+                  /^submission\/issue-\d+-([a-z0-9-]+?)(?:-r\d+(?:-\d+)?)?$/,
+                );
+                if (refMatch && refMatch[1] === safeAuthor) {
+                  return true;
+                }
+              }
+              return false;
+            });
+
+            if (authorOpenSubmissionPrs.length >= MAX_OPEN_PRS_PER_AUTHOR) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                body: `Automated PR creation is paused because there are already ${authorOpenSubmissionPrs.length} open \`core-submission\` pull requests from this contributor (limit: ${MAX_OPEN_PRS_PER_AUTHOR}). Once existing PRs are reviewed or closed, ask a maintainer to re-run this submission.`,
+              });
+              return;
+            }
+
+            if (openSubmissionPrs.length >= MAX_OPEN_PRS_REPO) {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issueNumber,
+                body: `Automated PR creation is temporarily paused because the repository already has ${openSubmissionPrs.length} open \`core-submission\` pull requests awaiting review (limit: ${MAX_OPEN_PRS_REPO}). Please ask a maintainer to re-run once the review queue clears.`,
+              });
               return;
             }
 
             const git = (args) =>
               execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
+            let targetBranch = branchName;
+            const existingRemote = git(["ls-remote", "--heads", "origin", `refs/heads/${targetBranch}`]);
+            if (existingRemote.length > 0) {
+              const runNumber =
+                String(process.env.GITHUB_RUN_NUMBER ?? "").replace(/[^0-9]/g, "") || String(Date.now());
+              targetBranch = `${branchName}-r${runNumber}`;
+              const existingSuffixRemote = git([
+                "ls-remote",
+                "--heads",
+                "origin",
+                `refs/heads/${targetBranch}`,
+              ]);
+              if (existingSuffixRemote.length > 0) {
+                const runAttempt =
+                  String(process.env.GITHUB_RUN_ATTEMPT ?? "").replace(/[^0-9]/g, "") || "1";
+                targetBranch = `${branchName}-r${runNumber}-${runAttempt}`;
+              }
+            }
+
             git(["config", "user.name", "hyperflare-submission-bot"]);
             git(["config", "user.email", "hyperflare-submission-bot@users.noreply.github.com"]);
-            git(["checkout", "-B", branchName]);
+            git(["checkout", "-B", targetBranch]);
             git(["add", "--", normalized]);
 
             const staged = git(["diff", "--cached", "--name-only"])
@@ -175,18 +270,13 @@ jobs:
             }
 
             git(["commit", "-m", commitMessage]);
-            try {
-              git(["fetch", "origin", `refs/heads/${branchName}:refs/remotes/origin/${branchName}`]);
-            } catch {
-              // Remote branch does not exist yet.
-            }
-            git(["push", "--force-with-lease", "origin", branchName]);
+            git(["push", "origin", `HEAD:refs/heads/${targetBranch}`]);
 
             const pr = await github.rest.pulls.create({
               owner,
               repo,
               title: prTitle,
-              head: branchName,
+              head: targetBranch,
               base: defaultBranch,
               body: prBody,
             });
