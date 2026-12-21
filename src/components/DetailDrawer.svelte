@@ -3,11 +3,12 @@
     buildFlareDownloadCommand,
     copyToClipboard,
     formatKld,
+    formatMetricsSource,
     formatTimestamp,
     formatTokens,
     formatTps,
   } from "../lib/format.js";
-  import type { HubRepoMetadata, MetricsSource, NormalizedCore } from "../lib/types.js";
+  import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import {
     COMPONENT_SCOPE_LABELS,
     PRECISION_LABELS,
@@ -55,27 +56,9 @@
     }
   }
 
-  function formatMetricsSource(source: MetricsSource | undefined): string {
-    if (source === "astrolabe") return "Reported (Astrolabe)";
-    if (source === "publisher") return "Publisher-reported";
-    return "Reported";
-  }
-
   let healthDisplay = $derived(core?.hub ? getHealthDisplay(core.hub) : null);
   let flareDownloadCmd = $derived(core ? buildFlareDownloadCommand(core) : "");
-  let hasMetrics = $derived.by(() => {
-    const m = core?.metrics;
-    if (!m) return false;
-    return (
-      m.decode_c1_tps !== undefined ||
-      m.decode_peak_tps !== undefined ||
-      m.prefill_tps !== undefined ||
-      m.kld !== undefined ||
-      m.context_tokens !== undefined ||
-      m.kv_cache_tokens !== undefined ||
-      (m.notes !== undefined && m.notes.trim().length > 0)
-    );
-  });
+  let hasMetrics = $derived(Boolean(core?.metrics));
 
   $effect(() => {
     const activeCore = core;

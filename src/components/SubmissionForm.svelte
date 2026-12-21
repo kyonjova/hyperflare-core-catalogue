@@ -383,19 +383,29 @@
         if (kvCacheTokens !== undefined) {
           metrics.kv_cache_tokens = kvCacheTokens;
         }
-        if (!UNQUANTIZED_PRECISION_METHODS.has(draft.quantMethod)) {
-          const kld = parseOptionalNumber(draft.metricsKldText);
-          if (kld !== undefined) {
-            metrics.kld = kld;
+        const kld = !UNQUANTIZED_PRECISION_METHODS.has(draft.quantMethod)
+          ? parseOptionalNumber(draft.metricsKldText)
+          : undefined;
+        if (kld !== undefined) {
+          metrics.kld = kld;
+        }
+
+        const hasAnyNumericInput =
+          decodeC1 !== undefined ||
+          decodePeak !== undefined ||
+          decodePeakConc !== undefined ||
+          prefill !== undefined ||
+          contextTokens !== undefined ||
+          kvCacheTokens !== undefined ||
+          kld !== undefined;
+
+        if (hasAnyNumericInput) {
+          if (draft.metricsSource !== "") {
+            metrics.source = draft.metricsSource;
           }
-        }
-        if (draft.metricsSource !== "") {
-          metrics.source = draft.metricsSource;
-        }
-        if (draft.metricsNotes.trim().length > 0) {
-          metrics.notes = draft.metricsNotes;
-        }
-        if (Object.keys(metrics).length > 0) {
+          if (draft.metricsNotes.trim().length > 0) {
+            metrics.notes = draft.metricsNotes;
+          }
           coreEntry.metrics = metrics;
         }
       }
@@ -663,6 +673,15 @@
     }
 
     const parsed = result.metrics;
+    draft.metricsDecodeC1Text = "";
+    draft.metricsDecodePeakText = "";
+    draft.metricsDecodePeakConcurrencyText = "";
+    draft.metricsPrefillText = "";
+    draft.metricsContextTokensText = "";
+    if (draft.metricsSource === "astrolabe" || draft.metricsSource === "") {
+      draft.metricsNotes = "";
+    }
+
     if (parsed.decode_c1_tps !== undefined) {
       draft.metricsDecodeC1Text = String(parsed.decode_c1_tps);
     }

@@ -15,6 +15,8 @@
     family: string;
     type: ReleaseType;
     cores: readonly NormalizedCore[];
+    totalDownloads?: number;
+    totalLikes?: number;
     onSelectRelease: (releaseId: string) => void;
   }
 
@@ -25,6 +27,8 @@
     family,
     type,
     cores,
+    totalDownloads,
+    totalLikes,
     onSelectRelease,
   }: Props = $props();
 
@@ -82,27 +86,27 @@
 
   const hubStats = $derived.by(() => {
     const seenRepos = new Set<string>();
-    let totalDownloads = 0;
+    let sumDownloads = 0;
     let hasDownloads = false;
-    let totalLikes = 0;
+    let sumLikes = 0;
     let hasLikes = false;
 
     for (const core of cores) {
       if (seenRepos.has(core.repoKey)) continue;
       seenRepos.add(core.repoKey);
       if (core.hub?.downloads !== undefined) {
-        totalDownloads += core.hub.downloads;
+        sumDownloads += core.hub.downloads;
         hasDownloads = true;
       }
       if (core.hub?.likes !== undefined) {
-        totalLikes += core.hub.likes;
+        sumLikes += core.hub.likes;
         hasLikes = true;
       }
     }
 
     return {
-      downloads: hasDownloads ? totalDownloads : undefined,
-      likes: hasLikes ? totalLikes : undefined,
+      downloads: totalDownloads ?? (hasDownloads ? sumDownloads : undefined),
+      likes: totalLikes ?? (hasLikes ? sumLikes : undefined),
       repoCount: seenRepos.size,
     };
   });
@@ -127,23 +131,13 @@
   });
 
   const coreCountLabel = $derived(`${cores.length} ${cores.length === 1 ? "core" : "cores"}`);
-
-  function handleBodyKeydown(event: KeyboardEvent) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onSelectRelease(releaseId);
-    }
-  }
 </script>
 
 <article class="model-card">
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
   <div
     class="model-card-body"
-    role="button"
-    tabindex="0"
-    aria-label={`View ${coreCountLabel} for ${releaseName}`}
     onclick={() => onSelectRelease(releaseId)}
-    onkeydown={handleBodyKeydown}
   >
     <div class="model-card-top">
       <div class="model-card-heading">
@@ -244,6 +238,7 @@
     <button
       type="button"
       class="btn btn-sm btn-primary"
+      aria-label={`View ${coreCountLabel} for ${releaseName}`}
       onclick={() => onSelectRelease(releaseId)}
     >
       View {coreCountLabel} <span aria-hidden="true">→</span>

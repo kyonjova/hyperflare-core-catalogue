@@ -5,10 +5,11 @@
     formatBpw,
     formatCompactNumber,
     formatKld,
+    formatMetricsSource,
     formatTps,
     getAlertHealth,
   } from "../lib/format.js";
-  import type { HubRepoMetadata, MetricsSource, NormalizedCore } from "../lib/types.js";
+  import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import { PRECISION_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
 
   interface Props {
@@ -46,12 +47,6 @@
           title: `Link check failed ${hub.errorCount} consecutive times (checked ${hub.checkedAt})`,
         };
     }
-  }
-
-  function formatMetricsSource(source: MetricsSource | undefined): string {
-    if (source === "astrolabe") return "Reported (Astrolabe)";
-    if (source === "publisher") return "Publisher-reported";
-    return "Reported";
   }
 
   let hasDecodeC1 = $derived(cores.some((c) => c.metrics?.decode_c1_tps !== undefined));

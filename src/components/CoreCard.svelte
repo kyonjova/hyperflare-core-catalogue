@@ -5,11 +5,12 @@
     formatBpw,
     formatCompactNumber,
     formatKld,
+    formatMetricsSource,
     formatTokens,
     formatTps,
     getAlertHealth,
   } from "../lib/format.js";
-  import type { HubRepoMetadata, MetricsSource, NormalizedCore } from "../lib/types.js";
+  import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import { PRECISION_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
 
   interface Props {
@@ -52,12 +53,6 @@
   let healthBadge = $derived(getHealthBadge(core.hub));
   let quantLabel = $derived(PRECISION_LABELS[core.quant.method]);
   let flareDownloadCmd = $derived(buildFlareDownloadCommand(core));
-
-  function formatMetricsSource(source: MetricsSource | undefined): string {
-    if (source === "astrolabe") return "Reported (Astrolabe)";
-    if (source === "publisher") return "Publisher-reported";
-    return "Reported";
-  }
 
   interface MetricBadge {
     key: string;

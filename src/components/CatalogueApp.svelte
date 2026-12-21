@@ -152,35 +152,108 @@
     family: string;
     type: ReleaseType;
     cores: NormalizedCore[];
+    totalDownloads: number | undefined;
+    totalLikes: number | undefined;
+  }
+
+  interface PagedModelGroup extends ModelGroup {
+    totalCoreCount: number;
+  }
+
+  function compareNullableDesc(a: number | undefined, b: number | undefined): number {
+    if (a === undefined && b === undefined) return 0;
+    if (a === undefined) return 1;
+    if (b === undefined) return -1;
+    return b - a;
   }
 
   function groupCoresByRelease(cores: readonly NormalizedCore[]): ModelGroup[] {
-    const byId = new Map<string, ModelGroup>();
-    const groups: ModelGroup[] = [];
-    for (const core of cores) {
-      let group = byId.get(core.releaseId);
-      if (!group) {
-        group = {
-          releaseId: core.releaseId,
-          releaseName: core.releaseName,
-          company: core.company,
-          family: core.family,
-          type: core.type,
-          cores: [],
-        };
-        byId.set(core.releaseId, group);
-        groups.push(group);
-      }
-      group.cores.push(core);
+    interface Accumulator {
+      group: ModelGroup;
+      seenRepos: Set<string>;
+      downloadsSum: number;
+      hasDownloads: boolean;
+      likesSum: number;
+      hasLikes: boolean;
     }
-    return groups;
+
+    const byId = new Map<string, Accumulator>();
+    const entries: Accumulator[] = [];
+
+    for (const core of cores) {
+      let entry = byId.get(core.releaseId);
+      if (!entry) {
+        entry = {
+          group: {
+            releaseId: core.releaseId,
+            releaseName: core.releaseName,
+            company: core.company,
+            family: core.family,
+            type: core.type,
+            cores: [],
+            totalDownloads: undefined,
+            totalLikes: undefined,
+          },
+          seenRepos: new Set<string>(),
+          downloadsSum: 0,
+          hasDownloads: false,
+          likesSum: 0,
+          hasLikes: false,
+        };
+        byId.set(core.releaseId, entry);
+        entries.push(entry);
+      }
+      entry.group.cores.push(core);
+      if (!entry.seenRepos.has(core.repoKey)) {
+        entry.seenRepos.add(core.repoKey);
+        if (core.hub?.downloads !== undefined) {
+          entry.downloadsSum += core.hub.downloads;
+          entry.hasDownloads = true;
+        }
+        if (core.hub?.likes !== undefined) {
+          entry.likesSum += core.hub.likes;
+          entry.hasLikes = true;
+        }
+      }
+    }
+
+    return entries.map((entry) => {
+      entry.group.totalDownloads = entry.hasDownloads ? entry.downloadsSum : undefined;
+      entry.group.totalLikes = entry.hasLikes ? entry.likesSum : undefined;
+      return entry.group;
+    });
   }
 
   // Filtered, sorted, grouped, faceted, and paginated derivations
   const filtered = $derived(filterCores(catalogue.cores, viewState.filters));
   const sorted = $derived(sortCores(filtered, viewState.sort));
-  const modelGroups = $derived(groupCoresByRelease(sorted));
+  const modelGroups = $derived.by(() => {
+    const groups = groupCoresByRelease(sorted);
+    if (viewState.sort === "downloads") {
+      return [...groups].sort(
+        (a, b) =>
+          compareNullableDesc(a.totalDownloads, b.totalDownloads) ||
+          a.releaseName.localeCompare(b.releaseName) ||
+          a.releaseId.localeCompare(b.releaseId),
+      );
+    }
+    if (viewState.sort === "likes") {
+      return [...groups].sort(
+        (a, b) =>
+          compareNullableDesc(a.totalLikes, b.totalLikes) ||
+          a.releaseName.localeCompare(b.releaseName) ||
+          a.releaseId.localeCompare(b.releaseId),
+      );
+    }
+    return groups;
+  });
   const facetCounts = $derived(computeFacetCounts(catalogue.cores, viewState.filters));
+
+  const orderedCores = $derived(
+    viewState.view === "cards" && viewState.groupByModel
+      ? modelGroups.flatMap((g) => g.cores)
+      : sorted,
+  );
 
   const totalItems = $derived(
     viewState.view === "models" ? modelGroups.length : sorted.length,
@@ -201,16 +274,26 @@
   });
 
   const pagedCores = $derived.by(() => {
-    if (viewState.pageSize === "all") return sorted;
+    if (viewState.pageSize === "all") return orderedCores;
     const start = (currentPage - 1) * viewState.pageSize;
-    return sorted.slice(start, start + viewState.pageSize);
+    return orderedCores.slice(start, start + viewState.pageSize);
   });
 
-  const groupedPagedCores = $derived(
-    viewState.view === "cards" && viewState.groupByModel
-      ? groupCoresByRelease(pagedCores)
-      : [],
-  );
+  const modelGroupCoreCountById = $derived.by(() => {
+    const map = new Map<string, number>();
+    for (const group of modelGroups) {
+      map.set(group.releaseId, group.cores.length);
+    }
+    return map;
+  });
+
+  const groupedPagedCores = $derived.by<PagedModelGroup[]>(() => {
+    if (viewState.view !== "cards" || !viewState.groupByModel) return [];
+    return groupCoresByRelease(pagedCores).map((group) => ({
+      ...group,
+      totalCoreCount: modelGroupCoreCountById.get(group.releaseId) ?? group.cores.length,
+    }));
+  });
 
   const selectedReleaseHeading = $derived.by(() => {
     const ids = viewState.filters.release;
@@ -354,6 +437,7 @@
       {
         ...viewState,
         groupByModel: !viewState.groupByModel,
+        page: 1,
       },
       "push",
     );
@@ -969,6 +1053,8 @@
             family={group.family}
             type={group.type}
             cores={group.cores}
+            totalDownloads={group.totalDownloads}
+            totalLikes={group.totalLikes}
             onSelectRelease={handleSelectRelease}
           />
         {/each}
@@ -984,7 +1070,11 @@
                   <span class="model-group-meta">{group.company} · {group.family}</span>
                 </div>
                 <span class="badge model-card-count">
-                  {group.cores.length} {group.cores.length === 1 ? "core" : "cores"}
+                  {#if group.cores.length < group.totalCoreCount}
+                    {group.cores.length} of {group.totalCoreCount} cores
+                  {:else}
+                    {group.cores.length} {group.cores.length === 1 ? "core" : "cores"}
+                  {/if}
                 </span>
               </header>
               <div class="core-grid cards-grid">
