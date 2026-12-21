@@ -14,12 +14,12 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 
 ## Phase 5: Human Walkthrough
 
-- [ ] Run `npm run dev` locally and walk through `http://localhost:4321/hyperflare-core-catalogue/`:
-  - [ ] Verify dark mode default, light/dark toggle, starfield backdrop, and solar-flare card borders on desktop and mobile widths.
-  - [ ] Test sidebar filters (Type, Hardware, TP, Company → Family → Release, Publisher, Quant, Techniques, BPW dual-thumb slider, Lineage/Variants), disjunctive counts, active filter chips, and shareable URL reload / browser back-forward.
-  - [ ] Test Card view, Table view, Detail Drawer (`quant.details`, `quant.components`, `notes`, `base_model`, link health), and Copy repo ID.
-  - [ ] Test `/submit`: existing release, barebones skeleton release, new release with recipe autocomplete, multi-hardware entry (`+ Add another hardware target / build`), validation errors, Copy YAML, and prefilled GitHub Issue link.
-- [ ] Spot-check migrated YAML files under `cores/` (especially Warmind 1017, NemoChonk, multi-die GB202/GB300 entries, and the two `ga10b` Jetson Orin cores).
+- [x] Run `npm run dev` locally and walk through `http://localhost:4321/hyperflare-core-catalogue/`:
+  - [x] Verify dark mode default, light/dark toggle, starfield backdrop, and solar-flare card borders on desktop and mobile widths.
+  - [x] Test sidebar filters (Type, Hardware, TP, Company → Family → Release, Publisher, Quant, Techniques, BPW dual-thumb slider, Lineage/Variants), disjunctive counts, active filter chips, and shareable URL reload / browser back-forward.
+  - [x] Test Card view, Table view, Detail Drawer (`quant.details`, `quant.components`, `notes`, `base_model`, link health), and Copy repo ID.
+  - [x] Test `/submit`: existing release, barebones skeleton release, new release with recipe autocomplete, multi-hardware entry (`+ Add another hardware target / build`), validation errors, Copy YAML, and prefilled GitHub Issue link.
+- [x] Spot-check migrated YAML files under `cores/` (especially Warmind 1017, NemoChonk, multi-die GB202/GB300 entries, and the two `ga10b` Jetson Orin cores).
 
 ## Phase 6: GitHub Settings & Pages Launch
 
