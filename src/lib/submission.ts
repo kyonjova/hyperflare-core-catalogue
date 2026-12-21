@@ -1,0 +1,1097 @@
+import { Document, YAMLMap, YAMLSeq, isMap, isScalar, isSeq, parseDocument } from "yaml";
+import { validateReleaseFile } from "./schema.js";
+import { isValidSlug, slugify } from "./slug.js";
+import type {
+  CoreEntry,
+  NormalizedCore,
+  NormalizedRelease,
+  QuantComponent,
+  QuantInfo,
+  ReleaseFile,
+  ValidationIssue,
+  VariantEntry,
+} from "./types.js";
+import { coreIdentityKey, coreRepoHardwareKey, parseBaseModelUrl, parseCoreUrl } from "./url.js";
+import {
+  HARDWARE_MAP,
+  type ComponentScope,
+  type HardwareId,
+  type PrecisionMethod,
+  type ReleaseType,
+  type TechniqueId,
+} from "./vocab.js";
+
+export const SUBMISSION_START_MARKER = "<!-- hyperflare-submission-start -->";
+export const SUBMISSION_END_MARKER = "<!-- hyperflare-submission-end -->";
+export const MAX_SUBMISSION_PAYLOAD_BYTES = 32 * 1024;
+export const MAX_SUBMISSION_BODY_BYTES = 64 * 1024;
+export const MAX_CORES_PER_SUBMISSION = 20;
+export const ISSUE_URL_SOFT_LIMIT = 7500;
+
+const MAX_TP_ENTRIES = 32;
+const MAX_QUANT_COMPONENTS = 32;
+const MAX_TECHNIQUES = 16;
+const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+export interface SubmissionCoreInput {
+  url: string;
+  hardware: HardwareId;
+  build?: string;
+  tp: number[];
+  quant: QuantInfo;
+  techniques?: TechniqueId[];
+  notes?: string;
+}
+
+export interface SubmissionNewVariantInput {
+  id: string;
+  name: string;
+  base_model?: string;
+}
+
+export type SubmissionReleaseInput =
+  | { mode: "existing"; releaseId: string }
+  | {
+      mode: "new";
+      name: string;
+      company: string;
+      family: string;
+      type: ReleaseType;
+      base_model: string;
+    };
+
+export type SubmissionVariantInput =
+  | { mode: "base" }
+  | { mode: "existing"; variantId: string }
+  | ({ mode: "new" } & SubmissionNewVariantInput);
+
+export interface SubmissionPayload {
+  schemaVersion: 1;
+  release: SubmissionReleaseInput;
+  variant: SubmissionVariantInput;
+  cores: SubmissionCoreInput[];
+}
+
+export interface TargetReleasePath {
+  companySlug: string;
+  releaseId: string;
+  filePath: string;
+}
+
+export interface PrefilledIssueResult {
+  url: string;
+  body: string;
+  title: string;
+  exceedsUrlLimit: boolean;
+}
+
+export type ExtractSubmissionResult =
+  | { ok: true; payload: SubmissionPayload }
+  | { ok: false; error: string };
+
+const utf8Encoder = new TextEncoder();
+
+function utf8ByteLength(text: string): number {
+  return utf8Encoder.encode(text).byteLength;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasForbiddenKeys(value: unknown, depth = 0): boolean {
+  if (depth > 16 || value === null || typeof value !== "object") return false;
+  if (Array.isArray(value)) {
+    return value.some((item) => hasForbiddenKeys(item, depth + 1));
+  }
+  for (const key of Object.getOwnPropertyNames(value)) {
+    if (FORBIDDEN_OBJECT_KEYS.has(key)) return true;
+    const child = (value as Record<string, unknown>)[key];
+    if (hasForbiddenKeys(child, depth + 1)) return true;
+  }
+  return false;
+}
+
+function trimOptional(value: string | undefined): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function cleanQuantInfo(quant: QuantInfo): QuantInfo {
+  const cleaned: QuantInfo = {
+    method: quant.method,
+  };
+  if (quant.bpw !== undefined) {
+    cleaned.bpw = quant.bpw;
+  }
+  if (Array.isArray(quant.components) && quant.components.length > 0) {
+    cleaned.components = quant.components.map((comp) => {
+      const cleanComp: QuantComponent = {
+        scope: comp.scope,
+        method: comp.method,
+      };
+      if (comp.bpw !== undefined) {
+        cleanComp.bpw = comp.bpw;
+      }
+      return cleanComp;
+    });
+  }
+  const details = trimOptional(quant.details);
+  if (details !== undefined) {
+    cleaned.details = details;
+  }
+  return cleaned;
+}
+
+function cleanSubmissionCore(core: SubmissionCoreInput, sortTp: boolean): SubmissionCoreInput {
+  const tp = Array.isArray(core.tp)
+    ? sortTp
+      ? [...core.tp].sort((a, b) => a - b)
+      : [...core.tp]
+    : core.tp;
+
+  const cleaned: SubmissionCoreInput = {
+    url: typeof core.url === "string" ? core.url.trim() : core.url,
+    hardware: core.hardware,
+    tp,
+    quant: isPlainRecord(core.quant) ? cleanQuantInfo(core.quant) : core.quant,
+  };
+
+  const build = trimOptional(core.build);
+  if (build !== undefined) {
+    cleaned.build = build;
+  }
+
+  if (Array.isArray(core.techniques) && core.techniques.length > 0) {
+    cleaned.techniques = [...core.techniques];
+  }
+
+  const notes = trimOptional(core.notes);
+  if (notes !== undefined) {
+    cleaned.notes = notes;
+  }
+
+  return cleaned;
+}
+
+function buildCoreEntry(
+  core: SubmissionCoreInput,
+  variantId: string | undefined,
+  addedDate: string,
+  sortTp: boolean,
+): CoreEntry {
+  const cleaned = cleanSubmissionCore(core, sortTp);
+  const entry: CoreEntry = {
+    url: cleaned.url,
+    hardware: cleaned.hardware,
+    tp: cleaned.tp,
+    added: addedDate,
+    quant: cleaned.quant,
+  };
+  if (cleaned.build !== undefined) {
+    entry.build = cleaned.build;
+  }
+  if (variantId !== undefined && variantId !== "base") {
+    entry.variant = variantId;
+  }
+  if (cleaned.techniques !== undefined && cleaned.techniques.length > 0) {
+    entry.techniques = cleaned.techniques;
+  }
+  if (cleaned.notes !== undefined) {
+    entry.notes = cleaned.notes;
+  }
+  return entry;
+}
+
+function canonicalizePayload(payload: SubmissionPayload): SubmissionPayload {
+  const release: SubmissionReleaseInput =
+    payload.release.mode === "existing"
+      ? { mode: "existing", releaseId: payload.release.releaseId.trim() }
+      : {
+          mode: "new",
+          name: payload.release.name.trim(),
+          company: payload.release.company.trim(),
+          family: payload.release.family.trim(),
+          type: payload.release.type,
+          base_model: payload.release.base_model.trim(),
+        };
+
+  let variant: SubmissionVariantInput;
+  if (payload.variant.mode === "base") {
+    variant = { mode: "base" };
+  } else if (payload.variant.mode === "existing") {
+    variant = { mode: "existing", variantId: payload.variant.variantId.trim() };
+  } else {
+    const baseModel = trimOptional(payload.variant.base_model);
+    variant = {
+      mode: "new",
+      id: payload.variant.id.trim(),
+      name: payload.variant.name.trim(),
+      ...(baseModel !== undefined ? { base_model: baseModel } : {}),
+    };
+  }
+
+  return {
+    schemaVersion: 1,
+    release,
+    variant,
+    cores: payload.cores.map((core) => cleanSubmissionCore(core, true)),
+  };
+}
+
+export function resolveTargetReleasePath(
+  payload: SubmissionPayload,
+  existingReleases: readonly NormalizedRelease[],
+): TargetReleasePath | null {
+  if (payload.release.mode === "existing") {
+    const releaseId = payload.release.releaseId.trim();
+    const match = existingReleases.find((r) => r.releaseId === releaseId);
+    if (!match) return null;
+    return {
+      companySlug: match.companySlug,
+      releaseId: match.releaseId,
+      filePath: match.filePath,
+    };
+  }
+
+  const companyName = payload.release.company.trim();
+  const companyLower = companyName.toLowerCase();
+  const existingCompany = existingReleases.find(
+    (r) => r.company.trim().toLowerCase() === companyLower,
+  );
+  const companySlug = existingCompany ? existingCompany.companySlug : slugify(companyName);
+  const releaseId = slugify(payload.release.name.trim());
+
+  if (!companySlug || !releaseId) return null;
+
+  return {
+    companySlug,
+    releaseId,
+    filePath: `cores/${companySlug}/${releaseId}.yml`,
+  };
+}
+
+export function validateSubmissionPayload(
+  payload: SubmissionPayload,
+  existingReleases: readonly NormalizedRelease[],
+  existingCores: readonly NormalizedCore[],
+  addedDate: string,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const target = resolveTargetReleasePath(payload, existingReleases);
+  const file = target?.filePath ?? "submission";
+  const push = (field: string, message: string) => issues.push({ file, field, message });
+
+  if (payload.schemaVersion !== 1) {
+    push("schemaVersion", "`schemaVersion` must be 1");
+  }
+
+  if (!Array.isArray(payload.cores) || payload.cores.length === 0) {
+    push("cores", "Submission must include at least one core entry");
+  } else if (payload.cores.length > MAX_CORES_PER_SUBMISSION) {
+    push("cores", `Submission cannot exceed ${MAX_CORES_PER_SUBMISSION} core entries`);
+  }
+
+  let existingRelease: NormalizedRelease | undefined;
+  if (payload.release.mode === "existing") {
+    const releaseId = payload.release.releaseId.trim();
+    existingRelease = existingReleases.find((r) => r.releaseId === releaseId);
+    if (!existingRelease) {
+      push("release.releaseId", `Unknown release "${releaseId}"`);
+    }
+  } else {
+    const candidateReleaseId = slugify(payload.release.name.trim());
+    if (candidateReleaseId) {
+      const colliding = existingReleases.find((r) => r.releaseId === candidateReleaseId);
+      if (colliding) {
+        push(
+          "release.name",
+          `Release "${candidateReleaseId}" already exists (${colliding.filePath}); select it as an existing release instead`,
+        );
+      }
+    }
+  }
+
+  const candidateVariants = Object.create(null) as Record<string, VariantEntry>;
+  if (existingRelease) {
+    for (const [vid, meta] of Object.entries(existingRelease.variants)) {
+      candidateVariants[vid] = { ...meta };
+    }
+  }
+
+  let candidateCoreVariant: string | undefined;
+  if (payload.variant.mode === "existing") {
+    const variantId = payload.variant.variantId.trim();
+    if (payload.release.mode === "new") {
+      push("variant.variantId", "Cannot reference an existing variant when creating a new release");
+    } else if (existingRelease) {
+      if (!Object.hasOwn(existingRelease.variants, variantId)) {
+        push(
+          "variant.variantId",
+          `Unknown variant "${variantId}" on release "${existingRelease.releaseId}"`,
+        );
+      } else {
+        candidateCoreVariant = variantId;
+      }
+    }
+  } else if (payload.variant.mode === "new") {
+    const newVarId = payload.variant.id.trim();
+    const newVarName = payload.variant.name.trim();
+    const newVarBaseModel = trimOptional(payload.variant.base_model);
+
+    let variantIdValid = true;
+    if (!newVarId) {
+      push("variant.id", "Variant `id` must be a non-empty lowercase hyphenated slug");
+      variantIdValid = false;
+    } else if (newVarId === "base") {
+      push("variant.id", "`base` is reserved and cannot be used as a variant id");
+      variantIdValid = false;
+    } else if (!isValidSlug(newVarId)) {
+      push("variant.id", `Variant id "${newVarId}" must be a lowercase hyphenated slug`);
+      variantIdValid = false;
+    } else if (FORBIDDEN_OBJECT_KEYS.has(newVarId)) {
+      push("variant.id", `Variant id "${newVarId}" is reserved`);
+      variantIdValid = false;
+    } else if (existingRelease && Object.hasOwn(existingRelease.variants, newVarId)) {
+      push(
+        "variant.id",
+        `Variant "${newVarId}" already exists on release "${existingRelease.releaseId}"; select it as an existing variant instead`,
+      );
+      variantIdValid = false;
+    }
+
+    if (variantIdValid) {
+      candidateVariants[newVarId] = {
+        name: newVarName,
+        ...(newVarBaseModel !== undefined ? { base_model: newVarBaseModel } : {}),
+      };
+      candidateCoreVariant = newVarId;
+    } else {
+      if (!newVarName) {
+        push("variant.name", "Variant `name` must be a non-empty string");
+      }
+      if (newVarBaseModel !== undefined) {
+        const parsedBase = parseBaseModelUrl(newVarBaseModel);
+        if (!parsedBase.ok) {
+          push("variant.base_model", parsedBase.error);
+        }
+      }
+    }
+  }
+
+  const normalizedCores: CoreEntry[] = Array.isArray(payload.cores)
+    ? payload.cores.map((core) => buildCoreEntry(core, candidateCoreVariant, addedDate, false))
+    : [];
+
+  const hasCandidateVariants = Object.keys(candidateVariants).length > 0;
+
+  let candidateRelease: ReleaseFile;
+  let candidateCompanySlug: string;
+  let candidateReleaseId: string;
+
+  if (payload.release.mode === "new") {
+    candidateRelease = {
+      name: payload.release.name.trim(),
+      company: payload.release.company.trim(),
+      family: payload.release.family.trim(),
+      type: payload.release.type,
+      base_model: payload.release.base_model.trim(),
+      ...(hasCandidateVariants ? { variants: candidateVariants } : {}),
+      cores: normalizedCores,
+    };
+    candidateCompanySlug = target?.companySlug ?? slugify(payload.release.company.trim());
+    candidateReleaseId = target?.releaseId ?? slugify(payload.release.name.trim());
+  } else if (existingRelease) {
+    candidateRelease = {
+      name: existingRelease.name,
+      company: existingRelease.company,
+      family: existingRelease.family,
+      type: existingRelease.type,
+      base_model: existingRelease.baseModel,
+      ...(hasCandidateVariants ? { variants: candidateVariants } : {}),
+      cores: normalizedCores,
+    };
+    candidateCompanySlug = existingRelease.companySlug;
+    candidateReleaseId = existingRelease.releaseId;
+  } else {
+    candidateRelease = {
+      name: "Placeholder",
+      company: "Placeholder",
+      family: "Placeholder",
+      type: "llm",
+      base_model: "https://huggingface.co/placeholder/model",
+      ...(hasCandidateVariants ? { variants: candidateVariants } : {}),
+      cores: normalizedCores,
+    };
+    candidateCompanySlug = "placeholder";
+    candidateReleaseId = "placeholder";
+  }
+
+  issues.push(
+    ...validateReleaseFile(file, candidateCompanySlug, candidateReleaseId, candidateRelease),
+  );
+
+  // Cross-catalogue & intra-submission duplicate + shared (host, publisher, repo, hardware) build slug checks.
+  const existingById = new Map<string, NormalizedCore>();
+  const existingByRepoHw = new Map<string, NormalizedCore[]>();
+  for (const existing of existingCores) {
+    existingById.set(existing.id, existing);
+    const rhKey = coreRepoHardwareKey(
+      existing.host,
+      existing.publisher,
+      existing.repo,
+      existing.hardware,
+    );
+    const group = existingByRepoHw.get(rhKey) ?? [];
+    group.push(existing);
+    existingByRepoHw.set(rhKey, group);
+  }
+
+  const submittedById = new Map<string, number>();
+  const submittedByRepoHw = new Map<string, { idx: number; build?: string }[]>();
+
+  normalizedCores.forEach((core, idx) => {
+    if (typeof core.url !== "string" || typeof core.hardware !== "string") return;
+    const parsed = parseCoreUrl(core.url);
+    if (!parsed.ok) return;
+
+    const build = trimOptional(core.build);
+    const idKey = coreIdentityKey(parsed.host, parsed.publisher, parsed.repo, core.hardware, build);
+    const existingDup = existingById.get(idKey);
+    if (existingDup) {
+      push(
+        `cores[${idx}]`,
+        `Duplicate core identity "${idKey}" (already exists in cores/${existingDup.companySlug}/${existingDup.releaseId}.yml; use distinct \`build\` slugs if this repo publishes multiple builds for ${core.hardware})`,
+      );
+    } else {
+      const prevIdx = submittedById.get(idKey);
+      if (prevIdx !== undefined) {
+        push(
+          `cores[${idx}]`,
+          `Duplicate core identity "${idKey}" within submission (duplicates cores[${prevIdx}]; use distinct \`build\` slugs if this repo publishes multiple builds for ${core.hardware})`,
+        );
+      } else {
+        submittedById.set(idKey, idx);
+      }
+    }
+
+    const rhKey = coreRepoHardwareKey(parsed.host, parsed.publisher, parsed.repo, core.hardware);
+    const group = submittedByRepoHw.get(rhKey) ?? [];
+    group.push({ idx, build });
+    submittedByRepoHw.set(rhKey, group);
+  });
+
+  for (const [rhKey, submittedGroup] of submittedByRepoHw.entries()) {
+    const existingGroup = existingByRepoHw.get(rhKey) ?? [];
+    if (existingGroup.length + submittedGroup.length < 2) continue;
+
+    for (const occ of submittedGroup) {
+      if (!occ.build) {
+        push(
+          `cores[${occ.idx}].build`,
+          `Multiple entries share "${rhKey}", so every entry in this group must specify a non-empty \`build\` slug`,
+        );
+      }
+    }
+
+    const existingWithoutBuild = existingGroup.find((c) => !c.build);
+    if (existingWithoutBuild) {
+      for (const occ of submittedGroup) {
+        if (occ.build) {
+          push(
+            `cores[${occ.idx}].build`,
+            `Existing entry for "${rhKey}" in cores/${existingWithoutBuild.companySlug}/${existingWithoutBuild.releaseId}.yml has no \`build\` slug; all entries sharing (repo, hardware) must specify distinct \`build\` slugs (open a manual PR to add a \`build\` slug to the existing entry)`,
+          );
+        }
+      }
+    }
+  }
+
+  return issues;
+}
+
+function buildVariantNode(doc: Document, variant: SubmissionNewVariantInput): YAMLMap {
+  const map = new YAMLMap();
+  map.set("name", variant.name.trim());
+  const baseModel = trimOptional(variant.base_model);
+  if (baseModel !== undefined) {
+    map.set("base_model", baseModel);
+  }
+  return doc.createNode(map) as YAMLMap;
+}
+
+function buildQuantNode(doc: Document, quant: QuantInfo): YAMLMap {
+  const cleaned = cleanQuantInfo(quant);
+  const map = new YAMLMap();
+  map.set("method", cleaned.method);
+  if (cleaned.bpw !== undefined) {
+    map.set("bpw", cleaned.bpw);
+  }
+  if (cleaned.components !== undefined && cleaned.components.length > 0) {
+    const compSeq = new YAMLSeq();
+    compSeq.flow = false;
+    for (const comp of cleaned.components) {
+      const compMap = new YAMLMap();
+      compMap.set("scope", comp.scope);
+      compMap.set("method", comp.method);
+      if (comp.bpw !== undefined) {
+        compMap.set("bpw", comp.bpw);
+      }
+      compSeq.add(compMap);
+    }
+    map.set("components", compSeq);
+  }
+  if (cleaned.details !== undefined) {
+    map.set("details", cleaned.details);
+  }
+  return doc.createNode(map) as YAMLMap;
+}
+
+function buildCoreNode(
+  doc: Document,
+  core: SubmissionCoreInput,
+  variantId: string | undefined,
+  addedDate: string,
+): YAMLMap {
+  const entry = buildCoreEntry(core, variantId, addedDate, true);
+  const map = new YAMLMap();
+  map.set("url", entry.url);
+  map.set("hardware", entry.hardware);
+  if (entry.build !== undefined) {
+    map.set("build", entry.build);
+  }
+  if (entry.variant !== undefined && entry.variant !== "base") {
+    map.set("variant", entry.variant);
+  }
+
+  const tpSeq = doc.createNode(entry.tp) as YAMLSeq;
+  tpSeq.flow = true;
+  map.set("tp", tpSeq);
+
+  map.set("added", entry.added);
+  map.set("quant", buildQuantNode(doc, entry.quant));
+
+  if (entry.techniques !== undefined && entry.techniques.length > 0) {
+    const techSeq = doc.createNode(entry.techniques) as YAMLSeq;
+    techSeq.flow = true;
+    map.set("techniques", techSeq);
+  }
+
+  if (entry.notes !== undefined) {
+    map.set("notes", entry.notes);
+  }
+
+  return map;
+}
+
+function setPairSpaceBefore(doc: Document, key: string, value: unknown) {
+  const pair = doc.createPair(key, value);
+  if (isScalar(pair.key)) {
+    pair.key.spaceBefore = true;
+  }
+  return pair;
+}
+
+export function applySubmissionToYaml(
+  existingYaml: string | null,
+  payload: SubmissionPayload,
+  addedDate: string,
+): string {
+  const variantId =
+    payload.variant.mode === "base"
+      ? undefined
+      : payload.variant.mode === "existing"
+        ? payload.variant.variantId.trim()
+        : payload.variant.id.trim();
+
+  if (existingYaml === null) {
+    if (payload.release.mode !== "new") {
+      throw new Error("Cannot create a new release YAML file when release.mode is 'existing'");
+    }
+
+    const doc = new Document(undefined, { schema: "core" });
+    const root = new YAMLMap();
+    root.set("name", payload.release.name.trim());
+    root.set("company", payload.release.company.trim());
+    root.set("family", payload.release.family.trim());
+    root.set("type", payload.release.type);
+    root.set("base_model", payload.release.base_model.trim());
+
+    if (payload.variant.mode === "new") {
+      const variantsMap = new YAMLMap();
+      variantsMap.set(payload.variant.id.trim(), buildVariantNode(doc, payload.variant));
+      root.items.push(setPairSpaceBefore(doc, "variants", variantsMap));
+    }
+
+    const coresSeq = new YAMLSeq();
+    coresSeq.flow = false;
+    for (const core of payload.cores) {
+      const coreNode = buildCoreNode(doc, core, variantId, addedDate);
+      if (coresSeq.items.length > 0) {
+        coreNode.spaceBefore = true;
+      }
+      coresSeq.add(coreNode);
+    }
+    root.items.push(setPairSpaceBefore(doc, "cores", coresSeq));
+
+    doc.contents = root;
+    return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
+  }
+
+  const doc = parseDocument(existingYaml, { schema: "core", uniqueKeys: true });
+  if (doc.errors.length > 0) {
+    throw new Error(`Failed to parse existing YAML: ${doc.errors[0]?.message ?? "unknown error"}`);
+  }
+  if (!isMap(doc.contents)) {
+    throw new Error("Existing YAML root must be a mapping");
+  }
+  const rootMap = doc.contents as YAMLMap<unknown, unknown>;
+
+  if (payload.variant.mode === "new") {
+    const newVarId = payload.variant.id.trim();
+    const variantEntryNode = buildVariantNode(doc, payload.variant);
+    const existingVariants = doc.get("variants", true);
+
+    if (existingVariants === undefined || existingVariants === null) {
+      const variantsMap = new YAMLMap();
+      variantsMap.set(newVarId, variantEntryNode);
+      const variantsPair = setPairSpaceBefore(doc, "variants", variantsMap);
+      const coresIdx = rootMap.items.findIndex(
+        (pair) => isScalar(pair.key) && pair.key.value === "cores",
+      );
+      if (coresIdx !== -1) {
+        rootMap.items.splice(coresIdx, 0, variantsPair);
+      } else {
+        rootMap.items.push(variantsPair);
+      }
+    } else if (isMap(existingVariants)) {
+      existingVariants.set(newVarId, variantEntryNode);
+    } else {
+      throw new Error("Existing 'variants' field is not a YAML mapping");
+    }
+  }
+
+  const existingCoresNode = doc.get("cores", true);
+  let coresSeq: YAMLSeq;
+  if (existingCoresNode === undefined || existingCoresNode === null) {
+    coresSeq = new YAMLSeq();
+    coresSeq.flow = false;
+    rootMap.items.push(setPairSpaceBefore(doc, "cores", coresSeq));
+  } else if (isSeq(existingCoresNode)) {
+    coresSeq = existingCoresNode;
+    if (coresSeq.flow) {
+      coresSeq.flow = false;
+    }
+  } else {
+    throw new Error("Existing 'cores' field is not a YAML sequence");
+  }
+
+  for (const core of payload.cores) {
+    const coreNode = buildCoreNode(doc, core, variantId, addedDate);
+    if (coresSeq.items.length > 0) {
+      coreNode.spaceBefore = true;
+    }
+    coresSeq.add(coreNode);
+  }
+
+  return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
+}
+
+function sanitizeSummaryInline(text: string): string {
+  return text
+    .replace(/[\r\n]+/g, " ")
+    .replace(/<!--/g, "&lt;!--")
+    .replace(/-->/g, "--&gt;")
+    .trim();
+}
+
+function serializeSafeJson(payload: SubmissionPayload): string {
+  return JSON.stringify(payload, null, 2)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/`/g, "\\u0060");
+}
+
+export function buildIssuePayloadBlock(payload: SubmissionPayload): string {
+  const canonical = canonicalizePayload(payload);
+  const lines: string[] = ["### Hyperflare Core Submission", ""];
+
+  if (canonical.release.mode === "existing") {
+    lines.push(`- **Release:** \`${sanitizeSummaryInline(canonical.release.releaseId)}\` (existing)`);
+  } else {
+    lines.push(
+      `- **Release:** ${sanitizeSummaryInline(canonical.release.name)} by ${sanitizeSummaryInline(canonical.release.company)} (\`${canonical.release.type}\`, new)`,
+    );
+    lines.push(`- **Base model:** ${sanitizeSummaryInline(canonical.release.base_model)}`);
+  }
+
+  if (canonical.variant.mode === "base") {
+    lines.push("- **Variant:** Base model");
+  } else if (canonical.variant.mode === "existing") {
+    lines.push(`- **Variant:** \`${sanitizeSummaryInline(canonical.variant.variantId)}\` (existing)`);
+  } else {
+    lines.push(
+      `- **Variant:** ${sanitizeSummaryInline(canonical.variant.name)} (\`${sanitizeSummaryInline(canonical.variant.id)}\`, new)`,
+    );
+  }
+
+  lines.push(`- **Cores (${canonical.cores.length}):**`);
+  for (const core of canonical.cores) {
+    const hwLabel = Object.hasOwn(HARDWARE_MAP, core.hardware)
+      ? HARDWARE_MAP[core.hardware].display
+      : sanitizeSummaryInline(core.hardware);
+    const tpLabel = `TP ${core.tp.join("/")}`;
+    const bpwLabel = core.quant.bpw !== undefined ? ` ${core.quant.bpw} bpw` : "";
+    const buildLabel = core.build ? ` [${sanitizeSummaryInline(core.build)}]` : "";
+    lines.push(
+      `  - **${hwLabel}** (${tpLabel}, \`${sanitizeSummaryInline(core.quant.method)}\`${bpwLabel})${buildLabel} — ${sanitizeSummaryInline(core.url)}`,
+    );
+  }
+
+  lines.push(
+    "",
+    SUBMISSION_START_MARKER,
+    "```json",
+    serializeSafeJson(canonical),
+    "```",
+    SUBMISSION_END_MARKER,
+  );
+
+  return lines.join("\n");
+}
+
+export function buildPrefilledIssueUrl(
+  repoSlug: string,
+  payload: SubmissionPayload,
+): PrefilledIssueResult {
+  const canonical = canonicalizePayload(payload);
+  const releaseLabel =
+    canonical.release.mode === "existing" ? canonical.release.releaseId : canonical.release.name;
+
+  const uniqueHw = Array.from(
+    new Set(
+      canonical.cores.map((c) =>
+        Object.hasOwn(HARDWARE_MAP, c.hardware) ? HARDWARE_MAP[c.hardware].display : c.hardware,
+      ),
+    ),
+  );
+  const hwSuffix = uniqueHw.length > 0 ? ` (${uniqueHw.join(", ")})` : "";
+  const title = `Core submission: ${sanitizeSummaryInline(releaseLabel)}${hwSuffix}`;
+  const body = buildIssuePayloadBlock(canonical);
+
+  const params = new URLSearchParams({
+    labels: "core-submission",
+    title,
+    body,
+  });
+
+  const cleanRepoSlug = repoSlug.replace(/^\/+|\/+$/g, "");
+  const url = `https://github.com/${cleanRepoSlug}/issues/new?${params.toString()}`;
+
+  return {
+    url,
+    body,
+    title,
+    exceedsUrlLimit: url.length > ISSUE_URL_SOFT_LIMIT,
+  };
+}
+
+function parseCoreShape(raw: unknown, idx: number): { ok: true; value: SubmissionCoreInput } | { ok: false; error: string } {
+  if (!isPlainRecord(raw)) {
+    return { ok: false, error: `cores[${idx}] must be an object` };
+  }
+  if (typeof raw.url !== "string") {
+    return { ok: false, error: `cores[${idx}].url must be a string` };
+  }
+  if (typeof raw.hardware !== "string") {
+    return { ok: false, error: `cores[${idx}].hardware must be a string` };
+  }
+  if (raw.build !== undefined && typeof raw.build !== "string") {
+    return { ok: false, error: `cores[${idx}].build must be a string` };
+  }
+  if (!Array.isArray(raw.tp) || raw.tp.length > MAX_TP_ENTRIES) {
+    return { ok: false, error: `cores[${idx}].tp must be an array of at most ${MAX_TP_ENTRIES} numbers` };
+  }
+  const tp: number[] = [];
+  for (const item of raw.tp) {
+    if (typeof item !== "number" || !Number.isFinite(item)) {
+      return { ok: false, error: `cores[${idx}].tp must contain finite numbers` };
+    }
+    tp.push(item);
+  }
+
+  if (!isPlainRecord(raw.quant)) {
+    return { ok: false, error: `cores[${idx}].quant must be an object` };
+  }
+  if (typeof raw.quant.method !== "string") {
+    return { ok: false, error: `cores[${idx}].quant.method must be a string` };
+  }
+  if (raw.quant.bpw !== undefined && (typeof raw.quant.bpw !== "number" || !Number.isFinite(raw.quant.bpw))) {
+    return { ok: false, error: `cores[${idx}].quant.bpw must be a finite number` };
+  }
+  if (raw.quant.details !== undefined && typeof raw.quant.details !== "string") {
+    return { ok: false, error: `cores[${idx}].quant.details must be a string` };
+  }
+
+  let components: QuantComponent[] | undefined;
+  if (raw.quant.components !== undefined) {
+    if (!Array.isArray(raw.quant.components) || raw.quant.components.length > MAX_QUANT_COMPONENTS) {
+      return {
+        ok: false,
+        error: `cores[${idx}].quant.components must be an array of at most ${MAX_QUANT_COMPONENTS} entries`,
+      };
+    }
+    components = [];
+    for (let cIdx = 0; cIdx < raw.quant.components.length; cIdx++) {
+      const comp = raw.quant.components[cIdx];
+      if (!isPlainRecord(comp)) {
+        return { ok: false, error: `cores[${idx}].quant.components[${cIdx}] must be an object` };
+      }
+      if (typeof comp.scope !== "string" || typeof comp.method !== "string") {
+        return {
+          ok: false,
+          error: `cores[${idx}].quant.components[${cIdx}] must have string scope and method`,
+        };
+      }
+      if (comp.bpw !== undefined && (typeof comp.bpw !== "number" || !Number.isFinite(comp.bpw))) {
+        return {
+          ok: false,
+          error: `cores[${idx}].quant.components[${cIdx}].bpw must be a finite number`,
+        };
+      }
+      const cleanComp: QuantComponent = {
+        scope: comp.scope as ComponentScope,
+        method: comp.method as PrecisionMethod,
+      };
+      if (comp.bpw !== undefined) {
+        cleanComp.bpw = comp.bpw;
+      }
+      components.push(cleanComp);
+    }
+  }
+
+  let techniques: TechniqueId[] | undefined;
+  if (raw.techniques !== undefined) {
+    if (!Array.isArray(raw.techniques) || raw.techniques.length > MAX_TECHNIQUES) {
+      return {
+        ok: false,
+        error: `cores[${idx}].techniques must be an array of at most ${MAX_TECHNIQUES} strings`,
+      };
+    }
+    techniques = [];
+    for (const tech of raw.techniques) {
+      if (typeof tech !== "string") {
+        return { ok: false, error: `cores[${idx}].techniques must contain strings` };
+      }
+      techniques.push(tech as TechniqueId);
+    }
+  }
+
+  if (raw.notes !== undefined && typeof raw.notes !== "string") {
+    return { ok: false, error: `cores[${idx}].notes must be a string` };
+  }
+
+  const quant: QuantInfo = {
+    method: raw.quant.method as PrecisionMethod,
+    ...(raw.quant.bpw !== undefined ? { bpw: raw.quant.bpw } : {}),
+    ...(components !== undefined && components.length > 0 ? { components } : {}),
+    ...(trimOptional(raw.quant.details) !== undefined ? { details: trimOptional(raw.quant.details) } : {}),
+  };
+
+  const build = trimOptional(raw.build);
+  const notes = trimOptional(raw.notes);
+
+  const core: SubmissionCoreInput = {
+    url: raw.url.trim(),
+    hardware: raw.hardware as HardwareId,
+    tp,
+    quant,
+    ...(build !== undefined ? { build } : {}),
+    ...(techniques !== undefined && techniques.length > 0 ? { techniques } : {}),
+    ...(notes !== undefined ? { notes } : {}),
+  };
+
+  return { ok: true, value: core };
+}
+
+export function extractSubmissionPayloadFromIssueBody(body: string): ExtractSubmissionResult {
+  if (typeof body !== "string") {
+    return { ok: false, error: "Issue body must be a string" };
+  }
+  if (utf8ByteLength(body) > MAX_SUBMISSION_BODY_BYTES) {
+    return {
+      ok: false,
+      error: `Issue body exceeds maximum allowed size (${MAX_SUBMISSION_BODY_BYTES} bytes)`,
+    };
+  }
+
+  const startIdx = body.indexOf(SUBMISSION_START_MARKER);
+  if (startIdx === -1) {
+    return { ok: false, error: `Missing submission start marker (${SUBMISSION_START_MARKER})` };
+  }
+
+  const afterStart = startIdx + SUBMISSION_START_MARKER.length;
+  if (body.indexOf(SUBMISSION_START_MARKER, afterStart) !== -1) {
+    return { ok: false, error: "Multiple submission payload blocks found in issue body" };
+  }
+
+  const endIdx = body.indexOf(SUBMISSION_END_MARKER, afterStart);
+  if (endIdx === -1) {
+    return { ok: false, error: `Missing submission end marker (${SUBMISSION_END_MARKER})` };
+  }
+  if (body.indexOf(SUBMISSION_END_MARKER, endIdx + SUBMISSION_END_MARKER.length) !== -1) {
+    return { ok: false, error: "Multiple submission end markers found in issue body" };
+  }
+
+  const rawBlock = body.slice(afterStart, endIdx).trim();
+  let jsonText: string;
+
+  if (rawBlock.startsWith("```")) {
+    const firstNewline = rawBlock.indexOf("\n");
+    if (firstNewline === -1) {
+      return { ok: false, error: "Malformed fenced JSON block in submission payload" };
+    }
+    const openingFence = rawBlock.slice(0, firstNewline).trim();
+    if (openingFence !== "```json" && openingFence !== "```") {
+      return { ok: false, error: `Unsupported code fence "${openingFence}" (expected \`\`\`json)` };
+    }
+    const rest = rawBlock.slice(firstNewline + 1);
+    const closingIdx = rest.lastIndexOf("```");
+    if (closingIdx === -1) {
+      return { ok: false, error: "Unclosed fenced JSON block in submission payload" };
+    }
+    const trailing = rest.slice(closingIdx + 3).trim();
+    if (trailing.length > 0) {
+      return { ok: false, error: "Unexpected trailing content after fenced JSON block" };
+    }
+    jsonText = rest.slice(0, closingIdx).trim();
+  } else {
+    jsonText = rawBlock;
+  }
+
+  if (!jsonText) {
+    return { ok: false, error: "Submission payload block is empty" };
+  }
+
+  if (utf8ByteLength(jsonText) > MAX_SUBMISSION_PAYLOAD_BYTES) {
+    return {
+      ok: false,
+      error: `Submission payload exceeds maximum allowed size (${MAX_SUBMISSION_PAYLOAD_BYTES} bytes)`,
+    };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Invalid JSON in submission payload: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  if (hasForbiddenKeys(parsed)) {
+    return { ok: false, error: "Submission payload contains forbidden property names" };
+  }
+
+  if (!isPlainRecord(parsed)) {
+    return { ok: false, error: "Submission payload must be a JSON object" };
+  }
+
+  if (parsed.schemaVersion !== 1) {
+    return { ok: false, error: `Unsupported schemaVersion: ${String(parsed.schemaVersion)} (expected 1)` };
+  }
+
+  if (!isPlainRecord(parsed.release)) {
+    return { ok: false, error: "Submission `release` must be an object" };
+  }
+
+  let release: SubmissionReleaseInput;
+  if (parsed.release.mode === "existing") {
+    if (typeof parsed.release.releaseId !== "string") {
+      return { ok: false, error: "`release.releaseId` must be a string" };
+    }
+    release = { mode: "existing", releaseId: parsed.release.releaseId.trim() };
+  } else if (parsed.release.mode === "new") {
+    if (
+      typeof parsed.release.name !== "string" ||
+      typeof parsed.release.company !== "string" ||
+      typeof parsed.release.family !== "string" ||
+      typeof parsed.release.type !== "string" ||
+      typeof parsed.release.base_model !== "string"
+    ) {
+      return {
+        ok: false,
+        error: "New release requires string fields: name, company, family, type, base_model",
+      };
+    }
+    release = {
+      mode: "new",
+      name: parsed.release.name.trim(),
+      company: parsed.release.company.trim(),
+      family: parsed.release.family.trim(),
+      type: parsed.release.type as ReleaseType,
+      base_model: parsed.release.base_model.trim(),
+    };
+  } else {
+    return { ok: false, error: "`release.mode` must be 'existing' or 'new'" };
+  }
+
+  if (!isPlainRecord(parsed.variant)) {
+    return { ok: false, error: "Submission `variant` must be an object" };
+  }
+
+  let variant: SubmissionVariantInput;
+  if (parsed.variant.mode === "base") {
+    variant = { mode: "base" };
+  } else if (parsed.variant.mode === "existing") {
+    if (typeof parsed.variant.variantId !== "string") {
+      return { ok: false, error: "`variant.variantId` must be a string" };
+    }
+    variant = { mode: "existing", variantId: parsed.variant.variantId.trim() };
+  } else if (parsed.variant.mode === "new") {
+    if (typeof parsed.variant.id !== "string" || typeof parsed.variant.name !== "string") {
+      return { ok: false, error: "New variant requires string fields: id, name" };
+    }
+    if (parsed.variant.base_model !== undefined && typeof parsed.variant.base_model !== "string") {
+      return { ok: false, error: "`variant.base_model` must be a string when present" };
+    }
+    const baseModel = trimOptional(parsed.variant.base_model);
+    variant = {
+      mode: "new",
+      id: parsed.variant.id.trim(),
+      name: parsed.variant.name.trim(),
+      ...(baseModel !== undefined ? { base_model: baseModel } : {}),
+    };
+  } else {
+    return { ok: false, error: "`variant.mode` must be 'base', 'existing', or 'new'" };
+  }
+
+  if (!Array.isArray(parsed.cores) || parsed.cores.length === 0) {
+    return { ok: false, error: "Submission `cores` must be a non-empty array" };
+  }
+  if (parsed.cores.length > MAX_CORES_PER_SUBMISSION) {
+    return {
+      ok: false,
+      error: `Submission cannot exceed ${MAX_CORES_PER_SUBMISSION} core entries (got ${parsed.cores.length})`,
+    };
+  }
+
+  const cores: SubmissionCoreInput[] = [];
+  for (let i = 0; i < parsed.cores.length; i++) {
+    const coreRes = parseCoreShape(parsed.cores[i], i);
+    if (!coreRes.ok) return coreRes;
+    cores.push(coreRes.value);
+  }
+
+  return {
+    ok: true,
+    payload: {
+      schemaVersion: 1,
+      release,
+      variant,
+      cores,
+    },
+  };
+}
