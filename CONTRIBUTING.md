@@ -55,7 +55,24 @@ cores/
 | `quant.components` | no | List of `{ scope, method, bpw? }` for component precisions that differ from `quant.method`. |
 | `quant.details` | no | Recipe notes. **Required** when `quant.method` is `mixed` or `other`, or when a component uses `scope: other`. |
 | `techniques` | no | List of non-quantization techniques from the vocabulary below (e.g. `[qad, csf]`). |
+| `metrics` | no | Optional performance, KLD, and context/KV cache metrics block (see below). |
 | `notes` | no | Short factual note about the core. |
+
+### Performance & quality metrics (`metrics`)
+
+All fields in `metrics` are optional—omit the block or any individual field when unavailable. For reproducible Hyperflare throughput benchmarks, we recommend [Astrolabe](https://github.com/original-el8/astrolabe); the `/submit` form includes a built-in paste parser for Astrolabe's Discord summary card (`y`) and JSON reports.
+
+| Field | Type / Constraint | Description |
+| --- | --- | --- |
+| `decode_c1_tps` | positive number | Single-request (`C=1`) decode throughput in tokens/sec. |
+| `decode_peak_tps` | positive number | Peak multi-concurrency aggregate decode throughput in tokens/sec. |
+| `decode_peak_concurrency` | positive integer | Concurrency level (`C#`) for `decode_peak_tps` (requires `decode_peak_tps`). |
+| `prefill_tps` | positive number | Cold prefill throughput in tokens/sec. |
+| `kld` | number `>= 0` | KL divergence vs. unquantized reference weights (**quantized cores only**—disallowed when `quant.method` is `bf16`, `fp16`, or `fp32`). |
+| `context_tokens` | positive integer | Maximum context length in tokens (e.g. `262144` or `1048576`). |
+| `kv_cache_tokens` | positive integer | Concurrent KV cache capacity in tokens (e.g. `131072`). |
+| `source` | `astrolabe` \| `publisher` | Provenance of the reported metrics. |
+| `notes` | string (max 500 chars) | Concise test-condition or topology note (e.g. `"4x DGX Spark RoCEv2, Astrolabe Standard profile"`). |
 
 ### Duplicate identity rule
 
@@ -154,6 +171,16 @@ cores:
         - scope: lm_head
           method: bf12
     techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 42.1
+      decode_peak_tps: 210.4
+      decode_peak_concurrency: 16
+      prefill_tps: 4520
+      kld: 0.0082
+      context_tokens: 1048576
+      kv_cache_tokens: 131072
+      source: astrolabe
+      notes: 4x DGX Spark RoCEv2, Astrolabe Standard profile
 ```
 
 ## Maintainer Review Checklist
@@ -164,6 +191,7 @@ Before merging any PR to `main`, verify:
 - [ ] `hardware` matches the core's documentation (a branch or repo name is only a hint).
 - [ ] `base_model`, release placement, and `variant` lineage match publisher metadata.
 - [ ] `tp`, `quant.method`, `quant.bpw`, `quant.components`, and `techniques` match the model card (`unknown` used where undocumented).
+- [ ] Optional `metrics` (if present) have accurate `source` attribution (`astrolabe` or `publisher`), valid units, and never include `kld` on unquantized (`bf16`/`fp16`/`fp32`) cores.
 - [ ] No duplicate core or release entry is introduced, and `build` slugs are used properly if a repo has multiple builds for the same die.
 - [ ] For new releases, the `cores/{company}/{release}.yml` slug is clean and consistent with existing company folders.
 - [ ] Display names, `quant.details`, and `notes` are clear and accurate.

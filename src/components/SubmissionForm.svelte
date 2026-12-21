@@ -12,6 +12,7 @@
 
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { parseAstrolabeInput } from "../lib/astrolabe.js";
   import { copyToClipboard } from "../lib/format.js";
   import { slugify } from "../lib/slug.js";
   import {
@@ -26,6 +27,7 @@
     type SubmissionVariantInput,
   } from "../lib/submission.js";
   import type {
+    CoreMetrics,
     NormalizedCore,
     NormalizedRelease,
     QuantComponent,
@@ -35,12 +37,15 @@
   import {
     COMPONENT_SCOPES,
     HARDWARE_LIST,
+    METRICS_SOURCES,
     PRECISION_LABELS,
     PRECISION_METHODS,
     RELEASE_TYPES,
     TECHNIQUES,
+    UNQUANTIZED_PRECISION_METHODS,
     type ComponentScope,
     type HardwareId,
+    type MetricsSource,
     type PrecisionMethod,
     type ReleaseType,
     type TechniqueId,
@@ -62,6 +67,11 @@
     bpwText: string;
   }
 
+  interface AstrolabeFeedback {
+    kind: "ok" | "warn";
+    message: string;
+  }
+
   interface CoreDraft {
     uid: number;
     url: string;
@@ -73,12 +83,40 @@
     quantComponents: QuantComponentDraft[];
     quantDetails: string;
     techniques: TechniqueId[];
+    includeMetrics: boolean;
+    astrolabeRaw: string;
+    astrolabeFeedback: AstrolabeFeedback | null;
+    metricsDecodeC1Text: string;
+    metricsDecodePeakText: string;
+    metricsDecodePeakConcurrencyText: string;
+    metricsPrefillText: string;
+    metricsContextTokensText: string;
+    metricsKvCacheTokensText: string;
+    metricsKldText: string;
+    metricsSource: "" | MetricsSource;
+    metricsNotes: string;
     notes: string;
   }
 
   const DEFAULT_REPO_SLUG = "kyonjova/hyperflare-core-catalogue";
+  const ASTROLABE_REPO_URL = "https://github.com/original-el8/astrolabe";
   const COMMON_TP_VALUES = [1, 2, 3, 4, 6, 8, 16] as const;
   const MAX_QUANT_COMPONENTS = 32;
+
+  const ASTROLABE_FIELD_LABELS: Record<string, string> = {
+    decode_c1_tps: "Decode C1",
+    decode_peak_tps: "Peak Decode",
+    decode_peak_concurrency: "Peak Concurrency",
+    prefill_tps: "Cold Prefill",
+    context_tokens: "Max Context",
+    kv_cache_tokens: "KV Cache",
+    notes: "Notes",
+  };
+
+  const METRICS_SOURCE_LABELS: Record<MetricsSource, string> = {
+    astrolabe: "Astrolabe (astrolabe)",
+    publisher: "Publisher-reported (publisher)",
+  };
 
   function formatHardwareOption(hw: (typeof HARDWARE_LIST)[number]): string {
     const primaryAlias = hw.aliases[0];
@@ -135,6 +173,18 @@
       quantComponents: [],
       quantDetails: "",
       techniques: [],
+      includeMetrics: false,
+      astrolabeRaw: "",
+      astrolabeFeedback: null,
+      metricsDecodeC1Text: "",
+      metricsDecodePeakText: "",
+      metricsDecodePeakConcurrencyText: "",
+      metricsPrefillText: "",
+      metricsContextTokensText: "",
+      metricsKvCacheTokensText: "",
+      metricsKldText: "",
+      metricsSource: "",
+      metricsNotes: "",
       notes: "",
     };
   }
@@ -307,6 +357,48 @@
       if (draft.techniques.length > 0) {
         coreEntry.techniques = [...draft.techniques];
       }
+      if (draft.includeMetrics) {
+        const metrics: CoreMetrics = {};
+        const decodeC1 = parseOptionalNumber(draft.metricsDecodeC1Text);
+        if (decodeC1 !== undefined) {
+          metrics.decode_c1_tps = decodeC1;
+        }
+        const decodePeak = parseOptionalNumber(draft.metricsDecodePeakText);
+        if (decodePeak !== undefined) {
+          metrics.decode_peak_tps = decodePeak;
+        }
+        const decodePeakConc = parseOptionalNumber(draft.metricsDecodePeakConcurrencyText);
+        if (decodePeakConc !== undefined) {
+          metrics.decode_peak_concurrency = decodePeakConc;
+        }
+        const prefill = parseOptionalNumber(draft.metricsPrefillText);
+        if (prefill !== undefined) {
+          metrics.prefill_tps = prefill;
+        }
+        const contextTokens = parseOptionalNumber(draft.metricsContextTokensText);
+        if (contextTokens !== undefined) {
+          metrics.context_tokens = contextTokens;
+        }
+        const kvCacheTokens = parseOptionalNumber(draft.metricsKvCacheTokensText);
+        if (kvCacheTokens !== undefined) {
+          metrics.kv_cache_tokens = kvCacheTokens;
+        }
+        if (!UNQUANTIZED_PRECISION_METHODS.has(draft.quantMethod)) {
+          const kld = parseOptionalNumber(draft.metricsKldText);
+          if (kld !== undefined) {
+            metrics.kld = kld;
+          }
+        }
+        if (draft.metricsSource !== "") {
+          metrics.source = draft.metricsSource;
+        }
+        if (draft.metricsNotes.trim().length > 0) {
+          metrics.notes = draft.metricsNotes;
+        }
+        if (Object.keys(metrics).length > 0) {
+          coreEntry.metrics = metrics;
+        }
+      }
       if (draft.notes.trim().length > 0) {
         coreEntry.notes = draft.notes;
       }
@@ -451,6 +543,8 @@
       uid: allocUid(),
       quantComponents: source.quantComponents.map((c) => ({ ...c, uid: allocUid() })),
       techniques: [...source.techniques],
+      astrolabeRaw: "",
+      astrolabeFeedback: null,
     };
     const next = [...coreDrafts];
     next.splice(index + 1, 0, clone);
@@ -521,6 +615,85 @@
       draft.quantMethod === "other" ||
       draft.quantComponents.some((c) => c.scope === "other")
     );
+  }
+
+  function clearCoreMetrics(draft: CoreDraft): void {
+    draft.astrolabeRaw = "";
+    draft.astrolabeFeedback = null;
+    draft.metricsDecodeC1Text = "";
+    draft.metricsDecodePeakText = "";
+    draft.metricsDecodePeakConcurrencyText = "";
+    draft.metricsPrefillText = "";
+    draft.metricsContextTokensText = "";
+    draft.metricsKvCacheTokensText = "";
+    draft.metricsKldText = "";
+    draft.metricsSource = "";
+    draft.metricsNotes = "";
+  }
+
+  function handleToggleIncludeMetrics(coreIndex: number, checked: boolean): void {
+    const draft = coreDrafts[coreIndex];
+    if (!draft) return;
+    draft.includeMetrics = checked;
+    if (!checked) {
+      clearCoreMetrics(draft);
+    }
+  }
+
+  function handleQuantMethodChange(coreIndex: number, nextMethod: PrecisionMethod): void {
+    const draft = coreDrafts[coreIndex];
+    if (!draft) return;
+    draft.quantMethod = nextMethod;
+    if (UNQUANTIZED_PRECISION_METHODS.has(nextMethod)) {
+      draft.metricsKldText = "";
+    }
+  }
+
+  function handleParseAstrolabe(coreIndex: number): void {
+    const draft = coreDrafts[coreIndex];
+    if (!draft) return;
+
+    const result = parseAstrolabeInput(draft.astrolabeRaw);
+    if (!result.ok) {
+      draft.astrolabeFeedback = {
+        kind: "warn",
+        message: result.error,
+      };
+      return;
+    }
+
+    const parsed = result.metrics;
+    if (parsed.decode_c1_tps !== undefined) {
+      draft.metricsDecodeC1Text = String(parsed.decode_c1_tps);
+    }
+    if (parsed.decode_peak_tps !== undefined) {
+      draft.metricsDecodePeakText = String(parsed.decode_peak_tps);
+    }
+    if (parsed.decode_peak_concurrency !== undefined) {
+      draft.metricsDecodePeakConcurrencyText = String(parsed.decode_peak_concurrency);
+    }
+    if (parsed.prefill_tps !== undefined) {
+      draft.metricsPrefillText = String(parsed.prefill_tps);
+    }
+    if (parsed.context_tokens !== undefined) {
+      draft.metricsContextTokensText = String(parsed.context_tokens);
+    }
+    if (parsed.kv_cache_tokens !== undefined) {
+      draft.metricsKvCacheTokensText = String(parsed.kv_cache_tokens);
+    }
+    if (parsed.source !== undefined) {
+      draft.metricsSource = parsed.source;
+    }
+    if (parsed.notes !== undefined) {
+      draft.metricsNotes = parsed.notes;
+    }
+
+    const labels = result.extractedFields.map((field) => ASTROLABE_FIELD_LABELS[field] ?? field);
+    const count = result.extractedFields.length;
+    draft.astrolabeFeedback = {
+      kind: "ok",
+      message: `Parsed ${count} ${count === 1 ? "field" : "fields"} from Astrolabe (${labels.join(", ")})`,
+    };
   }
 
   async function handleCopyYaml(): Promise<void> {
@@ -997,6 +1170,7 @@
         {#each coreDrafts as draft, idx (draft.uid)}
           {@const prefix = `cores[${idx}]`}
           {@const needsDetails = detailsRequiredFor(draft)}
+          {@const isUnquantized = UNQUANTIZED_PRECISION_METHODS.has(draft.quantMethod)}
           <article class="core-entry-card" aria-label={`Core entry ${idx + 1}`}>
             <div class="core-entry-header">
               <div class="core-entry-title-group">
@@ -1118,7 +1292,12 @@
                 <select
                   id={`core-quant-method-${draft.uid}`}
                   class={["form-select", invalidFields.has(`${prefix}.quant.method`) && "is-invalid"]}
-                  bind:value={draft.quantMethod}
+                  value={draft.quantMethod}
+                  onchange={(event) =>
+                    handleQuantMethodChange(
+                      idx,
+                      (event.currentTarget as HTMLSelectElement).value as PrecisionMethod,
+                    )}
                 >
                   {#each PRECISION_METHODS as method (method)}
                     <option value={method}>{PRECISION_LABELS[method]} ({method})</option>
@@ -1250,6 +1429,277 @@
                       <span>{tech.display}</span>
                     </label>
                   {/each}
+                </div>
+              </div>
+
+              <!-- Optional Benchmark / Performance Metrics -->
+              <div class="form-field form-field-full">
+                <div class="metrics-optin-box">
+                  <label class="metrics-optin-toggle" for={`core-include-metrics-${draft.uid}`}>
+                    <input
+                      id={`core-include-metrics-${draft.uid}`}
+                      type="checkbox"
+                      class="filter-checkbox"
+                      checked={draft.includeMetrics}
+                      onchange={(event) =>
+                        handleToggleIncludeMetrics(
+                          idx,
+                          (event.currentTarget as HTMLInputElement).checked,
+                        )}
+                    />
+                    <span class="metrics-optin-title">
+                      Include benchmark / performance metrics <span class="form-optional">(optional)</span>
+                    </span>
+                  </label>
+
+                  {#if draft.includeMetrics}
+                    <div class="metrics-subpanel">
+                      <!-- 1. Astrolabe Quick Guide -->
+                      <div class="astrolabe-guide">
+                        <p class="astrolabe-guide-lead">
+                          Recommended: benchmark your running core with
+                          <a
+                            href={ASTROLABE_REPO_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="astrolabe-link"
+                          >
+                            <strong>Astrolabe</strong> ↗
+                          </a>:
+                        </p>
+                        <ul class="astrolabe-guide-list">
+                          <li>
+                            <strong>Interactive TUI:</strong> run <code>astrolabe</code> → press
+                            <kbd>r</kbd> (runs Prefill &amp; Decode suites) → press <kbd>y</kbd> to copy
+                            the Discord summary card.
+                          </li>
+                          <li>
+                            <strong>Headless CLI:</strong>
+                            <code>astrolabe run --profile standard --suites prefill,decode --json report.json</code>
+                            and <code>astrolabe discord report.json --copy</code> (or paste
+                            <code>report.json</code> directly).
+                          </li>
+                        </ul>
+                      </div>
+
+                      <!-- 2. Paste & Auto-fill -->
+                      <div class="astrolabe-paste-box">
+                        <div class="form-label-row">
+                          <label class="form-label" for={`core-astrolabe-paste-${draft.uid}`}>
+                            Paste Astrolabe output <span class="form-optional">(auto-fill)</span>
+                          </label>
+                          {#if draft.astrolabeRaw.length > 0}
+                            <button
+                              type="button"
+                              class="form-inline-action"
+                              onclick={() => {
+                                draft.astrolabeRaw = "";
+                                draft.astrolabeFeedback = null;
+                              }}
+                            >
+                              Clear paste
+                            </button>
+                          {/if}
+                        </div>
+                        <textarea
+                          id={`core-astrolabe-paste-${draft.uid}`}
+                          class="form-textarea mono astrolabe-textarea"
+                          placeholder="Paste Astrolabe Discord summary (y) or JSON report here..."
+                          bind:value={draft.astrolabeRaw}
+                        ></textarea>
+                        <div class="astrolabe-paste-actions">
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-sm"
+                            onclick={() => handleParseAstrolabe(idx)}
+                          >
+                            Parse &amp; Auto-fill
+                          </button>
+                          {#if draft.astrolabeFeedback}
+                            <span
+                              class={[
+                                "astrolabe-feedback",
+                                draft.astrolabeFeedback.kind === "ok" ? "is-ok" : "is-warn",
+                              ]}
+                              role={draft.astrolabeFeedback.kind === "ok" ? "status" : "alert"}
+                              aria-live="polite"
+                            >
+                              {draft.astrolabeFeedback.message}
+                            </span>
+                          {/if}
+                        </div>
+                      </div>
+
+                      <!-- 3. Editable Structured Metrics Inputs -->
+                      <div class="form-grid">
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-c1-${draft.uid}`}>
+                            Decode C=1 <span class="form-optional">(tok/s)</span>
+                          </label>
+                          <input
+                            id={`core-metrics-c1-${draft.uid}`}
+                            type="text"
+                            inputmode="decimal"
+                            class={[
+                              "form-input mono",
+                              invalidFields.has(`${prefix}.metrics.decode_c1_tps`) && "is-invalid",
+                            ]}
+                            placeholder="e.g. 42.1"
+                            bind:value={draft.metricsDecodeC1Text}
+                          />
+                        </div>
+
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-prefill-${draft.uid}`}>
+                            Cold Prefill <span class="form-optional">(tok/s)</span>
+                          </label>
+                          <input
+                            id={`core-metrics-prefill-${draft.uid}`}
+                            type="text"
+                            inputmode="decimal"
+                            class={[
+                              "form-input mono",
+                              invalidFields.has(`${prefix}.metrics.prefill_tps`) && "is-invalid",
+                            ]}
+                            placeholder="e.g. 4520"
+                            bind:value={draft.metricsPrefillText}
+                          />
+                        </div>
+
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-peak-${draft.uid}`}>
+                            Peak Decode Aggregate <span class="form-optional">(tok/s)</span>
+                          </label>
+                          <input
+                            id={`core-metrics-peak-${draft.uid}`}
+                            type="text"
+                            inputmode="decimal"
+                            class={[
+                              "form-input mono",
+                              invalidFields.has(`${prefix}.metrics.decode_peak_tps`) && "is-invalid",
+                            ]}
+                            placeholder="e.g. 210.4"
+                            bind:value={draft.metricsDecodePeakText}
+                          />
+                        </div>
+
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-peak-conc-${draft.uid}`}>
+                            Peak Concurrency <span class="form-optional">(C#)</span>
+                          </label>
+                          <input
+                            id={`core-metrics-peak-conc-${draft.uid}`}
+                            type="text"
+                            inputmode="numeric"
+                            class={[
+                              "form-input mono",
+                              invalidFields.has(`${prefix}.metrics.decode_peak_concurrency`) &&
+                                "is-invalid",
+                            ]}
+                            placeholder="e.g. 16"
+                            bind:value={draft.metricsDecodePeakConcurrencyText}
+                          />
+                        </div>
+
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-ctx-${draft.uid}`}>
+                            Max Context <span class="form-optional">(tokens)</span>
+                          </label>
+                          <input
+                            id={`core-metrics-ctx-${draft.uid}`}
+                            type="text"
+                            inputmode="numeric"
+                            class={[
+                              "form-input mono",
+                              invalidFields.has(`${prefix}.metrics.context_tokens`) && "is-invalid",
+                            ]}
+                            placeholder="e.g. 262144 or 1048576"
+                            bind:value={draft.metricsContextTokensText}
+                          />
+                        </div>
+
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-kv-${draft.uid}`}>
+                            KV Cache Capacity <span class="form-optional">(tokens)</span>
+                          </label>
+                          <input
+                            id={`core-metrics-kv-${draft.uid}`}
+                            type="text"
+                            inputmode="numeric"
+                            class={[
+                              "form-input mono",
+                              invalidFields.has(`${prefix}.metrics.kv_cache_tokens`) && "is-invalid",
+                            ]}
+                            placeholder="e.g. 131072"
+                            bind:value={draft.metricsKvCacheTokensText}
+                          />
+                        </div>
+
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-kld-${draft.uid}`}>
+                            KL Divergence vs reference
+                          </label>
+                          <input
+                            id={`core-metrics-kld-${draft.uid}`}
+                            type="text"
+                            inputmode="decimal"
+                            disabled={isUnquantized}
+                            class={[
+                              "form-input mono",
+                              invalidFields.has(`${prefix}.metrics.kld`) && "is-invalid",
+                              isUnquantized && "metrics-input-disabled",
+                            ]}
+                            placeholder={isUnquantized ? "Not applicable" : "e.g. 0.0082"}
+                            bind:value={draft.metricsKldText}
+                          />
+                          {#if isUnquantized}
+                            <p class="form-hint metrics-kld-note">
+                              KLD only applies to quantized cores
+                            </p>
+                          {:else}
+                            <p class="form-hint">
+                              Measured offline vs unquantized reference weights (publisher-reported).
+                            </p>
+                          {/if}
+                        </div>
+
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-source-${draft.uid}`}>
+                            Metrics source
+                          </label>
+                          <select
+                            id={`core-metrics-source-${draft.uid}`}
+                            class={[
+                              "form-select",
+                              invalidFields.has(`${prefix}.metrics.source`) && "is-invalid",
+                            ]}
+                            bind:value={draft.metricsSource}
+                          >
+                            <option value="">Unspecified (optional)</option>
+                            {#each METRICS_SOURCES as src (src)}
+                              <option value={src}>{METRICS_SOURCE_LABELS[src]}</option>
+                            {/each}
+                          </select>
+                        </div>
+
+                        <div class="form-field form-field-full">
+                          <label class="form-label" for={`core-metrics-notes-${draft.uid}`}>
+                            Benchmark notes <span class="form-optional">(optional)</span>
+                          </label>
+                          <input
+                            id={`core-metrics-notes-${draft.uid}`}
+                            type="text"
+                            class={[
+                              "form-input",
+                              invalidFields.has(`${prefix}.metrics.notes`) && "is-invalid",
+                            ]}
+                            placeholder="e.g. 4x DGX Spark RoCEv2, Astrolabe Standard profile"
+                            bind:value={draft.metricsNotes}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  {/if}
                 </div>
               </div>
 
@@ -1443,3 +1893,158 @@
     </section>
   </aside>
 </div>
+
+<style>
+  .metrics-optin-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.72rem 0.85rem;
+    border-radius: var(--radius-sm);
+    background: rgba(6, 9, 19, 0.34);
+    border: 1px solid var(--border-subtle);
+  }
+
+  :global([data-theme="light"]) .metrics-optin-box {
+    background: #f8fafd;
+  }
+
+  .metrics-optin-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .metrics-optin-title {
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .metrics-subpanel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .astrolabe-guide {
+    padding: 0.68rem 0.8rem;
+    border-radius: var(--radius-sm);
+    background: var(--flare-gradient-soft);
+    border: 1px solid rgba(255, 140, 43, 0.28);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+  }
+
+  :global([data-theme="light"]) .astrolabe-guide {
+    border-color: rgba(217, 91, 0, 0.22);
+  }
+
+  .astrolabe-guide-lead {
+    margin: 0;
+    color: var(--text-primary);
+  }
+
+  .astrolabe-link {
+    color: var(--accent-primary);
+    text-decoration: none;
+  }
+
+  .astrolabe-link:hover {
+    text-decoration: underline;
+  }
+
+  .astrolabe-guide-list {
+    margin: 0;
+    padding-left: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+  }
+
+  .astrolabe-guide-list code {
+    font-family: var(--font-mono);
+    font-size: 0.74rem;
+    padding: 0.06rem 0.3rem;
+    border-radius: var(--radius-xs);
+    background: rgba(6, 9, 19, 0.35);
+    color: var(--text-primary);
+    word-break: break-word;
+  }
+
+  :global([data-theme="light"]) .astrolabe-guide-list code {
+    background: rgba(15, 23, 42, 0.08);
+  }
+
+  .astrolabe-guide-list kbd {
+    display: inline-block;
+    padding: 0.04rem 0.32rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.3;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-input);
+    color: var(--text-primary);
+  }
+
+  .astrolabe-paste-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.42rem;
+  }
+
+  .astrolabe-textarea {
+    min-height: 82px;
+    font-size: 0.77rem;
+  }
+
+  .astrolabe-paste-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem;
+  }
+
+  .astrolabe-feedback {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.28rem 0.6rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1.35;
+    border: 1px solid transparent;
+  }
+
+  .astrolabe-feedback.is-ok {
+    background: var(--status-ok-bg);
+    border-color: var(--status-ok-border);
+    color: var(--status-ok-text);
+  }
+
+  .astrolabe-feedback.is-warn {
+    background: var(--status-warn-bg);
+    border-color: var(--status-warn-border);
+    color: var(--status-warn-text);
+  }
+
+  .metrics-input-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .metrics-kld-note {
+    color: var(--text-secondary);
+    font-style: italic;
+  }
+</style>
