@@ -23,15 +23,15 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 
 ## Phase 6: GitHub Settings & Pages Launch
 
-- [ ] Push `main` to GitHub (`git push origin main`).
-- [ ] **GitHub Pages**: Settings → Pages → Source: **GitHub Actions**; verify `.github/workflows/deploy.yml` runs cleanly and publishes `https://kyonjova.github.io/hyperflare-core-catalogue/` (and `hub-metadata.json`).
-- [ ] **Branch protection on `main`**: Settings → Branches / Rulesets → require pull request with maintainer review and require status check **`Validate Catalogue`** (`ci.yml`); restrict direct pushes.
-- [ ] **Auto-delete head branches**: Settings → General → Pull Requests → enable **Automatically delete head branches**.
-- [ ] **Labels**: Create the `core-submission` issue/PR label in the repository.
-- [ ] **GitHub App for `submission.yml` (recommended so automated PRs trigger `ci.yml`)**:
-  - [ ] Create a minimal GitHub App installed **only** on `hyperflare-core-catalogue` with `Contents: Read & write` and `Pull requests: Read & write` (and `Issues: Read & write`).
+- [x] Push `main` to GitHub (`git push origin main`).
+- [x] **GitHub Pages**: Settings → Pages → Source: **GitHub Actions**; verified `.github/workflows/deploy.yml` published `https://kyonjova.github.io/hyperflare-core-catalogue/`, `/submit/`, and `hub-metadata.json` (37 repos).
+- [x] **Branch protection on `main`**: Require pull request with maintainer review and require status check **`validate`** (`ci.yml`); disallow force pushes and branch deletion (`enforce_admins: false` so repo admin can merge cleanly).
+- [x] **Auto-delete head branches**: Enabled **Automatically delete head branches** on merge and set repository homepage URL.
+- [x] **Labels**: Created the `core-submission` issue/PR label.
+- [ ] **GitHub App for `submission.yml` (recommended so automated PRs auto-trigger `ci.yml`; falls back to `GITHUB_TOKEN` until set)**:
+  - [ ] Create a minimal GitHub App installed **only** on `hyperflare-core-catalogue` with `Contents: Read & write`, `Pull requests: Read & write`, and `Issues: Read & write`.
   - [ ] Add repo Actions secrets `SUBMISSION_APP_ID` and `SUBMISSION_APP_PRIVATE_KEY`.
-- [ ] Run one live end-to-end test: submit a core via `/submit` → confirm `submission.yml` opens a clean PR → confirm `ci.yml` validates & runs advisory link check → merge/close and confirm branch deletion and Pages deploy.
+- [ ] Run one live end-to-end test: submit a core via `https://kyonjova.github.io/hyperflare-core-catalogue/submit/` → confirm `submission.yml` opens a clean PR → confirm `ci.yml` validates & runs advisory link check → merge/close and confirm branch deletion and Pages deploy.
 
 ---
 
