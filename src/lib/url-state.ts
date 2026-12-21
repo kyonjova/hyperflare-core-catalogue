@@ -43,7 +43,7 @@ const VALID_VIEW_MODES = new Set<string>(["cards", "table"] satisfies readonly V
 const POSITIVE_INT_RE = /^\d+$/;
 const POSITIVE_DECIMAL_RE = /^(?:\d+\.?\d*|\.\d+)$/;
 
-function createDefaultFilterState(): FilterState {
+export function createDefaultFilterState(): FilterState {
   return {
     ...DEFAULT_FILTER_STATE,
     hardware: [],
@@ -61,13 +61,17 @@ function createDefaultFilterState(): FilterState {
   };
 }
 
-export const DEFAULT_VIEW_STATE: CatalogueViewState = {
-  filters: createDefaultFilterState(),
-  sort: "newest",
-  view: "cards",
-  page: 1,
-  pageSize: 18,
-};
+export function createDefaultViewState(): CatalogueViewState {
+  return {
+    filters: createDefaultFilterState(),
+    sort: "newest",
+    view: "cards",
+    page: 1,
+    pageSize: 18,
+  };
+}
+
+export const DEFAULT_VIEW_STATE: CatalogueViewState = createDefaultViewState();
 
 function dedupe<T>(values: readonly T[]): T[] {
   const seen = new Set<T>();
@@ -158,8 +162,11 @@ export function parseUrlState(search: string): CatalogueViewState {
   const publisher = readRawList(params, "publisher");
   const quant = readEnumList<PrecisionMethod>(params, "quant", VALID_QUANT);
   const techniques = readEnumList<TechniqueId>(params, "techniques", VALID_TECHNIQUES);
-  const bpwMin = parsePositiveNumber(params.get("bpwMin"));
-  const bpwMax = parsePositiveNumber(params.get("bpwMax"));
+  let bpwMin = parsePositiveNumber(params.get("bpwMin"));
+  let bpwMax = parsePositiveNumber(params.get("bpwMax"));
+  if (bpwMin !== null && bpwMax !== null && bpwMin > bpwMax) {
+    [bpwMin, bpwMax] = [bpwMax, bpwMin];
+  }
   const includeUnlistedBpw = parseIncludeUnlistedBpw(params.get("unlistedBpw"));
   const lineage = readEnumList<LineageFilter>(params, "lineage", VALID_LINEAGE);
   const variant = readRawList(params, "variant");

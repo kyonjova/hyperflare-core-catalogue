@@ -43,6 +43,27 @@ export const PRECISION_METHODS = [
 ] as const;
 export type PrecisionMethod = (typeof PRECISION_METHODS)[number];
 
+export const PRECISION_LABELS: Record<PrecisionMethod, string> = {
+  fp32: "FP32",
+  bf16: "BF16",
+  fp16: "FP16",
+  bf12: "BF12",
+  fp8: "FP8",
+  mxfp8: "MXFP8",
+  int8: "INT8",
+  fp4: "FP4",
+  mxfp4: "MXFP4",
+  nvfp4: "NVFP4",
+  int4: "INT4",
+  exl3: "EXL3",
+  trellismx: "TrellisMX",
+  prq: "PRQ",
+  ternary: "Ternary",
+  mixed: "Mixed",
+  other: "Other",
+  unknown: "Unknown",
+};
+
 export const COMPONENT_SCOPES = [
   { id: "lm_head", display: "LM head" },
   { id: "embeddings", display: "Embeddings" },
@@ -59,6 +80,10 @@ export type ComponentScope = (typeof COMPONENT_SCOPES)[number]["id"];
 
 export const COMPONENT_SCOPE_IDS = COMPONENT_SCOPES.map((s) => s.id) as readonly ComponentScope[];
 
+export const COMPONENT_SCOPE_LABELS: Record<ComponentScope, string> = Object.fromEntries(
+  COMPONENT_SCOPES.map((s) => [s.id, s.display]),
+) as Record<ComponentScope, string>;
+
 export const TECHNIQUES = [
   { id: "qad", display: "QAD" },
   { id: "qat", display: "QAT" },
@@ -67,6 +92,10 @@ export const TECHNIQUES = [
 export type TechniqueId = (typeof TECHNIQUES)[number]["id"];
 
 export const TECHNIQUE_IDS = TECHNIQUES.map((t) => t.id) as readonly TechniqueId[];
+
+export const TECHNIQUE_LABELS: Record<TechniqueId, string> = Object.fromEntries(
+  TECHNIQUES.map((t) => [t.id, t.display]),
+) as Record<TechniqueId, string>;
 
 export const ALLOWED_HOSTS: Record<string, string> = {
   "huggingface.co": "huggingface",

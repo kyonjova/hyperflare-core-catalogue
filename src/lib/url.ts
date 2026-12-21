@@ -1,5 +1,22 @@
 import { ALLOWED_HOSTS } from "./vocab.js";
 
+const HF_NAME_REGEX = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,94}[A-Za-z0-9])?$/;
+
+const RESERVED_HF_PUBLISHERS: ReadonlySet<string> = new Set([
+  "datasets",
+  "spaces",
+  "api",
+  "models",
+  "docs",
+  "settings",
+  "organizations",
+  "collections",
+  "papers",
+  "blog",
+  "posts",
+  "tasks",
+]);
+
 export type ParsedCoreUrl =
   | {
       ok: true;
@@ -24,6 +41,18 @@ export function parseCoreUrl(rawUrl: string): ParsedCoreUrl {
     return { ok: false, error: `URL must use https: "${rawUrl}"` };
   }
 
+  if (parsed.username !== "" || parsed.password !== "") {
+    return { ok: false, error: `URL must not include credentials: "${rawUrl}"` };
+  }
+
+  if (parsed.port !== "") {
+    return { ok: false, error: `URL must not specify a port: "${rawUrl}"` };
+  }
+
+  if (parsed.search !== "" || parsed.hash !== "") {
+    return { ok: false, error: `URL must not include query parameters or fragments: "${rawUrl}"` };
+  }
+
   const hostname = parsed.hostname.toLowerCase();
   const host = Object.hasOwn(ALLOWED_HOSTS, hostname) ? ALLOWED_HOSTS[hostname] : undefined;
   if (!host) {
@@ -40,9 +69,31 @@ export function parseCoreUrl(rawUrl: string): ParsedCoreUrl {
     return { ok: false, error: `URL must include publisher and repository: "${rawUrl}"` };
   }
 
+  if (!HF_NAME_REGEX.test(publisher) || publisher.includes("..")) {
+    return { ok: false, error: `Invalid publisher "${publisher}" in URL: "${rawUrl}"` };
+  }
+
+  if (RESERVED_HF_PUBLISHERS.has(publisher.toLowerCase())) {
+    return {
+      ok: false,
+      error: `URL path starts with reserved Hugging Face route "${publisher}": "${rawUrl}"`,
+    };
+  }
+
+  if (!HF_NAME_REGEX.test(repo) || repo.includes("..")) {
+    return { ok: false, error: `Invalid repository "${repo}" in URL: "${rawUrl}"` };
+  }
+
   let explicitRefPath: string | null = null;
-  if (segments.length >= 4 && (segments[2] === "tree" || segments[2] === "blob")) {
+  if (segments.length === 2) {
+    explicitRefPath = null;
+  } else if (segments.length >= 4 && (segments[2] === "tree" || segments[2] === "blob")) {
     explicitRefPath = segments.slice(3).join("/");
+  } else {
+    return {
+      ok: false,
+      error: `URL must point to a repository root or a /tree/<ref> or /blob/<ref>/<file> path: "${rawUrl}"`,
+    };
   }
 
   const repoKey = `${host}:${publisher.toLowerCase()}/${repo.toLowerCase()}`;
@@ -59,7 +110,15 @@ export function parseCoreUrl(rawUrl: string): ParsedCoreUrl {
 }
 
 export function parseBaseModelUrl(rawUrl: string): ParsedCoreUrl {
-  return parseCoreUrl(rawUrl);
+  const parsed = parseCoreUrl(rawUrl);
+  if (!parsed.ok) return parsed;
+  if (parsed.explicitRefPath !== null) {
+    return {
+      ok: false,
+      error: `Base model URL must point to a repository root without /tree/ or /blob/ path: "${rawUrl}"`,
+    };
+  }
+  return parsed;
 }
 
 export function coreRepoHardwareKey(

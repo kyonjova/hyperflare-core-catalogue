@@ -1,5 +1,5 @@
 import { isValidSlug } from "./slug.js";
-import type { ReleaseFile, ValidationIssue } from "./types.js";
+import type { ValidationIssue } from "./types.js";
 import {
   coreIdentityKey,
   coreRepoHardwareKey,
@@ -14,7 +14,63 @@ import {
   TECHNIQUE_IDS,
 } from "./vocab.js";
 
+export const MAX_SHORT_TEXT_LENGTH = 120;
+export const MAX_LONG_TEXT_LENGTH = 2000;
+
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+const FORBIDDEN_VARIANT_KEYS: ReadonlySet<string> = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+]);
+
+const ALLOWED_RELEASE_KEYS: ReadonlySet<string> = new Set([
+  "name",
+  "company",
+  "family",
+  "type",
+  "base_model",
+  "variants",
+  "cores",
+]);
+
+const ALLOWED_VARIANT_KEYS: ReadonlySet<string> = new Set(["name", "base_model"]);
+
+const ALLOWED_CORE_KEYS: ReadonlySet<string> = new Set([
+  "url",
+  "hardware",
+  "build",
+  "variant",
+  "tp",
+  "added",
+  "quant",
+  "techniques",
+  "notes",
+]);
+
+const ALLOWED_QUANT_KEYS: ReadonlySet<string> = new Set([
+  "method",
+  "bpw",
+  "components",
+  "details",
+]);
+
+const ALLOWED_QUANT_COMPONENT_KEYS: ReadonlySet<string> = new Set(["scope", "method", "bpw"]);
+
+function checkAllowedKeys(
+  record: Record<string, unknown>,
+  allowed: ReadonlySet<string>,
+  prefix: string,
+  push: (field: string, message: string) => void,
+): void {
+  for (const key of Object.keys(record)) {
+    if (!allowed.has(key)) {
+      const field = prefix ? `${prefix}.${key}` : key;
+      push(field, `Unknown property "${key}" (allowed: ${Array.from(allowed).join(", ")})`);
+    }
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -64,9 +120,25 @@ export function validateReleaseFile(
     return issues;
   }
 
-  if (!isNonEmptyString(raw.name)) push("name", "`name` must be a non-empty string");
-  if (!isNonEmptyString(raw.company)) push("company", "`company` must be a non-empty string");
-  if (!isNonEmptyString(raw.family)) push("family", "`family` must be a non-empty string");
+  checkAllowedKeys(raw, ALLOWED_RELEASE_KEYS, "", push);
+
+  if (!isNonEmptyString(raw.name)) {
+    push("name", "`name` must be a non-empty string");
+  } else if (raw.name.length > MAX_SHORT_TEXT_LENGTH) {
+    push("name", `\`name\` must be at most ${MAX_SHORT_TEXT_LENGTH} characters`);
+  }
+
+  if (!isNonEmptyString(raw.company)) {
+    push("company", "`company` must be a non-empty string");
+  } else if (raw.company.length > MAX_SHORT_TEXT_LENGTH) {
+    push("company", `\`company\` must be at most ${MAX_SHORT_TEXT_LENGTH} characters`);
+  }
+
+  if (!isNonEmptyString(raw.family)) {
+    push("family", "`family` must be a non-empty string");
+  } else if (raw.family.length > MAX_SHORT_TEXT_LENGTH) {
+    push("family", `\`family\` must be at most ${MAX_SHORT_TEXT_LENGTH} characters`);
+  }
 
   if (typeof raw.type !== "string" || !(RELEASE_TYPES as readonly string[]).includes(raw.type)) {
     push("type", `\`type\` must be one of: ${RELEASE_TYPES.join(", ")}`);
@@ -85,6 +157,10 @@ export function validateReleaseFile(
       push("variants", "`variants` must be a mapping of variant slug to metadata");
     } else {
       for (const [variantId, variantVal] of Object.entries(raw.variants)) {
+        if (FORBIDDEN_VARIANT_KEYS.has(variantId)) {
+          push(`variants.${variantId}`, `Variant id "${variantId}" is forbidden`);
+          continue;
+        }
         if (variantId === "base") {
           push("variants.base", "`base` is reserved and cannot be redeclared");
           continue;
@@ -96,8 +172,14 @@ export function validateReleaseFile(
           push(`variants.${variantId}`, "Variant entry must be a mapping");
           continue;
         }
+        checkAllowedKeys(variantVal, ALLOWED_VARIANT_KEYS, `variants.${variantId}`, push);
         if (!isNonEmptyString(variantVal.name)) {
           push(`variants.${variantId}.name`, "Variant `name` must be a non-empty string");
+        } else if (variantVal.name.length > MAX_SHORT_TEXT_LENGTH) {
+          push(
+            `variants.${variantId}.name`,
+            `Variant \`name\` must be at most ${MAX_SHORT_TEXT_LENGTH} characters`,
+          );
         }
         if (variantVal.base_model !== undefined) {
           if (!isNonEmptyString(variantVal.base_model)) {
@@ -125,6 +207,8 @@ export function validateReleaseFile(
       push(prefix, "Core entry must be a YAML mapping");
       return;
     }
+
+    checkAllowedKeys(core, ALLOWED_CORE_KEYS, prefix, push);
 
     if (!isNonEmptyString(core.url)) {
       push(`${prefix}.url`, "`url` must be a non-empty URL");
@@ -176,6 +260,7 @@ export function validateReleaseFile(
     if (!isRecord(core.quant)) {
       push(`${prefix}.quant`, "`quant` must be a mapping");
     } else {
+      checkAllowedKeys(core.quant, ALLOWED_QUANT_KEYS, `${prefix}.quant`, push);
       const method = core.quant.method;
       if (typeof method !== "string" || !(PRECISION_METHODS as readonly string[]).includes(method)) {
         push(
@@ -201,6 +286,7 @@ export function validateReleaseFile(
               push(cPrefix, "Component entry must be a mapping");
               return;
             }
+            checkAllowedKeys(comp, ALLOWED_QUANT_COMPONENT_KEYS, cPrefix, push);
             if (typeof comp.scope !== "string" || !(COMPONENT_SCOPE_IDS as readonly string[]).includes(comp.scope)) {
               push(
                 `${cPrefix}.scope`,
@@ -232,8 +318,15 @@ export function validateReleaseFile(
           `${prefix}.quant.details`,
           "`quant.details` is required when `quant.method` is `mixed`/`other` or a component uses `scope: other`",
         );
-      } else if (core.quant.details !== undefined && !isNonEmptyString(core.quant.details)) {
-        push(`${prefix}.quant.details`, "`quant.details` must be a non-empty string when present");
+      } else if (core.quant.details !== undefined) {
+        if (!isNonEmptyString(core.quant.details)) {
+          push(`${prefix}.quant.details`, "`quant.details` must be a non-empty string when present");
+        } else if (core.quant.details.length > MAX_LONG_TEXT_LENGTH) {
+          push(
+            `${prefix}.quant.details`,
+            `\`quant.details\` must be at most ${MAX_LONG_TEXT_LENGTH} characters`,
+          );
+        }
       }
     }
 
@@ -257,8 +350,12 @@ export function validateReleaseFile(
       }
     }
 
-    if (core.notes !== undefined && !isNonEmptyString(core.notes)) {
-      push(`${prefix}.notes`, "`notes` must be a non-empty string when present");
+    if (core.notes !== undefined) {
+      if (!isNonEmptyString(core.notes)) {
+        push(`${prefix}.notes`, "`notes` must be a non-empty string when present");
+      } else if (core.notes.length > MAX_LONG_TEXT_LENGTH) {
+        push(`${prefix}.notes`, `\`notes\` must be at most ${MAX_LONG_TEXT_LENGTH} characters`);
+      }
     }
   });
 
@@ -336,8 +433,4 @@ export function validateCatalogueFiles(files: RawCatalogueFileInput[]): Validati
   }
 
   return issues;
-}
-
-export function isReleaseFile(data: unknown): data is ReleaseFile {
-  return isRecord(data) && Array.isArray(data.cores);
 }

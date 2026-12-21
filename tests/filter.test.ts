@@ -235,11 +235,19 @@ describe("filterCores and computeFacetCounts", () => {
       bpwMax: null,
       includeUnlistedBpw: false,
     };
-    expect(filterCores(sampleCores, noBoundsUnlistedFalse).map((c) => c.id)).toEqual([
-      "1",
-      "2",
-      "3",
-    ]);
+    expect(filterCores(sampleCores, noBoundsUnlistedFalse).map((c) => c.id)).toEqual(["2"]);
+  });
+
+  it("uses null-prototype count maps so prototype keys return undefined", () => {
+    const counts = computeFacetCounts(sampleCores, DEFAULT_FILTER_STATE);
+    expect(counts.company["constructor"]).toBeUndefined();
+    expect(counts.company["toString"]).toBeUndefined();
+    expect(counts.family["__proto__"]).toBeUndefined();
+    expect(counts.publisher["valueOf"]).toBeUndefined();
+    expect(counts.host["hasOwnProperty"]).toBeUndefined();
+    expect(Object.getPrototypeOf(counts.company)).toBeNull();
+    expect(Object.getPrototypeOf(counts.hardware)).toBeNull();
+    expect(Object.getPrototypeOf(counts.tp)).toBeNull();
   });
 });
 

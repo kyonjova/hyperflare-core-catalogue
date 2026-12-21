@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { validateCatalogueFiles, validateReleaseFile } from "../src/lib/schema.js";
+import {
+  MAX_LONG_TEXT_LENGTH,
+  MAX_SHORT_TEXT_LENGTH,
+  validateCatalogueFiles,
+  validateReleaseFile,
+} from "../src/lib/schema.js";
 
 const validRelease = {
   name: "DeepSeek V4.1 Flash 1214",
@@ -162,6 +167,75 @@ describe("validateReleaseFile", () => {
         i.field.includes("hardware"),
       ),
     ).toBe(true);
+  });
+
+  it("rejects prototype-polluting variant keys (__proto__, constructor, prototype)", () => {
+    const variantsWithProto = Object.create(null) as Record<string, unknown>;
+    variantsWithProto["__proto__"] = { name: "Evil Proto" };
+    variantsWithProto["constructor"] = { name: "Evil Constructor" };
+    variantsWithProto["prototype"] = { name: "Evil Prototype" };
+
+    const issues = validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", {
+      ...validRelease,
+      variants: variantsWithProto,
+    });
+    expect(issues.some((i) => i.field === "variants.__proto__")).toBe(true);
+    expect(issues.some((i) => i.field === "variants.constructor")).toBe(true);
+    expect(issues.some((i) => i.field === "variants.prototype")).toBe(true);
+  });
+
+  it("rejects unknown/misspelled keys across release, variant, core, quant, and quant.components", () => {
+    const unknownFields = {
+      ...validRelease,
+      extraRoot: "oops",
+      variants: {
+        "warmind-duo": { name: "Warmind Duo 1214", extraVariant: true },
+      },
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          note: "typo for notes",
+          quant: {
+            method: "mxfp4",
+            extraQuant: 1,
+            components: [{ scope: "lm_head", method: "bf12", extraComp: "x" }],
+          },
+        },
+      ],
+    };
+    const issues = validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", unknownFields);
+    expect(issues.some((i) => i.field === "extraRoot")).toBe(true);
+    expect(issues.some((i) => i.field === "variants.warmind-duo.extraVariant")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].note")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].quant.extraQuant")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].quant.components[0].extraComp")).toBe(true);
+  });
+
+  it("enforces maximum lengths for short text fields and long text fields", () => {
+    const tooLongShort = "x".repeat(MAX_SHORT_TEXT_LENGTH + 1);
+    const tooLongText = "y".repeat(MAX_LONG_TEXT_LENGTH + 1);
+    const issues = validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", {
+      ...validRelease,
+      name: tooLongShort,
+      company: tooLongShort,
+      family: tooLongShort,
+      variants: {
+        "warmind-duo": { name: tooLongShort },
+      },
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          quant: { method: "mixed", details: tooLongText },
+          notes: tooLongText,
+        },
+      ],
+    });
+    expect(issues.some((i) => i.field === "name")).toBe(true);
+    expect(issues.some((i) => i.field === "company")).toBe(true);
+    expect(issues.some((i) => i.field === "family")).toBe(true);
+    expect(issues.some((i) => i.field === "variants.warmind-duo.name")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].quant.details")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].notes")).toBe(true);
   });
 });
 

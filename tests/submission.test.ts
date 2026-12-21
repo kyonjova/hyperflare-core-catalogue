@@ -4,12 +4,15 @@ import { validateReleaseFile } from "../src/lib/schema.js";
 import {
   ISSUE_URL_SOFT_LIMIT,
   MAX_CORES_PER_SUBMISSION,
+  MAX_SUBMISSION_BODY_BYTES,
   MAX_SUBMISSION_PAYLOAD_BYTES,
+  MAX_TP_ENTRIES,
   SUBMISSION_END_MARKER,
   SUBMISSION_START_MARKER,
   applySubmissionToYaml,
   buildIssuePayloadBlock,
   buildPrefilledIssueUrl,
+  escapeMarkdownInline,
   extractSubmissionPayloadFromIssueBody,
   resolveTargetReleasePath,
   validateSubmissionPayload,
@@ -451,6 +454,85 @@ describe("validateSubmissionPayload", () => {
     expect(badDate.some((i) => i.field.includes("added"))).toBe(true);
   });
 
+  it("enforces MAX_TP_ENTRIES, MAX_SUBMISSION_PAYLOAD_BYTES, and MAX_SUBMISSION_BODY_BYTES in validateSubmissionPayload", () => {
+    const tooManyTp: SubmissionPayload = {
+      schemaVersion: 1,
+      release: { mode: "existing", releaseId: "gemma-4-12b-it" },
+      variant: { mode: "base" },
+      cores: [
+        makeCore({
+          tp: Array.from({ length: MAX_TP_ENTRIES + 1 }, (_, i) => i + 1),
+        }),
+      ],
+    };
+    expect(
+      validateSubmissionPayload(tooManyTp, existingReleases, existingCores, addedDate).some(
+        (i) => i.field === "cores[0].tp" && i.message.includes(String(MAX_TP_ENTRIES)),
+      ),
+    ).toBe(true);
+
+    const oversizedPayload: SubmissionPayload = {
+      schemaVersion: 1,
+      release: { mode: "existing", releaseId: "gemma-4-12b-it" },
+      variant: { mode: "base" },
+      cores: [
+        makeCore({
+          notes: "a".repeat(MAX_SUBMISSION_PAYLOAD_BYTES + 1024),
+        }),
+      ],
+    };
+    const payloadIssues = validateSubmissionPayload(
+      oversizedPayload,
+      existingReleases,
+      existingCores,
+      addedDate,
+    );
+    expect(payloadIssues.some((i) => i.field === "payload")).toBe(true);
+
+    const oversizedBody: SubmissionPayload = {
+      schemaVersion: 1,
+      release: { mode: "existing", releaseId: "gemma-4-12b-it" },
+      variant: { mode: "base" },
+      cores: [
+        makeCore({
+          notes: "b".repeat(MAX_SUBMISSION_BODY_BYTES + 1024),
+        }),
+      ],
+    };
+    const bodyIssues = validateSubmissionPayload(
+      oversizedBody,
+      existingReleases,
+      existingCores,
+      addedDate,
+    );
+    expect(bodyIssues.some((i) => i.field === "payload")).toBe(true);
+    expect(bodyIssues.some((i) => i.field === "body")).toBe(true);
+  });
+
+  it("emits variant.name and variant.base_model field keys when a new variant has a valid id but invalid name or base_model", () => {
+    const invalidNewVariant: SubmissionPayload = {
+      schemaVersion: 1,
+      release: { mode: "existing", releaseId: "gemma-4-12b-it" },
+      variant: {
+        mode: "new",
+        id: "artemis-v2",
+        name: "   ",
+        base_model: "https://example.com/not-hf/model",
+      },
+      cores: [makeCore()],
+    };
+    const issues = validateSubmissionPayload(
+      invalidNewVariant,
+      existingReleases,
+      existingCores,
+      addedDate,
+    );
+    expect(issues.some((i) => i.field === "variant.name")).toBe(true);
+    expect(issues.some((i) => i.field === "variant.base_model")).toBe(true);
+    expect(issues.some((i) => i.field === "variants.artemis-v2.name")).toBe(false);
+    expect(issues.some((i) => i.field === "variants.artemis-v2.base_model")).toBe(false);
+  });
+
   it("detects duplicates against existing catalogue cores and enforces shared (repo, hardware) build slug rules", () => {
     // 1. Exact duplicate of existing core without build
     const exactDup: SubmissionPayload = {
@@ -864,6 +946,7 @@ describe("GitHub Issue codec (buildIssuePayloadBlock, buildPrefilledIssueUrl, ex
     expect(built.exceedsUrlLimit).toBe(false);
 
     const parsedUrl = new URL(built.url);
+    expect(parsedUrl.searchParams.get("template")).toBe("core-submission.md");
     expect(parsedUrl.searchParams.get("labels")).toBe("core-submission");
     expect(parsedUrl.searchParams.get("title")).toBe(built.title);
     const decodedBody = parsedUrl.searchParams.get("body") ?? "";
@@ -934,5 +1017,49 @@ describe("GitHub Issue codec (buildIssuePayloadBlock, buildPrefilledIssueUrl, ex
 
     const protoPolluted = `${SUBMISSION_START_MARKER}\n\`\`\`json\n{"__proto__":{"polluted":true},"schemaVersion":1,"release":{"mode":"existing","releaseId":"gemma-4-12b-it"},"variant":{"mode":"base"},"cores":[{"url":"https://huggingface.co/a/b","hardware":"gb10","tp":[1],"quant":{"method":"mxfp4"}}]}\n\`\`\`\n${SUBMISSION_END_MARKER}`;
     expect(extractSubmissionPayloadFromIssueBody(protoPolluted).ok).toBe(false);
+  });
+
+  it("escapes inline Markdown, @mentions, #refs, backticks, and HTML comments in issue summaries", () => {
+    const escaped = escapeMarkdownInline(
+      "Hi @admin Fixes #42 [click](https://evil.com) `code` **bold** <!-- x -->\nnext",
+    );
+    expect(escaped).not.toContain("@admin");
+    expect(escaped).not.toContain("#42");
+    expect(escaped).not.toContain("[click](https://evil.com)");
+    expect(escaped).not.toContain("<!--");
+    expect(escaped).not.toContain("\n");
+    expect(escaped).toContain("@\u200Badmin");
+    expect(escaped).toContain("#\u200B42");
+    expect(escaped).toContain("\\`code\\`");
+    expect(escaped).toContain("\\*\\*bold\\*\\*");
+
+    const untrustedPayload: SubmissionPayload = {
+      schemaVersion: 1,
+      release: {
+        mode: "new",
+        name: "Model @org-admin Closes #123 [link](https://evil.com)",
+        company: "Acme `corp`",
+        family: "Acme",
+        type: "llm",
+        base_model: "https://huggingface.co/acme/model",
+      },
+      variant: {
+        mode: "new",
+        id: "tune-v1",
+        name: "Tune @maintainer Fixes #99",
+      },
+      cores: [makeCore()],
+    };
+    const body = buildIssuePayloadBlock(untrustedPayload);
+    const summarySection = body.slice(0, body.indexOf(SUBMISSION_START_MARKER));
+    expect(summarySection).not.toContain("@org-admin");
+    expect(summarySection).not.toContain("#123");
+    expect(summarySection).not.toContain("@maintainer");
+    expect(summarySection).not.toContain("#99");
+    expect(summarySection).not.toContain("[link](https://evil.com)");
+
+    // Ensure JSON payload itself still round-trips verbatim.
+    const extracted = extractSubmissionPayloadFromIssueBody(body);
+    expect(extracted).toEqual({ ok: true, payload: untrustedPayload });
   });
 });

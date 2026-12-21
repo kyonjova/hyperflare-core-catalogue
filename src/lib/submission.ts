@@ -1,5 +1,5 @@
 import { Document, YAMLMap, YAMLSeq, isMap, isScalar, isSeq, parseDocument } from "yaml";
-import { validateReleaseFile } from "./schema.js";
+import { MAX_SHORT_TEXT_LENGTH, validateReleaseFile } from "./schema.js";
 import { isValidSlug, slugify } from "./slug.js";
 import type {
   CoreEntry,
@@ -28,7 +28,7 @@ export const MAX_SUBMISSION_BODY_BYTES = 64 * 1024;
 export const MAX_CORES_PER_SUBMISSION = 20;
 export const ISSUE_URL_SOFT_LIMIT = 7500;
 
-const MAX_TP_ENTRIES = 32;
+export const MAX_TP_ENTRIES = 32;
 const MAX_QUANT_COMPONENTS = 32;
 const MAX_TECHNIQUES = 16;
 const FORBIDDEN_OBJECT_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -293,6 +293,53 @@ export function validateSubmissionPayload(
     push("cores", `Submission cannot exceed ${MAX_CORES_PER_SUBMISSION} core entries`);
   }
 
+  if (Array.isArray(payload.cores)) {
+    payload.cores.forEach((core, idx) => {
+      if (Array.isArray(core.tp) && core.tp.length > MAX_TP_ENTRIES) {
+        push(
+          `cores[${idx}].tp`,
+          `\`tp\` cannot exceed ${MAX_TP_ENTRIES} entries (got ${core.tp.length})`,
+        );
+      }
+      if (
+        isPlainRecord(core.quant) &&
+        Array.isArray(core.quant.components) &&
+        core.quant.components.length > MAX_QUANT_COMPONENTS
+      ) {
+        push(
+          `cores[${idx}].quant.components`,
+          `\`quant.components\` cannot exceed ${MAX_QUANT_COMPONENTS} entries (got ${core.quant.components.length})`,
+        );
+      }
+      if (Array.isArray(core.techniques) && core.techniques.length > MAX_TECHNIQUES) {
+        push(
+          `cores[${idx}].techniques`,
+          `\`techniques\` cannot exceed ${MAX_TECHNIQUES} entries (got ${core.techniques.length})`,
+        );
+      }
+    });
+  }
+
+  try {
+    const canonical = canonicalizePayload(payload);
+    const jsonBytes = utf8ByteLength(serializeSafeJson(canonical));
+    if (jsonBytes > MAX_SUBMISSION_PAYLOAD_BYTES) {
+      push(
+        "payload",
+        `Submission payload exceeds maximum allowed size (${MAX_SUBMISSION_PAYLOAD_BYTES} bytes)`,
+      );
+    }
+    const bodyBytes = utf8ByteLength(buildIssuePayloadBlock(canonical));
+    if (bodyBytes > MAX_SUBMISSION_BODY_BYTES) {
+      push(
+        "body",
+        `Submission issue body exceeds maximum allowed size (${MAX_SUBMISSION_BODY_BYTES} bytes)`,
+      );
+    }
+  } catch {
+    // Malformed runtime fields will be reported by field validation below.
+  }
+
   let existingRelease: NormalizedRelease | undefined;
   if (payload.release.mode === "existing") {
     const releaseId = payload.release.releaseId.trim();
@@ -321,6 +368,7 @@ export function validateSubmissionPayload(
   }
 
   let candidateCoreVariant: string | undefined;
+  let newVariantIdForRemap: string | undefined;
   if (payload.variant.mode === "existing") {
     const variantId = payload.variant.variantId.trim();
     if (payload.release.mode === "new") {
@@ -367,9 +415,12 @@ export function validateSubmissionPayload(
         ...(newVarBaseModel !== undefined ? { base_model: newVarBaseModel } : {}),
       };
       candidateCoreVariant = newVarId;
+      newVariantIdForRemap = newVarId;
     } else {
       if (!newVarName) {
         push("variant.name", "Variant `name` must be a non-empty string");
+      } else if (newVarName.length > MAX_SHORT_TEXT_LENGTH) {
+        push("variant.name", `Variant \`name\` must be at most ${MAX_SHORT_TEXT_LENGTH} characters`);
       }
       if (newVarBaseModel !== undefined) {
         const parsedBase = parseBaseModelUrl(newVarBaseModel);
@@ -428,9 +479,25 @@ export function validateSubmissionPayload(
     candidateReleaseId = "placeholder";
   }
 
-  issues.push(
-    ...validateReleaseFile(file, candidateCompanySlug, candidateReleaseId, candidateRelease),
+  const schemaIssues = validateReleaseFile(
+    file,
+    candidateCompanySlug,
+    candidateReleaseId,
+    candidateRelease,
   );
+  for (const issue of schemaIssues) {
+    if (newVariantIdForRemap !== undefined) {
+      if (issue.field === `variants.${newVariantIdForRemap}.name`) {
+        issues.push({ ...issue, field: "variant.name" });
+        continue;
+      }
+      if (issue.field === `variants.${newVariantIdForRemap}.base_model`) {
+        issues.push({ ...issue, field: "variant.base_model" });
+        continue;
+      }
+    }
+    issues.push(issue);
+  }
 
   // Cross-catalogue & intra-submission duplicate + shared (host, publisher, repo, hardware) build slug checks.
   const existingById = new Map<string, NormalizedCore>();
@@ -698,11 +765,44 @@ export function applySubmissionToYaml(
   return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
 }
 
-function sanitizeSummaryInline(text: string): string {
+export function escapeMarkdownInline(value: string): string {
+  return value
+    .replace(/[\r\n]+/g, " ")
+    .trim()
+    .replace(/\\/g, "\\\\")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/([`*_~[\]()|])/g, "\\$1")
+    .replace(/@/g, "@\u200B")
+    .replace(/#/g, "#\u200B");
+}
+
+function sanitizeCodeSpan(text: string): string {
   return text
     .replace(/[\r\n]+/g, " ")
-    .replace(/<!--/g, "&lt;!--")
-    .replace(/-->/g, "--&gt;")
+    .replace(/`/g, "'")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/@/g, "@\u200B")
+    .replace(/#/g, "#\u200B")
+    .trim();
+}
+
+function sanitizeUrlInline(text: string): string {
+  return text
+    .replace(/[\r\n\s]+/g, "")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/([`[\]()])/g, "\\$1")
+    .replace(/@/g, "@\u200B")
+    .replace(/#/g, "#\u200B");
+}
+
+function sanitizeTitleInline(text: string): string {
+  return text
+    .replace(/[\r\n]+/g, " ")
+    .replace(/@/g, "@\u200B")
+    .replace(/#/g, "#\u200B")
     .trim();
 }
 
@@ -718,21 +818,21 @@ export function buildIssuePayloadBlock(payload: SubmissionPayload): string {
   const lines: string[] = ["### Hyperflare Core Submission", ""];
 
   if (canonical.release.mode === "existing") {
-    lines.push(`- **Release:** \`${sanitizeSummaryInline(canonical.release.releaseId)}\` (existing)`);
+    lines.push(`- **Release:** \`${sanitizeCodeSpan(canonical.release.releaseId)}\` (existing)`);
   } else {
     lines.push(
-      `- **Release:** ${sanitizeSummaryInline(canonical.release.name)} by ${sanitizeSummaryInline(canonical.release.company)} (\`${canonical.release.type}\`, new)`,
+      `- **Release:** ${escapeMarkdownInline(canonical.release.name)} by ${escapeMarkdownInline(canonical.release.company)} (\`${sanitizeCodeSpan(canonical.release.type)}\`, new)`,
     );
-    lines.push(`- **Base model:** ${sanitizeSummaryInline(canonical.release.base_model)}`);
+    lines.push(`- **Base model:** ${sanitizeUrlInline(canonical.release.base_model)}`);
   }
 
   if (canonical.variant.mode === "base") {
     lines.push("- **Variant:** Base model");
   } else if (canonical.variant.mode === "existing") {
-    lines.push(`- **Variant:** \`${sanitizeSummaryInline(canonical.variant.variantId)}\` (existing)`);
+    lines.push(`- **Variant:** \`${sanitizeCodeSpan(canonical.variant.variantId)}\` (existing)`);
   } else {
     lines.push(
-      `- **Variant:** ${sanitizeSummaryInline(canonical.variant.name)} (\`${sanitizeSummaryInline(canonical.variant.id)}\`, new)`,
+      `- **Variant:** ${escapeMarkdownInline(canonical.variant.name)} (\`${sanitizeCodeSpan(canonical.variant.id)}\`, new)`,
     );
   }
 
@@ -740,12 +840,12 @@ export function buildIssuePayloadBlock(payload: SubmissionPayload): string {
   for (const core of canonical.cores) {
     const hwLabel = Object.hasOwn(HARDWARE_MAP, core.hardware)
       ? HARDWARE_MAP[core.hardware].display
-      : sanitizeSummaryInline(core.hardware);
+      : escapeMarkdownInline(core.hardware);
     const tpLabel = `TP ${core.tp.join("/")}`;
     const bpwLabel = core.quant.bpw !== undefined ? ` ${core.quant.bpw} bpw` : "";
-    const buildLabel = core.build ? ` [${sanitizeSummaryInline(core.build)}]` : "";
+    const buildLabel = core.build ? ` [${escapeMarkdownInline(core.build)}]` : "";
     lines.push(
-      `  - **${hwLabel}** (${tpLabel}, \`${sanitizeSummaryInline(core.quant.method)}\`${bpwLabel})${buildLabel} — ${sanitizeSummaryInline(core.url)}`,
+      `  - **${hwLabel}** (${tpLabel}, \`${sanitizeCodeSpan(core.quant.method)}\`${bpwLabel})${buildLabel} — ${sanitizeUrlInline(core.url)}`,
     );
   }
 
@@ -777,10 +877,11 @@ export function buildPrefilledIssueUrl(
     ),
   );
   const hwSuffix = uniqueHw.length > 0 ? ` (${uniqueHw.join(", ")})` : "";
-  const title = `Core submission: ${sanitizeSummaryInline(releaseLabel)}${hwSuffix}`;
+  const title = `Core submission: ${sanitizeTitleInline(releaseLabel)}${hwSuffix}`;
   const body = buildIssuePayloadBlock(canonical);
 
   const params = new URLSearchParams({
+    template: "core-submission.md",
     labels: "core-submission",
     title,
     body,

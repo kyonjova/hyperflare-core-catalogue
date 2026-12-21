@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FILTER_STATE } from "../src/lib/filter.js";
 import {
+  createDefaultFilterState,
+  createDefaultViewState,
   DEFAULT_VIEW_STATE,
   parseUrlState,
   serializeUrlState,
@@ -173,5 +175,27 @@ describe("url-state", () => {
     };
 
     expect(serializeUrlState(dirty)).toBe("?tp=3");
+  });
+
+  it("swaps inverted bpwMin and bpwMax in parseUrlState", () => {
+    const parsed = parseUrlState("?bpwMin=6.5&bpwMax=2.25");
+    expect(parsed.filters.bpwMin).toBe(2.25);
+    expect(parsed.filters.bpwMax).toBe(6.5);
+  });
+
+  it("exports createDefaultFilterState and createDefaultViewState returning fresh unaliased copies", () => {
+    const f1 = createDefaultFilterState();
+    const f2 = createDefaultFilterState();
+    f1.hardware.push("gb10");
+    expect(f2.hardware).toEqual([]);
+    expect(DEFAULT_FILTER_STATE.hardware).toEqual([]);
+
+    const v1 = createDefaultViewState();
+    const v2 = createDefaultViewState();
+    v1.filters.company.push("DeepSeek");
+    v1.page = 3;
+    expect(v2.filters.company).toEqual([]);
+    expect(v2.page).toBe(1);
+    expect(DEFAULT_VIEW_STATE.filters.company).toEqual([]);
   });
 });

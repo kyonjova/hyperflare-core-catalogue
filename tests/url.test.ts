@@ -22,7 +22,7 @@ describe("parseCoreUrl", () => {
 
   it("extracts explicit ref paths from /tree/ and /blob/ URLs including slashed branches", () => {
     const blob = parseCoreUrl(
-      "https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md?foo=1#top",
+      "https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md",
     );
     expect(blob.ok).toBe(true);
     if (blob.ok) {
@@ -40,11 +40,40 @@ describe("parseCoreUrl", () => {
     }
   });
 
-  it("rejects non-https, disallowed hosts, and incomplete repo URLs", () => {
+  it("rejects non-https, disallowed hosts, credentials, ports, query/hash, and incomplete repo URLs", () => {
     expect(parseCoreUrl("http://huggingface.co/org/repo").ok).toBe(false);
     expect(parseCoreUrl("https://modelscope.cn/org/repo").ok).toBe(false);
     expect(parseCoreUrl("https://huggingface.co/only-org").ok).toBe(false);
     expect(parseCoreUrl("not-a-url").ok).toBe(false);
+    expect(parseCoreUrl("https://user:pass@huggingface.co/org/repo").ok).toBe(false);
+    expect(parseCoreUrl("https://user@huggingface.co/org/repo").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co:8443/org/repo").ok).toBe(false);
+    expect(
+      parseCoreUrl(
+        "https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md?foo=1",
+      ).ok,
+    ).toBe(false);
+    expect(
+      parseCoreUrl(
+        "https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md#top",
+      ).ok,
+    ).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/org/repo?foo=1#top").ok).toBe(false);
+  });
+
+  it("rejects encoded slashes, traversal, reserved HF routes, and unsupported path structures", () => {
+    expect(parseCoreUrl("https://huggingface.co/org%2fother/repo").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/org/repo%2fsub").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/org..bad/repo").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/org/repo..bad").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/-org/repo").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/datasets/my-dataset").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/Spaces/my-space").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/api/models").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/org/repo/resolve/main/model.safetensors").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/org/repo/raw/main/README.md").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/org/repo/tree").ok).toBe(false);
+    expect(parseCoreUrl("https://huggingface.co/org/repo/extra").ok).toBe(false);
   });
 });
 
@@ -65,8 +94,14 @@ describe("identity keys", () => {
 });
 
 describe("parseBaseModelUrl", () => {
-  it("accepts valid Hugging Face base model URLs and rejects others", () => {
+  it("accepts plain Hugging Face repo URLs and rejects /tree/, /blob/, and other hosts", () => {
     expect(parseBaseModelUrl("https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214").ok).toBe(true);
     expect(parseBaseModelUrl("https://example.com/org/model").ok).toBe(false);
+    expect(
+      parseBaseModelUrl("https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/main").ok,
+    ).toBe(false);
+    expect(
+      parseBaseModelUrl("https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/blob/main/README.md").ok,
+    ).toBe(false);
   });
 });

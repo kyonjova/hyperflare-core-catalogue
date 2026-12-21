@@ -138,7 +138,10 @@ function matchesFilter(
     return false;
   }
 
-  if (exclude !== "bpw" && (state.bpwMin !== null || state.bpwMax !== null)) {
+  if (
+    exclude !== "bpw" &&
+    (state.bpwMin !== null || state.bpwMax !== null || !state.includeUnlistedBpw)
+  ) {
     const bpw = core.quant.bpw;
     if (bpw === undefined) {
       if (!state.includeUnlistedBpw) return false;
@@ -193,6 +196,10 @@ function inc(map: Record<string, number>, key: string) {
   map[key] = (map[key] ?? 0) + 1;
 }
 
+function createCountMap<K extends string | number = string>(): Record<K, number> {
+  return Object.create(null) as Record<K, number>;
+}
+
 export function computeFacetCounts(
   cores: readonly NormalizedCore[],
   state: FilterState,
@@ -200,18 +207,18 @@ export function computeFacetCounts(
   const tokens = tokenizeQuery(state.query);
   const counts: FacetCounts = {
     type: { llm: 0, diffusion: 0 },
-    hardware: {},
-    architecture: {},
-    tp: {},
-    company: {},
-    family: {},
-    release: {},
-    publisher: {},
-    quant: {},
-    techniques: {},
+    hardware: createCountMap(),
+    architecture: createCountMap(),
+    tp: createCountMap<number>(),
+    company: createCountMap(),
+    family: createCountMap(),
+    release: createCountMap(),
+    publisher: createCountMap(),
+    quant: createCountMap(),
+    techniques: createCountMap(),
     lineage: { base: 0, derivative: 0 },
-    variant: {},
-    host: {},
+    variant: createCountMap(),
+    host: createCountMap(),
   };
 
   for (const core of cores) {
