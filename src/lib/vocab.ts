@@ -64,6 +64,15 @@ export const PRECISION_LABELS: Record<PrecisionMethod, string> = {
   unknown: "Unknown",
 };
 
+export const UNQUANTIZED_PRECISION_METHODS: ReadonlySet<PrecisionMethod> = new Set([
+  "bf16",
+  "fp16",
+  "fp32",
+]);
+
+export const METRICS_SOURCES = ["astrolabe", "publisher"] as const;
+export type MetricsSource = (typeof METRICS_SOURCES)[number];
+
 export const COMPONENT_SCOPES = [
   { id: "lm_head", display: "LM head" },
   { id: "embeddings", display: "Embeddings" },

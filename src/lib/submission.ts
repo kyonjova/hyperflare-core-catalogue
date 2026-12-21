@@ -1,8 +1,14 @@
 import { Document, YAMLMap, YAMLSeq, isMap, isScalar, isSeq, parseDocument } from "yaml";
-import { MAX_SHORT_TEXT_LENGTH, validateReleaseFile } from "./schema.js";
+import {
+  ALLOWED_METRICS_KEYS,
+  MAX_SHORT_TEXT_LENGTH,
+  validateReleaseFile,
+} from "./schema.js";
 import { isValidSlug, slugify } from "./slug.js";
 import type {
   CoreEntry,
+  CoreMetrics,
+  MetricsSource,
   NormalizedCore,
   NormalizedRelease,
   QuantComponent,
@@ -40,6 +46,7 @@ export interface SubmissionCoreInput {
   tp: number[];
   quant: QuantInfo;
   techniques?: TechniqueId[];
+  metrics?: CoreMetrics;
   notes?: string;
 }
 
@@ -144,6 +151,52 @@ function cleanQuantInfo(quant: QuantInfo): QuantInfo {
   return cleaned;
 }
 
+function cleanMetrics(metrics: CoreMetrics): CoreMetrics | undefined {
+  const cleaned: CoreMetrics = {};
+  if (metrics.decode_c1_tps !== undefined) {
+    cleaned.decode_c1_tps = metrics.decode_c1_tps;
+  }
+  if (metrics.decode_peak_tps !== undefined) {
+    cleaned.decode_peak_tps = metrics.decode_peak_tps;
+  }
+  if (metrics.decode_peak_concurrency !== undefined) {
+    cleaned.decode_peak_concurrency = metrics.decode_peak_concurrency;
+  }
+  if (metrics.prefill_tps !== undefined) {
+    cleaned.prefill_tps = metrics.prefill_tps;
+  }
+  if (metrics.kld !== undefined) {
+    cleaned.kld = metrics.kld;
+  }
+  if (metrics.context_tokens !== undefined) {
+    cleaned.context_tokens = metrics.context_tokens;
+  }
+  if (metrics.kv_cache_tokens !== undefined) {
+    cleaned.kv_cache_tokens = metrics.kv_cache_tokens;
+  }
+  if (metrics.source !== undefined) {
+    if (typeof metrics.source === "string") {
+      const source = metrics.source.trim();
+      if (source.length > 0) {
+        cleaned.source = source as MetricsSource;
+      }
+    } else {
+      cleaned.source = metrics.source;
+    }
+  }
+  if (metrics.notes !== undefined) {
+    if (typeof metrics.notes === "string") {
+      const notes = metrics.notes.trim();
+      if (notes.length > 0) {
+        cleaned.notes = notes;
+      }
+    } else {
+      cleaned.notes = metrics.notes;
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
 function cleanSubmissionCore(core: SubmissionCoreInput, sortTp: boolean): SubmissionCoreInput {
   const tp = Array.isArray(core.tp)
     ? sortTp
@@ -165,6 +218,17 @@ function cleanSubmissionCore(core: SubmissionCoreInput, sortTp: boolean): Submis
 
   if (Array.isArray(core.techniques) && core.techniques.length > 0) {
     cleaned.techniques = [...core.techniques];
+  }
+
+  if (core.metrics !== undefined) {
+    if (isPlainRecord(core.metrics)) {
+      const cleanedMetrics = cleanMetrics(core.metrics as CoreMetrics);
+      if (cleanedMetrics !== undefined) {
+        cleaned.metrics = cleanedMetrics;
+      }
+    } else {
+      cleaned.metrics = core.metrics;
+    }
   }
 
   const notes = trimOptional(core.notes);
@@ -197,6 +261,9 @@ function buildCoreEntry(
   }
   if (cleaned.techniques !== undefined && cleaned.techniques.length > 0) {
     entry.techniques = cleaned.techniques;
+  }
+  if (cleaned.metrics !== undefined) {
+    entry.metrics = cleaned.metrics;
   }
   if (cleaned.notes !== undefined) {
     entry.notes = cleaned.notes;
@@ -615,6 +682,24 @@ function buildQuantNode(doc: Document, quant: QuantInfo): YAMLMap {
   return doc.createNode(map) as YAMLMap;
 }
 
+function buildMetricsNode(doc: Document, metrics: CoreMetrics): YAMLMap | null {
+  const cleaned = cleanMetrics(metrics);
+  if (!cleaned) return null;
+  const map = new YAMLMap();
+  if (cleaned.decode_c1_tps !== undefined) map.set("decode_c1_tps", cleaned.decode_c1_tps);
+  if (cleaned.decode_peak_tps !== undefined) map.set("decode_peak_tps", cleaned.decode_peak_tps);
+  if (cleaned.decode_peak_concurrency !== undefined) {
+    map.set("decode_peak_concurrency", cleaned.decode_peak_concurrency);
+  }
+  if (cleaned.prefill_tps !== undefined) map.set("prefill_tps", cleaned.prefill_tps);
+  if (cleaned.kld !== undefined) map.set("kld", cleaned.kld);
+  if (cleaned.context_tokens !== undefined) map.set("context_tokens", cleaned.context_tokens);
+  if (cleaned.kv_cache_tokens !== undefined) map.set("kv_cache_tokens", cleaned.kv_cache_tokens);
+  if (cleaned.source !== undefined) map.set("source", cleaned.source);
+  if (cleaned.notes !== undefined) map.set("notes", cleaned.notes);
+  return doc.createNode(map) as YAMLMap;
+}
+
 function buildCoreNode(
   doc: Document,
   core: SubmissionCoreInput,
@@ -643,6 +728,13 @@ function buildCoreNode(
     const techSeq = doc.createNode(entry.techniques) as YAMLSeq;
     techSeq.flow = true;
     map.set("techniques", techSeq);
+  }
+
+  if (entry.metrics !== undefined) {
+    const metricsNode = buildMetricsNode(doc, entry.metrics);
+    if (metricsNode !== null) {
+      map.set("metrics", metricsNode);
+    }
   }
 
   if (entry.notes !== undefined) {
@@ -989,6 +1081,69 @@ function parseCoreShape(raw: unknown, idx: number): { ok: true; value: Submissio
     }
   }
 
+  let metrics: CoreMetrics | undefined;
+  if (raw.metrics !== undefined) {
+    if (!isPlainRecord(raw.metrics)) {
+      return { ok: false, error: `cores[${idx}].metrics must be an object` };
+    }
+    for (const key of Object.keys(raw.metrics)) {
+      if (!ALLOWED_METRICS_KEYS.has(key)) {
+        return {
+          ok: false,
+          error: `cores[${idx}].metrics contains unknown property "${key}"`,
+        };
+      }
+    }
+
+    const numericMetricFields = [
+      "decode_c1_tps",
+      "decode_peak_tps",
+      "decode_peak_concurrency",
+      "prefill_tps",
+      "kld",
+      "context_tokens",
+      "kv_cache_tokens",
+    ] as const;
+
+    const parsedMetrics: CoreMetrics = {};
+    for (const field of numericMetricFields) {
+      const val = raw.metrics[field];
+      if (val !== undefined) {
+        if (typeof val !== "number" || !Number.isFinite(val)) {
+          return {
+            ok: false,
+            error: `cores[${idx}].metrics.${field} must be a finite number`,
+          };
+        }
+        parsedMetrics[field] = val;
+      }
+    }
+
+    if (raw.metrics.source !== undefined) {
+      if (typeof raw.metrics.source !== "string") {
+        return { ok: false, error: `cores[${idx}].metrics.source must be a string` };
+      }
+      const trimmedSource = trimOptional(raw.metrics.source);
+      if (trimmedSource !== undefined) {
+        parsedMetrics.source = trimmedSource as MetricsSource;
+      }
+    }
+
+    if (raw.metrics.notes !== undefined) {
+      if (typeof raw.metrics.notes !== "string") {
+        return { ok: false, error: `cores[${idx}].metrics.notes must be a string` };
+      }
+      const trimmedNotes = trimOptional(raw.metrics.notes);
+      if (trimmedNotes !== undefined) {
+        parsedMetrics.notes = trimmedNotes;
+      }
+    }
+
+    if (Object.keys(parsedMetrics).length > 0) {
+      metrics = parsedMetrics;
+    }
+  }
+
   if (raw.notes !== undefined && typeof raw.notes !== "string") {
     return { ok: false, error: `cores[${idx}].notes must be a string` };
   }
@@ -1010,6 +1165,7 @@ function parseCoreShape(raw: unknown, idx: number): { ok: true; value: Submissio
     quant,
     ...(build !== undefined ? { build } : {}),
     ...(techniques !== undefined && techniques.length > 0 ? { techniques } : {}),
+    ...(metrics !== undefined ? { metrics } : {}),
     ...(notes !== undefined ? { notes } : {}),
   };
 

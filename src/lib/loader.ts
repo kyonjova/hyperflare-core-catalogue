@@ -5,6 +5,7 @@ import { resolveCoreHubMetadata } from "./hub.js";
 import { validateCatalogueFiles, type RawCatalogueFileInput } from "./schema.js";
 import type {
   CatalogueData,
+  CoreMetrics,
   HubRepoMetadata,
   NormalizedCore,
   NormalizedRelease,
@@ -36,6 +37,23 @@ function collectYamlFiles(rootDir: string): { absPath: string; relPath: string }
 
   walk(rootDir);
   return results;
+}
+
+function cloneCoreMetrics(metrics: CoreMetrics | undefined): CoreMetrics | undefined {
+  if (!metrics) return undefined;
+  const cloned: CoreMetrics = {};
+  if (metrics.decode_c1_tps !== undefined) cloned.decode_c1_tps = metrics.decode_c1_tps;
+  if (metrics.decode_peak_tps !== undefined) cloned.decode_peak_tps = metrics.decode_peak_tps;
+  if (metrics.decode_peak_concurrency !== undefined) {
+    cloned.decode_peak_concurrency = metrics.decode_peak_concurrency;
+  }
+  if (metrics.prefill_tps !== undefined) cloned.prefill_tps = metrics.prefill_tps;
+  if (metrics.kld !== undefined) cloned.kld = metrics.kld;
+  if (metrics.context_tokens !== undefined) cloned.context_tokens = metrics.context_tokens;
+  if (metrics.kv_cache_tokens !== undefined) cloned.kv_cache_tokens = metrics.kv_cache_tokens;
+  if (metrics.source !== undefined) cloned.source = metrics.source;
+  if (metrics.notes !== undefined) cloned.notes = metrics.notes;
+  return Object.keys(cloned).length > 0 ? cloned : undefined;
 }
 
 export interface LoadCatalogueResult {
@@ -176,6 +194,11 @@ export function loadCatalogue(
           notes: core.notes ?? null,
           searchText: searchParts.filter(Boolean).join(" ").toLowerCase(),
         };
+
+        const clonedMetrics = cloneCoreMetrics(core.metrics);
+        if (clonedMetrics !== undefined) {
+          normalized.metrics = clonedMetrics;
+        }
 
         if (Object.hasOwn(hubMetadataMap, parsed.repoKey)) {
           const hub = hubMetadataMap[parsed.repoKey];

@@ -139,6 +139,61 @@ describe("loadCatalogue", () => {
     expect(result.catalogue.cores[1]?.hub).toBeUndefined();
   });
 
+  it("clones optional core metrics onto NormalizedCore and omits undefined fields", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hyperflare-loader-metrics-"));
+    try {
+      fs.mkdirSync(path.join(tmpDir, "qwen"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpDir, "qwen", "qwen4-35b-a3b.yml"),
+        [
+          "name: Qwen4-35B-A3B",
+          "company: Qwen",
+          "family: Qwen",
+          "type: llm",
+          "base_model: https://huggingface.co/Qwen/Qwen4-35B-A3B",
+          "cores:",
+          "  - url: https://huggingface.co/example/Qwen4-35B-A3B-FLARE/tree/gb10",
+          "    hardware: gb10",
+          "    tp: [1]",
+          "    added: 2026-12-20",
+          "    quant:",
+          "      method: nvfp4",
+          "    metrics:",
+          "      decode_c1_tps: 42.1",
+          "      prefill_tps: 4520",
+          "      context_tokens: 262144",
+          "      source: astrolabe",
+          "  - url: https://huggingface.co/example/Qwen4-35B-A3B-FLARE/tree/gb202",
+          "    hardware: gb202",
+          "    tp: [1]",
+          "    added: 2026-12-20",
+          "    quant:",
+          "      method: nvfp4",
+          "",
+        ].join("\n"),
+      );
+
+      const result = loadCatalogue(tmpDir);
+      expect(result.issues).toEqual([]);
+      expect(result.catalogue.cores).toHaveLength(2);
+      expect(result.catalogue.cores[0]?.metrics).toEqual({
+        decode_c1_tps: 42.1,
+        prefill_tps: 4520,
+        context_tokens: 262144,
+        source: "astrolabe",
+      });
+      expect(Object.keys(result.catalogue.cores[0]?.metrics ?? {}).sort()).toEqual([
+        "context_tokens",
+        "decode_c1_tps",
+        "prefill_tps",
+        "source",
+      ]);
+      expect(result.catalogue.cores[1]?.metrics).toBeUndefined();
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it("reports validation errors for invalid fixtures", () => {
     const badDate = loadCatalogue(path.join(fixturesDir, "invalid/bad-date"));
     expect(badDate.issues.some((i) => i.field.includes("added"))).toBe(true);

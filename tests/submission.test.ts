@@ -691,6 +691,51 @@ describe("validateSubmissionPayload", () => {
       validateSubmissionPayload(distinctBuildsWithin, existingReleases, existingCores, addedDate),
     ).toEqual([]);
   });
+
+  it("validates optional core metrics and rejects kld on unquantized methods", () => {
+    const validWithMetrics: SubmissionPayload = {
+      schemaVersion: 1,
+      release: { mode: "existing", releaseId: "gemma-4-12b-it" },
+      variant: { mode: "base" },
+      cores: [
+        makeCore({
+          quant: { method: "nvfp4" },
+          metrics: {
+            decode_c1_tps: 42.1,
+            decode_peak_tps: 210.4,
+            decode_peak_concurrency: 16,
+            prefill_tps: 4520,
+            kld: 0.0082,
+            context_tokens: 1048576,
+            kv_cache_tokens: 131072,
+            source: "astrolabe",
+            notes: "  4x DGX Spark RoCEv2  ",
+          },
+        }),
+      ],
+    };
+    expect(
+      validateSubmissionPayload(validWithMetrics, existingReleases, existingCores, addedDate),
+    ).toEqual([]);
+
+    const kldOnBf16: SubmissionPayload = {
+      schemaVersion: 1,
+      release: { mode: "existing", releaseId: "gemma-4-12b-it" },
+      variant: { mode: "base" },
+      cores: [
+        makeCore({
+          quant: { method: "bf16" },
+          metrics: {
+            decode_c1_tps: 38.0,
+            kld: 0.002,
+            source: "publisher",
+          },
+        }),
+      ],
+    };
+    const issues = validateSubmissionPayload(kldOnBf16, existingReleases, existingCores, addedDate);
+    expect(issues.some((i) => i.field === "cores[0].metrics.kld")).toBe(true);
+  });
 });
 
 describe("applySubmissionToYaml", () => {
@@ -904,6 +949,77 @@ describe("applySubmissionToYaml", () => {
       validateReleaseFile("cores/google/gemma-4-12b-it.yml", "google", "gemma-4-12b-it", parsed),
     ).toEqual([]);
   });
+
+  it("emits a clean metrics block when metrics are provided and omits it when empty", () => {
+    const payload: SubmissionPayload = {
+      schemaVersion: 1,
+      release: {
+        mode: "new",
+        name: "Flux 2.1 Dev",
+        company: "Black Forest Labs",
+        family: "Flux",
+        type: "diffusion",
+        base_model: "https://huggingface.co/black-forest-labs/FLUX.2.1-dev",
+      },
+      variant: { mode: "base" },
+      cores: [
+        makeCore({
+          url: "https://huggingface.co/alice/FLUX.2.1-dev-FLARE/tree/gb10",
+          hardware: "gb10",
+          metrics: {
+            decode_c1_tps: 42.1,
+            decode_peak_tps: 210.4,
+            decode_peak_concurrency: 16,
+            prefill_tps: 4520,
+            kld: 0.0082,
+            context_tokens: 1048576,
+            kv_cache_tokens: 131072,
+            source: "astrolabe",
+            notes: "  4x DGX Spark  ",
+          },
+        }),
+        makeCore({
+          url: "https://huggingface.co/alice/FLUX.2.1-dev-FLARE/tree/gb202",
+          hardware: "gb202",
+          metrics: {
+            notes: "   ",
+          },
+        }),
+      ],
+    };
+
+    const yamlOut = applySubmissionToYaml(null, payload, addedDate);
+    expect(yamlOut).toContain("metrics:");
+    expect(yamlOut).toContain("decode_c1_tps: 42.1");
+    expect(yamlOut).toContain("decode_peak_concurrency: 16");
+    expect(yamlOut).toContain("kld: 0.0082");
+    expect(yamlOut).toContain("source: astrolabe");
+    expect(yamlOut).toContain("notes: 4x DGX Spark");
+
+    const parsed = parse(yamlOut, { schema: "core", uniqueKeys: true }) as {
+      cores: Array<{ metrics?: Record<string, unknown> }>;
+    };
+    expect(parsed.cores[0]?.metrics).toEqual({
+      decode_c1_tps: 42.1,
+      decode_peak_tps: 210.4,
+      decode_peak_concurrency: 16,
+      prefill_tps: 4520,
+      kld: 0.0082,
+      context_tokens: 1048576,
+      kv_cache_tokens: 131072,
+      source: "astrolabe",
+      notes: "4x DGX Spark",
+    });
+    expect(parsed.cores[1]?.metrics).toBeUndefined();
+    expect(
+      validateReleaseFile(
+        "cores/black-forest-labs/flux-2-1-dev.yml",
+        "black-forest-labs",
+        "flux-2-1-dev",
+        parsed,
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe("GitHub Issue codec (buildIssuePayloadBlock, buildPrefilledIssueUrl, extractSubmissionPayloadFromIssueBody)", () => {
@@ -1061,5 +1177,54 @@ describe("GitHub Issue codec (buildIssuePayloadBlock, buildPrefilledIssueUrl, ex
     // Ensure JSON payload itself still round-trips verbatim.
     const extracted = extractSubmissionPayloadFromIssueBody(body);
     expect(extracted).toEqual({ ok: true, payload: untrustedPayload });
+  });
+
+  it("round-trips metrics through issue payload codec and rejects unknown keys or bad types in metrics", () => {
+    const withMetrics: SubmissionPayload = {
+      ...samplePayload,
+      cores: [
+        makeCore({
+          metrics: {
+            decode_c1_tps: 42.1,
+            decode_peak_tps: 210.4,
+            decode_peak_concurrency: 16,
+            prefill_tps: 4520,
+            kld: 0.0082,
+            context_tokens: 1048576,
+            kv_cache_tokens: 131072,
+            source: "astrolabe",
+            notes: "4x DGX Spark",
+          },
+        }),
+      ],
+    };
+
+    const body = buildIssuePayloadBlock(withMetrics);
+    const extracted = extractSubmissionPayloadFromIssueBody(body);
+    expect(extracted).toEqual({ ok: true, payload: withMetrics });
+
+    // Unknown key in metrics rejected
+    const unknownMetricKeyBody = `${SUBMISSION_START_MARKER}\n\`\`\`json\n${JSON.stringify({
+      ...samplePayload,
+      cores: [
+        {
+          ...makeCore(),
+          metrics: { decode_c1_tps: 42.1, injected: "evil" },
+        },
+      ],
+    })}\n\`\`\`\n${SUBMISSION_END_MARKER}`;
+    expect(extractSubmissionPayloadFromIssueBody(unknownMetricKeyBody).ok).toBe(false);
+
+    // Non-numeric field type in metrics rejected
+    const badMetricTypeBody = `${SUBMISSION_START_MARKER}\n\`\`\`json\n${JSON.stringify({
+      ...samplePayload,
+      cores: [
+        {
+          ...makeCore(),
+          metrics: { decode_c1_tps: "42.1" },
+        },
+      ],
+    })}\n\`\`\`\n${SUBMISSION_END_MARKER}`;
+    expect(extractSubmissionPayloadFromIssueBody(badMetricTypeBody).ok).toBe(false);
   });
 });

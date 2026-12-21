@@ -1,6 +1,8 @@
-import type { HubRepoMetadata } from "./types.js";
+import type { HubRepoMetadata, NormalizedCore } from "./types.js";
 
 export type AlertHealthStatus = "missing" | "restricted" | "error";
+
+const SAFE_REVISION_RE = /^[A-Za-z0-9._/-]+$/;
 
 export function formatCompactNumber(value: number | undefined): string {
   if (value === undefined) return "—";
@@ -32,6 +34,85 @@ export function formatTimestamp(iso: string | null | undefined): string {
 export function formatHostLabel(host: string): string {
   if (host === "huggingface") return "Hugging Face";
   return host.length > 0 ? host.charAt(0).toUpperCase() + host.slice(1) : host;
+}
+
+export function buildFlareDownloadCommand(
+  core: Pick<NormalizedCore, "repoFullName" | "explicitRefPath" | "hub">,
+): string {
+  let revision: string | undefined;
+  const refPath = core.explicitRefPath;
+
+  if (refPath) {
+    const refs = core.hub?.refs;
+    if (refs && refs.length > 0) {
+      let longestMatch: string | undefined;
+      for (const ref of refs) {
+        if (refPath === ref || refPath.startsWith(`${ref}/`)) {
+          if (longestMatch === undefined || ref.length > longestMatch.length) {
+            longestMatch = ref;
+          }
+        }
+      }
+      revision = longestMatch ?? refPath.split("/")[0];
+    } else {
+      revision = refPath.split("/")[0];
+    }
+  }
+
+  if (
+    revision !== undefined &&
+    (revision === "main" ||
+      revision.length === 0 ||
+      revision.startsWith("/") ||
+      revision.endsWith("/") ||
+      revision.includes("..") ||
+      !SAFE_REVISION_RE.test(revision))
+  ) {
+    revision = undefined;
+  }
+
+  return revision
+    ? `flare download ${core.repoFullName}@${revision}`
+    : `flare download ${core.repoFullName}`;
+}
+
+export function formatTokens(tokens: number): string {
+  if (tokens >= 1_000_000) {
+    if (tokens % 1_048_576 === 0) {
+      return `${tokens / 1_048_576}M`;
+    }
+    if (tokens % 524_288 === 0) {
+      return `${tokens / 1_048_576}M`;
+    }
+    return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
+  }
+  if (tokens >= 1_000) {
+    if (tokens % 1024 === 0) {
+      return `${tokens / 1024}K`;
+    }
+    if (tokens % 512 === 0) {
+      return `${tokens / 1024}K`;
+    }
+    return `${(tokens / 1_000).toFixed(1).replace(/\.0$/, "")}K`;
+  }
+  return String(Math.round(tokens));
+}
+
+export function formatTps(tps: number): string {
+  if (tps >= 1_000) {
+    return `${(tps / 1_000).toFixed(1).replace(/\.0$/, "")}k t/s`;
+  }
+  if (tps >= 100) {
+    return `${Math.round(tps)} t/s`;
+  }
+  return `${Number(tps.toFixed(1))} t/s`;
+}
+
+export function formatKld(kld: number): string {
+  return kld
+    .toFixed(4)
+    .replace(/(\.\d*?[1-9])0+$/, "$1")
+    .replace(/\.0+$/, "");
 }
 
 export function getAlertHealth(hub: HubRepoMetadata | undefined): AlertHealthStatus | null {

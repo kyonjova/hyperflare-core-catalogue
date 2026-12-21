@@ -1,20 +1,26 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildFlareDownloadCommand,
   copyToClipboard,
   formatBpw,
   formatCompactNumber,
   formatHostLabel,
+  formatKld,
   formatTimestamp,
+  formatTokens,
+  formatTps,
   getAlertHealth,
 } from "../src/lib/format.js";
 import type { HubRepoMetadata } from "../src/lib/types.js";
 import {
   COMPONENT_SCOPES,
   COMPONENT_SCOPE_LABELS,
+  METRICS_SOURCES,
   PRECISION_LABELS,
   PRECISION_METHODS,
   TECHNIQUES,
   TECHNIQUE_LABELS,
+  UNQUANTIZED_PRECISION_METHODS,
 } from "../src/lib/vocab.js";
 
 describe("format helpers", () => {
@@ -66,9 +72,123 @@ describe("format helpers", () => {
   it("returns false from copyToClipboard when neither clipboard API nor DOM is available", async () => {
     expect(await copyToClipboard("hello")).toBe(false);
   });
+
+  it("builds safe flare download commands with optional @revision", () => {
+    const okHub = (refs?: string[]): HubRepoMetadata => ({
+      health: "ok",
+      errorCount: 0,
+      checkedAt: "2026-12-20T00:00:00Z",
+      ...(refs ? { refs } : {}),
+    });
+
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "kyonjova/DeepSeek-V4.1-Flash-1214-FLARE",
+        explicitRefPath: null,
+      }),
+    ).toBe("flare download kyonjova/DeepSeek-V4.1-Flash-1214-FLARE");
+
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE",
+        explicitRefPath: "gb10/README.md",
+        hub: okHub(["main", "gb10"]),
+      }),
+    ).toBe("flare download local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE@gb10");
+
+    // Prefers longest matching ref when nested branch names exist
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "org/Nested-FLARE",
+        explicitRefPath: "release/gb10/README.md",
+        hub: okHub(["main", "release", "release/gb10"]),
+      }),
+    ).toBe("flare download org/Nested-FLARE@release/gb10");
+
+    // Falls back to first path segment when hub.refs is unavailable or has no match
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "JMNI-Labs/Qwen4-35B-A3B-FLARE",
+        explicitRefPath: "gb202-tp1",
+      }),
+    ).toBe("flare download JMNI-Labs/Qwen4-35B-A3B-FLARE@gb202-tp1");
+
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "JMNI-Labs/Qwen4-35B-A3B-FLARE",
+        explicitRefPath: "gb202-tp1/config.json",
+        hub: okHub(["other-branch"]),
+      }),
+    ).toBe("flare download JMNI-Labs/Qwen4-35B-A3B-FLARE@gb202-tp1");
+
+    // Ignores main branch
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "org/Main-FLARE",
+        explicitRefPath: "main/README.md",
+        hub: okHub(["main"]),
+      }),
+    ).toBe("flare download org/Main-FLARE");
+
+    // Rejects unsafe shell metacharacters or path traversal
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "org/Unsafe-FLARE",
+        explicitRefPath: "gb10;rm -rf /",
+      }),
+    ).toBe("flare download org/Unsafe-FLARE");
+
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "org/Unsafe-FLARE",
+        explicitRefPath: "../escape",
+      }),
+    ).toBe("flare download org/Unsafe-FLARE");
+
+    expect(
+      buildFlareDownloadCommand({
+        repoFullName: "org/Unsafe-FLARE",
+        explicitRefPath: "a..b/README.md",
+        hub: okHub(["a..b"]),
+      }),
+    ).toBe("flare download org/Unsafe-FLARE");
+  });
+
+  it("formats token counts cleanly", () => {
+    expect(formatTokens(1_048_576)).toBe("1M");
+    expect(formatTokens(2_097_152)).toBe("2M");
+    expect(formatTokens(1_000_000)).toBe("1M");
+    expect(formatTokens(262_144)).toBe("256K");
+    expect(formatTokens(131_072)).toBe("128K");
+    expect(formatTokens(65_536)).toBe("64K");
+    expect(formatTokens(130_000)).toBe("130K");
+    expect(formatTokens(8_192)).toBe("8K");
+    expect(formatTokens(512)).toBe("512");
+  });
+
+  it("formats TPS values cleanly", () => {
+    expect(formatTps(4520)).toBe("4.5k t/s");
+    expect(formatTps(1000)).toBe("1k t/s");
+    expect(formatTps(210.4)).toBe("210 t/s");
+    expect(formatTps(100)).toBe("100 t/s");
+    expect(formatTps(42.1)).toBe("42.1 t/s");
+    expect(formatTps(42)).toBe("42 t/s");
+  });
+
+  it("formats KLD values cleanly up to 4 decimal places", () => {
+    expect(formatKld(0.0082)).toBe("0.0082");
+    expect(formatKld(0.01)).toBe("0.01");
+    expect(formatKld(0)).toBe("0");
+    expect(formatKld(0.12346)).toBe("0.1235");
+    expect(formatKld(10)).toBe("10");
+  });
 });
 
 describe("vocab label maps", () => {
+  it("exports unquantized precision methods and metrics sources", () => {
+    expect([...UNQUANTIZED_PRECISION_METHODS].sort()).toEqual(["bf16", "fp16", "fp32"]);
+    expect(METRICS_SOURCES).toEqual(["astrolabe", "publisher"]);
+  });
   it("provides exhaustive non-empty labels for all precision methods, techniques, and component scopes", () => {
     for (const method of PRECISION_METHODS) {
       expect(PRECISION_LABELS[method]).toBeTruthy();

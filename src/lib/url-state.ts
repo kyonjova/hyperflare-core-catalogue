@@ -15,13 +15,14 @@ import {
   type TechniqueId,
 } from "./vocab.js";
 
-export type ViewMode = "cards" | "table";
+export type ViewMode = "models" | "cards" | "table";
 export type PageSize = 18 | 36 | "all";
 
 export interface CatalogueViewState {
   filters: FilterState;
   sort: SortMode;
   view: ViewMode;
+  groupByModel: boolean;
   page: number;
   pageSize: PageSize;
 }
@@ -38,7 +39,7 @@ const VALID_SORT_MODES = new Set<string>([
   "likes",
   "name",
 ] satisfies readonly SortMode[]);
-const VALID_VIEW_MODES = new Set<string>(["cards", "table"] satisfies readonly ViewMode[]);
+const VALID_VIEW_MODES = new Set<string>(["models", "cards", "table"] satisfies readonly ViewMode[]);
 
 const POSITIVE_INT_RE = /^\d+$/;
 const POSITIVE_DECIMAL_RE = /^(?:\d+\.?\d*|\.\d+)$/;
@@ -65,7 +66,8 @@ export function createDefaultViewState(): CatalogueViewState {
   return {
     filters: createDefaultFilterState(),
     sort: "newest",
-    view: "cards",
+    view: "models",
+    groupByModel: false,
     page: 1,
     pageSize: 18,
   };
@@ -182,7 +184,12 @@ export function parseUrlState(search: string): CatalogueViewState {
   const view: ViewMode =
     rawView !== null && VALID_VIEW_MODES.has(rawView)
       ? (rawView as ViewMode)
-      : DEFAULT_VIEW_STATE.view;
+      : release.length > 0
+        ? "cards"
+        : DEFAULT_VIEW_STATE.view;
+
+  const rawGroup = params.get("group");
+  const groupByModel = view === "cards" && (rawGroup === "1" || rawGroup === "true");
 
   const page = parsePositiveInt(params.get("page")) ?? DEFAULT_VIEW_STATE.page;
   const pageSize = parsePageSize(params.get("perPage"));
@@ -209,6 +216,7 @@ export function parseUrlState(search: string): CatalogueViewState {
     },
     sort,
     view,
+    groupByModel,
     page,
     pageSize,
   };
@@ -250,7 +258,12 @@ export function serializeUrlState(state: CatalogueViewState): string {
 
   setListParam(params, "company", filters.company);
   setListParam(params, "family", filters.family);
-  setListParam(params, "release", filters.release);
+  const cleanRelease = dedupe(
+    filters.release.map((v) => v.trim()).filter((v) => v.length > 0),
+  );
+  if (cleanRelease.length > 0) {
+    params.set("release", cleanRelease.join(","));
+  }
   setListParam(params, "publisher", filters.publisher);
   setListParam(
     params,
@@ -285,8 +298,15 @@ export function serializeUrlState(state: CatalogueViewState): string {
     params.set("sort", state.sort);
   }
 
-  if (state.view !== DEFAULT_VIEW_STATE.view && VALID_VIEW_MODES.has(state.view)) {
+  if (
+    VALID_VIEW_MODES.has(state.view) &&
+    (state.view !== DEFAULT_VIEW_STATE.view || cleanRelease.length > 0)
+  ) {
     params.set("view", state.view);
+  }
+
+  if (state.groupByModel && state.view === "cards") {
+    params.set("group", "1");
   }
 
   if (Number.isSafeInteger(state.page) && state.page > DEFAULT_VIEW_STATE.page) {

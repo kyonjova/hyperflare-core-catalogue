@@ -48,6 +48,7 @@ describe("url-state", () => {
       },
       sort: "downloads",
       view: "table",
+      groupByModel: false,
       page: 2,
       pageSize: 36,
     };
@@ -66,7 +67,7 @@ describe("url-state", () => {
     expect(parseUrlState(serialized.slice(1))).toEqual(state);
   });
 
-  it("round-trips pageSize='all' and omits default page=1 / sort='newest' / view='cards'", () => {
+  it("round-trips pageSize='all' and omits default page=1 / sort='newest' / view='models'", () => {
     const state: CatalogueViewState = {
       ...DEFAULT_VIEW_STATE,
       filters: { ...DEFAULT_FILTER_STATE, type: "diffusion" },
@@ -76,6 +77,49 @@ describe("url-state", () => {
     const serialized = serializeUrlState(state);
     expect(serialized).toBe("?type=diffusion&perPage=all");
     expect(parseUrlState(serialized)).toEqual(state);
+  });
+
+  it("defaults view to 'models', auto-switches to 'cards' for release deep links, and serializes group=1 only in cards view", () => {
+    expect(DEFAULT_VIEW_STATE.view).toBe("models");
+    expect(DEFAULT_VIEW_STATE.groupByModel).toBe(false);
+
+    // Deep link with release=... and no explicit view defaults to cards
+    const deepLink = parseUrlState("?release=deepseek-v4-1-flash-1214");
+    expect(deepLink.filters.release).toEqual(["deepseek-v4-1-flash-1214"]);
+    expect(deepLink.view).toBe("cards");
+    expect(deepLink.groupByModel).toBe(false);
+
+    // Explicit view=models with release=... stays in models view and round-trips cleanly
+    const explicitModels = parseUrlState("?release=deepseek-v4-1-flash-1214&view=models");
+    expect(explicitModels.view).toBe("models");
+    expect(serializeUrlState(explicitModels)).toBe("?release=deepseek-v4-1-flash-1214&view=models");
+
+    // group=1 serialized only when groupByModel=true AND view==='cards'
+    const groupedCards: CatalogueViewState = {
+      ...DEFAULT_VIEW_STATE,
+      view: "cards",
+      groupByModel: true,
+    };
+    expect(serializeUrlState(groupedCards)).toBe("?view=cards&group=1");
+    expect(parseUrlState("?view=cards&group=1")).toEqual(groupedCards);
+
+    // group=1 ignored/omitted outside cards view
+    expect(
+      serializeUrlState({
+        ...DEFAULT_VIEW_STATE,
+        view: "models",
+        groupByModel: true,
+      }),
+    ).toBe("");
+    expect(
+      serializeUrlState({
+        ...DEFAULT_VIEW_STATE,
+        view: "table",
+        groupByModel: true,
+      }),
+    ).toBe("?view=table");
+    expect(parseUrlState("?view=models&group=1").groupByModel).toBe(false);
+    expect(parseUrlState("?view=table&group=1").groupByModel).toBe(false);
   });
 
   it("supports both comma-separated and repeated query parameters and deduplicates values", () => {
@@ -120,7 +164,8 @@ describe("url-state", () => {
         includeUnlistedBpw: true,
       },
       sort: "newest",
-      view: "cards",
+      view: "models",
+      groupByModel: false,
       page: 1,
       pageSize: 18,
     });
@@ -169,7 +214,8 @@ describe("url-state", () => {
         bpwMax: Number.POSITIVE_INFINITY,
       },
       sort: "newest",
-      view: "cards",
+      view: "models",
+      groupByModel: false,
       page: 0,
       pageSize: 18,
     };

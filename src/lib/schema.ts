@@ -9,13 +9,17 @@ import {
 import {
   COMPONENT_SCOPE_IDS,
   HARDWARE_MAP,
+  METRICS_SOURCES,
   PRECISION_METHODS,
   RELEASE_TYPES,
   TECHNIQUE_IDS,
+  UNQUANTIZED_PRECISION_METHODS,
+  type PrecisionMethod,
 } from "./vocab.js";
 
 export const MAX_SHORT_TEXT_LENGTH = 120;
 export const MAX_LONG_TEXT_LENGTH = 2000;
+export const MAX_METRICS_NOTES_LENGTH = 500;
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -46,6 +50,19 @@ const ALLOWED_CORE_KEYS: ReadonlySet<string> = new Set([
   "added",
   "quant",
   "techniques",
+  "metrics",
+  "notes",
+]);
+
+export const ALLOWED_METRICS_KEYS: ReadonlySet<string> = new Set([
+  "decode_c1_tps",
+  "decode_peak_tps",
+  "decode_peak_concurrency",
+  "prefill_tps",
+  "kld",
+  "context_tokens",
+  "kv_cache_tokens",
+  "source",
   "notes",
 ]);
 
@@ -345,6 +362,89 @@ export function validateReleaseFile(
             push(`${prefix}.techniques`, `Duplicate technique "${tech}"`);
           } else {
             seenTech.add(tech);
+          }
+        }
+      }
+    }
+
+    if (core.metrics !== undefined) {
+      const mPrefix = `${prefix}.metrics`;
+      if (!isRecord(core.metrics)) {
+        push(mPrefix, "`metrics` must be a mapping");
+      } else {
+        checkAllowedKeys(core.metrics, ALLOWED_METRICS_KEYS, mPrefix, push);
+
+        for (const field of ["decode_c1_tps", "decode_peak_tps", "prefill_tps"] as const) {
+          const val = core.metrics[field];
+          if (val !== undefined && (typeof val !== "number" || !Number.isFinite(val) || val <= 0)) {
+            push(`${mPrefix}.${field}`, `\`metrics.${field}\` must be a finite positive number`);
+          }
+        }
+
+        for (const field of [
+          "decode_peak_concurrency",
+          "context_tokens",
+          "kv_cache_tokens",
+        ] as const) {
+          const val = core.metrics[field];
+          if (val !== undefined && (typeof val !== "number" || !Number.isSafeInteger(val) || val <= 0)) {
+            push(`${mPrefix}.${field}`, `\`metrics.${field}\` must be a positive integer`);
+          }
+        }
+
+        if (
+          core.metrics.decode_peak_concurrency !== undefined &&
+          core.metrics.decode_peak_tps === undefined
+        ) {
+          push(
+            `${mPrefix}.decode_peak_concurrency`,
+            "`metrics.decode_peak_concurrency` requires `metrics.decode_peak_tps` to also be present",
+          );
+        }
+
+        if (core.metrics.kld !== undefined) {
+          const quantMethod =
+            isRecord(core.quant) && typeof core.quant.method === "string"
+              ? core.quant.method
+              : undefined;
+          if (
+            quantMethod !== undefined &&
+            UNQUANTIZED_PRECISION_METHODS.has(quantMethod as PrecisionMethod)
+          ) {
+            push(
+              `${mPrefix}.kld`,
+              `\`metrics.kld\` is not allowed for unquantized precision method "${quantMethod}" (KLD only applies to quantized cores)`,
+            );
+          }
+          if (
+            typeof core.metrics.kld !== "number" ||
+            !Number.isFinite(core.metrics.kld) ||
+            core.metrics.kld < 0
+          ) {
+            push(`${mPrefix}.kld`, "`metrics.kld` must be a finite non-negative number");
+          }
+        }
+
+        if (core.metrics.source !== undefined) {
+          if (
+            typeof core.metrics.source !== "string" ||
+            !(METRICS_SOURCES as readonly string[]).includes(core.metrics.source)
+          ) {
+            push(
+              `${mPrefix}.source`,
+              `\`metrics.source\` must be one of: ${METRICS_SOURCES.join(", ")}`,
+            );
+          }
+        }
+
+        if (core.metrics.notes !== undefined) {
+          if (!isNonEmptyString(core.metrics.notes)) {
+            push(`${mPrefix}.notes`, "`metrics.notes` must be a non-empty string when present");
+          } else if (core.metrics.notes.length > MAX_METRICS_NOTES_LENGTH) {
+            push(
+              `${mPrefix}.notes`,
+              `\`metrics.notes\` must be at most ${MAX_METRICS_NOTES_LENGTH} characters`,
+            );
           }
         }
       }

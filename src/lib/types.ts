@@ -1,10 +1,13 @@
 import type {
   ComponentScope,
   HardwareId,
+  MetricsSource,
   PrecisionMethod,
   ReleaseType,
   TechniqueId,
 } from "./vocab.js";
+
+export type { MetricsSource };
 
 export interface VariantEntry {
   name: string;
@@ -24,6 +27,18 @@ export interface QuantInfo {
   details?: string;
 }
 
+export interface CoreMetrics {
+  decode_c1_tps?: number;
+  decode_peak_tps?: number;
+  decode_peak_concurrency?: number;
+  prefill_tps?: number;
+  kld?: number;
+  context_tokens?: number;
+  kv_cache_tokens?: number;
+  source?: MetricsSource;
+  notes?: string;
+}
+
 export interface CoreEntry {
   url: string;
   hardware: HardwareId;
@@ -33,6 +48,7 @@ export interface CoreEntry {
   added: string;
   quant: QuantInfo;
   techniques?: TechniqueId[];
+  metrics?: CoreMetrics;
   notes?: string;
 }
 
@@ -93,6 +109,7 @@ export interface NormalizedCore {
   added: string;
   quant: QuantInfo;
   techniques: TechniqueId[];
+  metrics?: CoreMetrics;
   notes: string | null;
   searchText: string;
   hub?: HubRepoMetadata;

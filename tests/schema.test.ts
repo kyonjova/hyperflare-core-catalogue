@@ -237,6 +237,146 @@ describe("validateReleaseFile", () => {
     expect(issues.some((i) => i.field === "cores[0].quant.details")).toBe(true);
     expect(issues.some((i) => i.field === "cores[0].notes")).toBe(true);
   });
+
+  it("accepts valid optional metrics on quantized cores", () => {
+    const withMetrics = {
+      ...validRelease,
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          metrics: {
+            decode_c1_tps: 42.1,
+            decode_peak_tps: 210.4,
+            decode_peak_concurrency: 16,
+            prefill_tps: 4520,
+            kld: 0.0082,
+            context_tokens: 1048576,
+            kv_cache_tokens: 131072,
+            source: "astrolabe",
+            notes: "4x DGX Spark RoCEv2, Astrolabe Standard profile",
+          },
+        },
+      ],
+    };
+    expect(validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", withMetrics)).toEqual([]);
+
+    const withZeroKld = {
+      ...validRelease,
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          metrics: { kld: 0, source: "publisher" },
+        },
+      ],
+    };
+    expect(validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", withZeroKld)).toEqual([]);
+  });
+
+  it("rejects non-mapping metrics and unknown metric keys", () => {
+    const nonMapping = {
+      ...validRelease,
+      cores: [{ ...validRelease.cores[0]!, metrics: "fast" }],
+    };
+    expect(
+      validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", nonMapping).some(
+        (i) => i.field === "cores[0].metrics",
+      ),
+    ).toBe(true);
+
+    const unknownMetricKey = {
+      ...validRelease,
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          metrics: { decode_c1_tps: 42.1, ttft_ms: 120 },
+        },
+      ],
+    };
+    expect(
+      validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", unknownMetricKey).some(
+        (i) => i.field === "cores[0].metrics.ttft_ms",
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects metrics.kld on unquantized precision methods (bf16, fp16, fp32)", () => {
+    for (const method of ["bf16", "fp16", "fp32"] as const) {
+      const unquantizedWithKld = {
+        ...validRelease,
+        cores: [
+          {
+            ...validRelease.cores[0]!,
+            quant: { method },
+            metrics: { kld: 0.001, decode_c1_tps: 35.5 },
+          },
+        ],
+      };
+      const issues = validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", unquantizedWithKld);
+      expect(
+        issues.some(
+          (i) =>
+            i.field === "cores[0].metrics.kld" &&
+            i.message.toLowerCase().includes("unquantized"),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("rejects decode_peak_concurrency without decode_peak_tps", () => {
+    const concurrencyOnly = {
+      ...validRelease,
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          metrics: { decode_peak_concurrency: 16 },
+        },
+      ],
+    };
+    const issues = validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", concurrencyOnly);
+    expect(issues.some((i) => i.field === "cores[0].metrics.decode_peak_concurrency")).toBe(true);
+  });
+
+  it("rejects negative, zero, non-finite, non-integer, or out-of-range metric values", () => {
+    const badMetrics = {
+      ...validRelease,
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          metrics: {
+            decode_c1_tps: 0,
+            decode_peak_tps: -10,
+            decode_peak_concurrency: 2.5,
+            prefill_tps: Number.POSITIVE_INFINITY,
+            kld: -0.01,
+            context_tokens: 1024.5,
+            kv_cache_tokens: 0,
+            source: "manual",
+            notes: "x".repeat(501),
+          },
+        },
+      ],
+    };
+    const issues = validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", badMetrics);
+    expect(issues.some((i) => i.field === "cores[0].metrics.decode_c1_tps")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].metrics.decode_peak_tps")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].metrics.decode_peak_concurrency")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].metrics.prefill_tps")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].metrics.kld")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].metrics.context_tokens")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].metrics.kv_cache_tokens")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].metrics.source")).toBe(true);
+    expect(issues.some((i) => i.field === "cores[0].metrics.notes")).toBe(true);
+
+    const blankNotes = {
+      ...validRelease,
+      cores: [{ ...validRelease.cores[0]!, metrics: { notes: "   " } }],
+    };
+    expect(
+      validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", blankNotes).some(
+        (i) => i.field === "cores[0].metrics.notes",
+      ),
+    ).toBe(true);
+  });
 });
 
 describe("validateCatalogueFiles cross-file invariants", () => {
