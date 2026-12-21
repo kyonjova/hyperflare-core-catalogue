@@ -30,14 +30,14 @@ Tracking implementation milestones and optional future enhancements derived from
   - [x] Fetch currently published `hub-metadata.json` from the live GitHub Pages URL as a fallback cache.
   - [x] Query `GET /api/models/{publisher}/{repo}` unauthenticated once per unique repo, plus `/refs` when a core URL explicitly names `/tree/<rev>` or `/blob/<rev>/...` (matching refs cleanly even with slashes in branch names).
   - [x] Compute link-health status (`ok`, `missing`, `restricted` for 401/403 or `gated: true`, `error` for timeout/5xx with `error_count` persistence so warning badges only show at `error_count >= 2`).
-- [ ] Configure GitHub Actions workflows:
+- [x] Configure GitHub Actions workflows:
   - [x] `ci.yml`: run schema validation, unit tests, and advisory link-health check on changed cores for every PR (no secrets; safe on forks).
-  - [ ] `deploy.yml`: unified workflow on `push` to `main`, daily `schedule`, and `workflow_dispatch` — validate, fetch HF metadata + link health, build Astro, publish `hub-metadata.json` alongside static assets, and deploy to GitHub Pages.
+  - [x] `deploy.yml`: unified workflow on `push` to `main`, daily `schedule`, and `workflow_dispatch` — validate, fetch HF metadata + link health, build Astro, publish `hub-metadata.json` alongside static assets, and deploy to GitHub Pages.
 
 ## Phase 3: Static Site (Astro + Svelte Island)
 
-- [ ] Scaffold Astro + Svelte static site configured with portable `base` (`/hyperflare-core-catalogue` on GitHub Pages, or `/` for a custom domain).
-- [ ] Implement filter sidebar (collapsible groups + disjunctive facet counts):
+- [x] Scaffold Astro + Svelte static site configured with portable `base` (`/hyperflare-core-catalogue` on GitHub Pages, or `/` for a custom domain).
+- [x] Implement filter sidebar (collapsible groups + disjunctive facet counts):
   1. Tokenized free-text search (release, variant, company, family, publisher, repo, hardware + aliases, quant, details, techniques, notes)
   2. Type segmented toggle (`All | LLM | Diffusion`)
   3. Hardware (`GB10 · SM121`, `GB202 · SM120`, `GB300 · SM103`; separate Architecture group shown automatically only if multiple dies share an SM)
@@ -49,11 +49,11 @@ Tracking implementation milestones and optional future enhancements derived from
   9. BPW dual-thumb range slider (`1.0` to `max(8.0, ceil(max_bpw))`, step `0.05`/`0.1`, editable min/max inputs, "Include cores without listed BPW" checkbox, collapsed by default)
   10. Lineage (`Base` / `Derivatives`, with named variants scoped when a release is active)
   11. Host (auto-hidden while only `huggingface` exists)
-- [ ] Implement results area:
-  - [ ] Active filter chips + Clear all + URL query-string sync (shareable views + browser back/forward).
-  - [ ] Toolbar with result count, Card / Table view toggle, sort (`Newly added`, `Recently updated on HF`, `Most downloaded`, `Most liked`, `Name`), page size (`18 / 36 / All`), and top/bottom pagination.
-  - [ ] Responsive `minmax(300px, 1fr)` card grid + compact Table view + mobile filter drawer.
-  - [ ] Core cards with link-health badges, `Open on Hugging Face` button, `Copy repo ID` button, and click-to-open **slide-over detail drawer** (`quant.details`, `quant.components`, `notes`, `base_model`, `build`, link-health timestamp, Hub stats).
+- [x] Implement results area:
+  - [x] Active filter chips + Clear all + URL query-string sync (shareable views + browser back/forward).
+  - [x] Toolbar with result count, Card / Table view toggle, sort (`Newly added`, `Recently updated on HF`, `Most downloaded`, `Most liked`, `Name`), page size (`18 / 36 / All`), and top/bottom pagination.
+  - [x] Responsive `minmax(300px, 1fr)` card grid + compact Table view + mobile filter drawer.
+  - [x] Core cards with link-health badges, `Open on Hugging Face` button, `Copy repo ID` button, and click-to-open **slide-over detail drawer** (`quant.details`, `quant.components`, `notes`, `base_model`, `build`, link-health timestamp, Hub stats).
 
 ## Phase 4: Submission Workflow (Option A) & Repo Launch
 

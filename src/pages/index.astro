@@ -1,0 +1,51 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import CatalogueApp from "../components/CatalogueApp.svelte";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { loadCatalogue } from "../lib/loader.js";
+import type { HubMetadataFile, HubRepoMetadata } from "../lib/types.js";
+
+const projectRoot = process.cwd();
+const coresDir = path.resolve(projectRoot, "cores");
+const publicHubFile = path.resolve(projectRoot, "public/hub-metadata.json");
+const distHubFile = path.resolve(projectRoot, "dist/hub-metadata.json");
+
+let hubRepos: Record<string, HubRepoMetadata> = {};
+let hubRefreshedAt: string | null = null;
+
+const hubMetadataPath = fs.existsSync(publicHubFile)
+  ? publicHubFile
+  : fs.existsSync(distHubFile)
+    ? distHubFile
+    : null;
+
+if (hubMetadataPath !== null) {
+  const parsed = JSON.parse(fs.readFileSync(hubMetadataPath, "utf8")) as Partial<HubMetadataFile>;
+  if (parsed && typeof parsed.repos === "object" && parsed.repos !== null) {
+    hubRepos = parsed.repos;
+  }
+  if (typeof parsed?.refreshedAt === "string" && parsed.refreshedAt.length > 0) {
+    hubRefreshedAt = parsed.refreshedAt;
+  }
+}
+
+const { catalogue, issues } = loadCatalogue(coresDir, hubRepos, hubRefreshedAt);
+
+if (issues.length > 0) {
+  const details = issues
+    .map((issue) => `  - ${issue.file} [${issue.field}]: ${issue.message}`)
+    .join("\n");
+  throw new Error(
+    `Cannot build catalogue: ${issues.length} validation issue(s) found in ${coresDir}:\n${details}`,
+  );
+}
+---
+
+<BaseLayout>
+  <CatalogueApp
+    client:load
+    catalogue={catalogue}
+    basePath={import.meta.env.BASE_URL}
+  />
+</BaseLayout>
