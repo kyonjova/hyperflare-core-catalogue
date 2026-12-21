@@ -38,12 +38,35 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 - [x] **Grouped-by-model default view** (`Models | All Cores | Table` view switcher, drill-down `"← Back to all models"` bar, and `"Group by model"` toggle with underlined model headings in `All Cores`).
 - [x] **Built-in `flare download` command** (`flare download ORG/NAME[@REVISION]` on cards/table + full command block in Detail Drawer, synthesized strictly from validated repo/branch fields).
 - [x] **Optional Perf, KLD & KV Cache metrics + Astrolabe paste parser** (optional `metrics` YAML block with strict unquantized KLD rejection + opt-in checkbox, quick guide, and browser parser for [Astrolabe](https://github.com/original-el8/astrolabe) `y` Discord cards & JSON in `/submit`).
+- [x] **Tier 1 Agent & API Support (zero hosted server)**:
+  - [x] Trigger `.github/workflows/submission.yml` on `<!-- hyperflare-submission-start -->` marker in opened issues (auto-applying `core-submission` label via GitHub App token so external agents using `gh issue create`, GitHub REST API, or GitHub MCP work without needing Triage/Write label permissions).
+  - [x] Publish static machine-readable endpoints on GitHub Pages: `/catalogue.json`, `/schema/submission.schema.json` (Draft 2020-12 generated from `vocab.ts` + live releases), and `/llms.txt` (agent submission & API guide).
 
 ---
 
-## Optional / Later Backlog
+## Optional / Later Backlog (v1.2+)
 
-- [ ] **Option B — Cloudflare Worker + GitHub App submission backend (optional)**: Swap behind the existing Svelte form for in-page one-click PR creation without opening GitHub's New Issue page (monorepo `worker/` auto-deployed on push to `main`, GitHub OAuth with PKCE/CSRF/signed cookie, strict CORS allowlist, Cloudflare Rate Limiting or KV).
+### Agent, REST API & MCP Tiers (Tier 2 & Tier 3)
+
+- [ ] **Submit benchmark/metrics update for an *existing* core (`mode: "update_metrics"`)**:
+  - Extend `SubmissionPayload` and `applySubmissionToYaml` so publishers or Astrolabe/agent pipelines can attach or update `metrics` on an already-listed core (matched by core identity `(host, publisher, repo, hardware, build)`) via a clean PR without re-submitting the core.
+- [ ] **Tier 2 — Local Stdio MCP Server (`npx` / repo CLI, zero hosted infra)**:
+  - Ship a lightweight local stdio MCP server wrapping `src/lib/submission.ts`, `src/lib/astrolabe.ts`, and live `catalogue.json` so Claude Desktop, Cursor, Windsurf, and Antigravity users get native tools (`search_cores`, `list_releases`, `parse_astrolabe`, `validate_submission`, `submit_core`).
+  - Authenticates using the publisher's own `GITHUB_TOKEN` / `gh auth token` (zero hosted server, zero custom token database, every PR attributed to the publisher's real GitHub account and human-reviewed before merge).
+- [ ] **Tier 3 — Hosted REST API + Remote MCP (Streamable HTTP) + Custom Publisher Tokens (Cloudflare Worker + KV + GitHub App, pairs with Option B)**:
+  - Host a Cloudflare Worker exposing:
+    1. A clean JSON REST API (`POST /api/v1/submissions`, `POST /api/v1/metrics`, `GET /api/v1/releases`) for automated release/CI scripts and the optional 1-click web `/submit` backend (Option B).
+    2. A Remote MCP Streamable HTTP endpoint (`POST /mcp`) exposing `search_cores`, `list_releases`, `parse_astrolabe`, `validate_submission`, `submit_core`, and `update_metrics`.
+  - **Publisher token model**:
+    - Maintainers mint per-publisher bearer tokens (`Bearer hfcat_...`), storing **only SHA-256 hashes** in Cloudflare KV mapped to `{ github_login, allowed_hf_orgs, scopes, rate_limit, revoked_at }`.
+    - Enforce org-scoping so a publisher token issued to e.g. `eidonix` can only submit/update `https://huggingface.co/eidonix/*` repos (preventing lateral abuse if a single token leaks).
+    - All submissions still open reviewed PRs via the repo-scoped GitHub App (`contents: write`, `pull_requests: write`) — never auto-merge blindly.
+  - **Web Option B OAuth (if replacing GitHub Issue flow for human browser users)**:
+    - Monorepo `worker/` auto-deployed via GitHub Actions on push to `main` so schema validation never drifts.
+    - GitHub OAuth with PKCE, CSRF `state`, short-lived `HttpOnly; Secure; SameSite=Lax` signed session cookie (store verified login only; no long-lived user tokens), strict CORS allowlist, and persistent per-login rate limiting via Cloudflare Rate Limiting binding or KV.
+
+### Other Later Enhancements
+
 - [ ] **ModelScope (`modelscope.cn`) host support**: Add `modelscope.cn` to allowed hosts, URL parser, and metadata/link-health fetcher (schema `host` field is already extensible).
 - [ ] **Per-release detail pages** and side-by-side **core comparison view**.
 - [ ] **Saved filter views** in `localStorage` and **hardware-specific preset landing pages**.

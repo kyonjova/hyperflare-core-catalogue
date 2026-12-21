@@ -3,7 +3,8 @@
 A community-maintained, searchable catalogue of compiled [Hyperflare](https://github.com/NVIDIA/hyperflare-inference) cores across NVIDIA GPU targets (**GB10** / SM121, **GB202** / SM120, **GB300** / SM103, and **GA10B** / SM87).
 
 - **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/>
-- **Submit a Core:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit>
+- **Submit a Core:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit/>
+- **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json)
 - **Contribution & Schema Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Related Repositories

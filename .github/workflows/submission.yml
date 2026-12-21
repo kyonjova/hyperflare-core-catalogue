@@ -16,8 +16,15 @@ concurrency:
 jobs:
   process-submission:
     if: >-
-      contains(github.event.issue.labels.*.name, 'core-submission') &&
-      github.event.issue.state == 'open'
+      github.event.issue.state == 'open' && (
+        (github.event.action == 'opened' && (
+          contains(github.event.issue.labels.*.name, 'core-submission') ||
+          contains(github.event.issue.body, '<!-- hyperflare-submission-start -->')
+        )) ||
+        (github.event.action == 'labeled' &&
+          github.event.label.name == 'core-submission' &&
+          !endsWith(github.actor, '[bot]'))
+      )
     runs-on: ubuntu-latest
     steps:
       - name: Check GitHub App secret configuration
@@ -94,6 +101,22 @@ jobs:
             const { owner, repo } = context.repo;
             const issueNumber = context.issue.number;
             const defaultBranch = context.payload.repository?.default_branch ?? "main";
+
+            const hasSubmissionLabel = (context.payload.issue?.labels ?? []).some(
+              (label) => label?.name === "core-submission",
+            );
+            if (!hasSubmissionLabel) {
+              try {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: issueNumber,
+                  labels: ["core-submission"],
+                });
+              } catch (labelErr) {
+                core.warning(`Could not auto-apply core-submission label: ${labelErr?.message ?? String(labelErr)}`);
+              }
+            }
 
             if (!result.ok) {
               const errorLines = (result.errors ?? []).map((err) => {

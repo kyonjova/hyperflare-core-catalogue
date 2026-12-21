@@ -1,0 +1,135 @@
+import type { APIRoute } from "astro";
+import {
+  SUBMISSION_END_MARKER,
+  SUBMISSION_START_MARKER,
+} from "../lib/submission.js";
+import {
+  COMPONENT_SCOPE_IDS,
+  HARDWARE_LIST,
+  PRECISION_METHODS,
+  TECHNIQUE_IDS,
+} from "../lib/vocab.js";
+
+export const GET: APIRoute = ({ site }) => {
+  const origin = (site?.toString() ?? process.env.SITE_URL ?? "https://kyonjova.github.io").replace(
+    /\/+$/,
+    "",
+  );
+  const rawBase = process.env.BASE_PATH ?? "/hyperflare-core-catalogue";
+  const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+  const root = `${origin}${base.startsWith("/") ? base : `/${base}`}`;
+
+  const hwList = HARDWARE_LIST.map(
+    (h) => `- \`${h.id}\` (${h.display} / ${h.architecture}; aliases: ${h.aliases.join(", ")})`,
+  ).join("\n");
+
+  const text = `# Hyperflare Core Catalogue — Agent & API Guide
+
+> Machine-readable index and automated submission interface for Hyperflare (Flare) LLM & diffusion cores.
+
+## Read Endpoints (Static JSON, No Auth Required)
+
+- Full catalogue (all cores, releases, variants, and merged Hub metadata):
+  \`${root}catalogue.json\`
+- Live Hugging Face Hub stats & link-health cache:
+  \`${root}hub-metadata.json\`
+- Submission JSON Schema (Draft 2020-12, includes current release IDs & vocabularies):
+  \`${root}schema/submission.schema.json\`
+- Human web UI & submission form:
+  \`${root}\` and \`${root}submit/\`
+
+## Submitting a Core Programmatically (GitHub API, \`gh\` CLI, or GitHub MCP)
+
+Any AI agent or script with a standard GitHub token (no custom catalogue token or label permission required) can submit one or more cores by creating a GitHub Issue on \`kyonjova/hyperflare-core-catalogue\` whose body contains a valid JSON payload wrapped in the exact markers below.
+
+The repository's \`submission.yml\` GitHub Action triggers automatically on the start marker, applies the \`core-submission\` label, validates the payload, commits a minimal YAML edit under \`cores/{company}/{release}.yml\`, opens a pull request for maintainer review, and comments the PR link (or validation errors) back on the issue.
+
+### Option 1: \`gh\` CLI
+
+\`\`\`bash
+gh issue create \\
+  --repo kyonjova/hyperflare-core-catalogue \\
+  --title "Core submission: deepseek-v4-1-flash-1214 (GB10)" \\
+  --body-file submission.md
+\`\`\`
+
+### Option 2: GitHub REST API (curl / fetch / GitHub MCP \`create_issue\`)
+
+\`\`\`bash
+curl -X POST https://api.github.com/repos/kyonjova/hyperflare-core-catalogue/issues \\
+  -H "Authorization: Bearer $GITHUB_TOKEN" \\
+  -H "Accept: application/vnd.github+json" \\
+  -d '{
+    "title": "Core submission: deepseek-v4-1-flash-1214 (GB10)",
+    "body": "<!-- hyperflare-submission-start -->\\n\`\`\`json\\n{ ... }\\n\`\`\`\\n<!-- hyperflare-submission-end -->"
+  }'
+\`\`\`
+
+### Payload Format (\`submission.md\`)
+
+\`\`\`markdown
+${SUBMISSION_START_MARKER}
+\`\`\`json
+{
+  "schemaVersion": 1,
+  "release": {
+    "mode": "existing",
+    "releaseId": "deepseek-v4-1-flash-1214"
+  },
+  "variant": {
+    "mode": "base"
+  },
+  "cores": [
+    {
+      "url": "https://huggingface.co/publisher/my-core-repo/tree/gb10",
+      "hardware": "gb10",
+      "tp": [2],
+      "quant": {
+        "method": "trellismx",
+        "bpw": 2.35
+      },
+      "techniques": ["qad", "csf"],
+      "metrics": {
+        "decode_c1_tps": 42.1,
+        "decode_peak_tps": 210.4,
+        "decode_peak_concurrency": 16,
+        "prefill_tps": 4520,
+        "kld": 0.0082,
+        "context_tokens": 1048576,
+        "kv_cache_tokens": 131072,
+        "source": "astrolabe",
+        "notes": "2x DGX Spark RoCEv2, Astrolabe Standard profile"
+      }
+    }
+  ]
+}
+\`\`\`
+${SUBMISSION_END_MARKER}
+\`\`\`
+
+## Current Vocabularies
+
+### Hardware (\`hardware\`)
+${hwList}
+
+### Precision Methods (\`quant.method\`, \`quant.components[].method\`)
+${PRECISION_METHODS.map((m) => `\`${m}\``).join(", ")}
+
+### Component Scopes (\`quant.components[].scope\`)
+${COMPONENT_SCOPE_IDS.map((s) => `\`${s}\``).join(", ")}
+
+### Techniques (\`techniques\`)
+${TECHNIQUE_IDS.map((t) => `\`${t}\``).join(", ")}
+
+## Validation Notes
+
+- Fetch \`${root}catalogue.json\` first to check existing \`releases[].releaseId\` values (including barebones skeletons with \`coreCount: 0\`) and avoid duplicate \`(host, publisher, repo, hardware, build)\` entries.
+- Only \`https://huggingface.co/...\` URLs without query strings, fragments, or credentials are accepted.
+- \`metrics\` is optional. \`metrics.kld\` is rejected on unquantized precisions (\`bf16\`, \`fp16\`, \`fp32\`).
+- Benchmarks can be captured with Astrolabe (\`https://github.com/original-el8/astrolabe\`).
+`;
+
+  return new Response(text, {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
+};
