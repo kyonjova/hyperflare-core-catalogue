@@ -49,7 +49,7 @@ cores:
 
   - url: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-FLARE
     hardware: gb10
-    tp: [4]
+    tp: [3, 4]
     added: 2026-12-17
     quant:
       method: mxfp4
@@ -58,7 +58,16 @@ cores:
           method: nvfp4
       details: MXFP4 base weights with 1-bit CSF routed-expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
     techniques: [csf]
-    notes: Universal RoCEv2 TP4 core (switched mesh or switchless ring); text + vision, 1M context, packed prefill, adaptive MTP-7.
+    metrics:
+      decode_c1_tps: 73.3
+      decode_peak_tps: 524.5
+      decode_peak_concurrency: 32
+      prefill_tps: 13846
+      context_tokens: 1048576
+      kv_cache_tokens: 3072896
+      source: publisher
+      notes: "4x DGX Spark TP4 (24GiB hybrid Engram, switchless ring): 73.3 C=1 mean, 524.5 C=32 @ 64K, 13,846 128K prefill, 3.07M KV (29.74M KV at 2GiB disk). 3x Spark TP3 (1GiB disk): 56.3 C=1, 253.2 C=16, 10,434 128K prefill, 4.23M KV."
+    notes: Unified LCM=12 TP3/TP4 universal RoCEv2 core (3x open chain, 4x ring, or switched mesh); text + vision, --prompt-logprobs, --shard-embed-tokens, packed prefill, adaptive MTP-7.
 
   - url: https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE-GB10
     hardware: gb10
@@ -160,17 +169,39 @@ cores:
           method: nvfp4
       details: MXFP4-CSF routed experts, NVFP4 draft head, FP8 Markov head, and BF16 MLA
     techniques: [csf]
+    metrics:
+      decode_c1_tps: 81.1
+      decode_peak_tps: 515.3
+      decode_peak_concurrency: 32
+      prefill_tps: 13493
+      context_tokens: 1048576
+      kv_cache_tokens: 5650000
+      source: publisher
+      notes: "4x DGX Spark TP4 (25GiB hybrid Engram, dual-rail CX7): 74.2-81.1 C=1 (LIL), 515.3 C=32 @ 8K, 13,493 128K / 13,234 256K cold prefill, 5.65M KV (26.25M KV at 8GiB / 33.45M at 2GiB disk)."
     notes: Per-request DUO steering sidecar (jcartu/WARMIND-1214-Steering-Sidecar); stock (0.0) or Warmind (1.0), 4x DGX Spark TP4, packed prefill, MTP-7.
 
   - url: https://huggingface.co/kyonjova/WARMIND-1214-DUO-FLARE
     hardware: gb10
     variant: warmind-duo
-    tp: [4]
+    tp: [3, 4]
     added: 2026-12-17
     quant:
       method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4 base weights with 1-bit CSF routed-expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
     techniques: [csf]
-    notes: Universal RoCEv2 TP4 core with per-request DUO steering sidecar (jcartu/WARMIND-1214-Steering-Sidecar); text + vision, packed prefill, MTP-7.
+    metrics:
+      decode_c1_tps: 74.5
+      decode_peak_tps: 518.5
+      decode_peak_concurrency: 32
+      prefill_tps: 12802
+      context_tokens: 1048576
+      kv_cache_tokens: 3436928
+      source: publisher
+      notes: "4x DGX Spark TP4 (24GiB hybrid Engram, switchless ring): 74.5 C=1 mean, 518.5 C=32 @ 64K, 12,802 128K prefill, 3.44M KV (29.89M KV at 2GiB disk). 3x Spark TP3 (1GiB disk): 56.2 C=1, 255.9 C=16, 9,655 128K prefill, 2.96M KV."
+    notes: Unified LCM=12 TP3/TP4 universal RoCEv2 core with per-request DUO steering sidecar (jcartu/WARMIND-1214-Steering-Sidecar); text + vision, --prompt-logprobs, --shard-embed-tokens, packed prefill, adaptive MTP-7.
 
   - url: https://huggingface.co/allenc87/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-WARMIND-DUO-FLARE-GB10-TP2
     hardware: gb10

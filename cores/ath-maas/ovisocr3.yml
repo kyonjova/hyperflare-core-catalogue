@@ -17,3 +17,15 @@ cores:
       source: publisher
       notes: "605.1 tok/s end-to-end C=1 in lossless BF16 on RTX PRO 6000 Blackwell; up to 32,768 visual patches (~300 DPI A4)."
     notes: "1.7 GB lossless BF16 0.8B 5-in-1 document VLM (12L NaViT + 24L Qwen3.5-0.8B hybrid); standalone recipe, runs on hyperflare-inference@main (HR #595)."
+
+  - url: https://huggingface.co/local-inference-lab/OvisOCR3-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-22
+    quant:
+      method: bf16
+    metrics:
+      context_tokens: 32768
+      source: publisher
+      notes: "35/35 graphs PASS and 35/35 PNG serving verified on DGX Spark (3.31 GiB loaded, max_concurrency=4, image_concurrency=4)."
+    notes: "1.7 GB lossless BF16 0.8B 5-in-1 document VLM (gb10-tp1); community GB10 export by YannickGaspar (HR #600), weight-verified bit-for-bit against gb202 and signed by Local Inference Lab. Runs on hyperflare-inference@main."

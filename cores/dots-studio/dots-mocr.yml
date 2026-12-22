@@ -13,6 +13,19 @@ cores:
       method: bf16
     metrics:
       decode_c1_tps: 212.4
+      context_tokens: 16384
       source: publisher
       notes: "212.4 tok/s OCR / 484.6 tok/s text in lossless BF16 on RTX PRO 6000 Blackwell (252-260 tok/s OCR / 576 tok/s text with --online-mxfp8)."
     notes: "5.7 GB lossless BF16 3B multilingual layout + HTML/Markdown tables + image-to-SVG (42L ViT + 28L Qwen2.5-1.5B); runs on hyperflare-inference@main (HR #593)."
+
+  - url: https://huggingface.co/local-inference-lab/dots.mocr-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-22
+    quant:
+      method: bf16
+    metrics:
+      context_tokens: 16384
+      source: publisher
+      notes: "34/34 graphs PASS and 35/35 PNG serving verified on DGX Spark (7.89 GiB loaded, max_concurrency=4, image_concurrency=4)."
+    notes: "5.7 GB lossless BF16 3B multilingual layout + HTML/Markdown tables + image-to-SVG (gb10-tp1); community GB10 export by YannickGaspar (HR #603), weight-verified bit-for-bit against gb202 and signed by Local Inference Lab. Runs on hyperflare-inference@main."

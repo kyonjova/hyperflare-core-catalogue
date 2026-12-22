@@ -5,12 +5,48 @@ type: llm
 base_model: https://huggingface.co/google/gemma-4-E4B-it
 
 cores:
-  - url: https://huggingface.co/FujitsuPolycom/Gemma-4-E4B-Jetson-Flare
+  - url: https://huggingface.co/FujitsuPolycom/Gemma-4-E4B-Jetson-Flare/tree/ga10b
     hardware: ga10b
+    build: c1
     tp: [1]
     added: 2026-12-20
     quant:
       method: int4
-      details: W4A16 Q4_0 weights prepared from google/gemma-4-E4B-it-qat-q4_0-unquantized with matched QAT speculative draft assistant
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: embeddings
+          method: fp8
+      details: W4A16 Q4_0 weights prepared from google/gemma-4-E4B-it-qat-q4_0-unquantized with matched QAT speculative draft assistant, BF16 16-layer Gemma 4 Vision, and disk-offloaded FP8 PLE
     techniques: [qat]
-    notes: SM87 / Jetson Orin Nano 8GB and AGX Orin core; vision + text with disk-offloaded PLE, boots on stock flare v0.5.1+.
+    metrics:
+      decode_c1_tps: 38.4
+      prefill_tps: 821.1
+      kv_cache_tokens: 51200
+      source: publisher
+      notes: "v2 C=1 on Jetson Orin Nano Super 8GB (stock flare -400M): 38.4 tok/s mean (46.4 peak), 821.1 tok/s 2.1K cold prefill, 51.2K KV (-400M) up to 61.4K KV (0.95)."
+    notes: SM87 / Jetson Orin Nano 8GB and AGX Orin v2 C=1 core (@ga10b); vision + text with 2.63 GiB disk-offloaded FP8 PLE, boots on stock flare v0.5.1+.
+
+  - url: https://huggingface.co/FujitsuPolycom/Gemma-4-E4B-Jetson-Flare/tree/c2
+    hardware: ga10b
+    build: c2
+    tp: [1]
+    added: 2026-12-22
+    quant:
+      method: int4
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: embeddings
+          method: fp8
+      details: W4A16 Q4_0 weights prepared from google/gemma-4-E4B-it-qat-q4_0-unquantized with matched QAT speculative draft assistant, BF16 16-layer Gemma 4 Vision, and disk-offloaded FP8 PLE
+    techniques: [qat]
+    metrics:
+      decode_c1_tps: 36.6
+      decode_peak_tps: 52.6
+      decode_peak_concurrency: 2
+      prefill_tps: 820.1
+      kv_cache_tokens: 53200
+      source: publisher
+      notes: "v2 C=2 dual-concurrent on Jetson Orin Nano Super 8GB (stock flare -400M): 36.6 tok/s med C=1 (48.8 peak), 52.6 tok/s aggregate at C=2, 820.1 tok/s 2.1K cold prefill, 53.2K KV (-400M) up to 60.4K KV (0.95)."
+    notes: SM87 / Jetson Orin Nano 8GB and AGX Orin v2 C=2 dual-concurrent core (@c2); vision + text with 2.63 GiB disk-offloaded FP8 PLE, boots on stock flare v0.5.1+.
