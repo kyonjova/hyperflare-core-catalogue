@@ -32,9 +32,16 @@ cores:
     quant:
       method: nvfp4
       components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: shared_experts
+          method: fp8
+        - scope: mtp_head
+          method: nvfp4
         - scope: vision_tower
           method: mxfp8
-      details: ModelOpt NVFP4 routed experts (from cgg507/GLM-Steam-320B-A18B-v2a-NVFP4) with MXFP8 vision tower
+      details: ModelOpt NVFP4 routed experts (from cgg507/GLM-Steam-320B-A18B-v2a-NVFP4) with lossless CSF scale compression, FP8 MLA/shared experts, MXFP8 KDA/lm_head/vision, and W4A16 NVFP4 MTP-5 experts
+    techniques: [csf]
     notes: 2x DGX Spark TP2 over ConnectX-7 RoCE; row-sharded prefill and attention, MTP-5, 1M context.
 
   - url: https://huggingface.co/rickybrent/GLM-Steam-320B-A18B-v2-FP8-HYPERFLARE-TP4-gb10

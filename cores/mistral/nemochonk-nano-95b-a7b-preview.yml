@@ -15,11 +15,21 @@ cores:
         - scope: lm_head
           method: bf12
         - scope: mtp_head
-          method: mxfp8
+          method: nvfp4
         - scope: other
           method: bf16
-      details: Lossless stock MXFP4 routed experts, stock BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, and MXFP8 MTP-7 draft head
-    notes: Unified TP1/TP2 (DCP2) v2 core for 1x or 2x DGX Spark; TP-sharded Pixtral vision, adaptive MTP-7 + no-MTP, 1M context.
+      details: Lossless stock MXFP4 routed experts, stock BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, and MSE-optimized NVFP4 MTP-7 draft head
+    metrics:
+      decode_c1_tps: 69.88
+      decode_peak_tps: 532.87
+      decode_peak_concurrency: 32
+      prefill_tps: 6420.9
+      kld: 0.008778
+      context_tokens: 1048576
+      kv_cache_tokens: 23707648
+      source: publisher
+      notes: "gb10 v3 TP2 DCP2 (2x DGX Spark RoCE): 69.88 C=1, 532.87 C=32, 6,421 32K prefill, 23.71M live KV (~25.8M idle). TP1 (1x Spark): 39.71 C=1, 214.34 C=16, 5,031 32K prefill, 7.00M live KV (~8.16M idle). EidoCat ctrl32 KLD mean 0.008778 / median 0.000306 (below 0.012816 repeat floor)."
+    notes: Unified TP1/TP2 (DCP2) v3 core for 1x or 2x DGX Spark; TP-sharded Pixtral vision, adaptive MTP-7 + no-MTP, 1M context.
 
   - url: https://huggingface.co/eidonix/NemoChonk-Nano-95B-A7B-Preview-FLARE/tree/gb202
     hardware: gb202
@@ -35,6 +45,16 @@ cores:
         - scope: other
           method: bf16
       details: Lossless stock MXFP4 routed experts, stock BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, and MXFP8 MTP-7 draft head
+    metrics:
+      decode_c1_tps: 286.7
+      decode_peak_tps: 2407.5
+      decode_peak_concurrency: 64
+      prefill_tps: 19300
+      kld: 0.009894
+      context_tokens: 1048576
+      kv_cache_tokens: 19513344
+      source: publisher
+      notes: "gb202 v2 TP2 DCP2 (2x RTX PRO 6000 Max-Q 300W): 286.7 C=1, 2,407.5 C=64, 19,300 32K prefill, 19.51M KV. TP1 (1x GPU): 196.4 C=1, 1,464.1 C=32, 19,083 50K prefill, 4.99M KV. EidoCat ctrl32 KLD mean 0.009894 / median 0.000239."
     notes: Unified TP1/TP2 (DCP2) v2 core for 1x or 2x RTX PRO 6000 Blackwell 96 GB; TP-sharded Pixtral vision, adaptive MTP-7 + no-MTP, 1M context.
 
   - url: https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10-TP1

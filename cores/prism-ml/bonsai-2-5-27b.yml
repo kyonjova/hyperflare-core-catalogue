@@ -5,8 +5,9 @@ type: llm
 base_model: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
 
 cores:
-  - url: https://huggingface.co/FujitsuPolycom/Bonsai-2.5-27B-Jetson-Flare
+  - url: https://huggingface.co/FujitsuPolycom/Bonsai-2.5-27B-Jetson-Flare/tree/ga10b
     hardware: ga10b
+    build: vision
     tp: [1]
     added: 2026-12-20
     quant:
@@ -18,4 +19,30 @@ cores:
         - scope: vision_tower
           method: other
       details: 1.625-bit ternary PTQ1_0 trunk with Q4_0 MTP head and Q4_A64/Q2_K16 GPTQ vision encoder
-    notes: SM87 / Jetson Orin Nano 8GB and AGX Orin core; vision + text, hybrid GDN with disk-offloaded token embeddings.
+    metrics:
+      decode_c1_tps: 20.7
+      prefill_tps: 214.8
+      kv_cache_tokens: 23600
+      source: publisher
+      notes: "v3 Vision+Text on Jetson Orin Nano Super 8GB (stock flare -200M): 20.7-22.9 tok/s decode, 214.8 tok/s 2K cold prefill, 23.6K KV (-200M) up to 30.6K KV (0.95)."
+    notes: SM87 / Jetson Orin Nano 8GB and AGX Orin v3 Vision + Text core (@ga10b, ~6.0 GiB); hybrid GDN with disk-offloaded token embeddings and Qwen3.5 EOS fix.
+
+  - url: https://huggingface.co/FujitsuPolycom/Bonsai-2.5-27B-Jetson-Flare/tree/text-only
+    hardware: ga10b
+    build: text-only
+    tp: [1]
+    added: 2026-12-22
+    quant:
+      method: ternary
+      bpw: 1.625
+      components:
+        - scope: mtp_head
+          method: int4
+      details: 1.625-bit ternary PTQ1_0 trunk with Q4_0 MTP head (--no-vision text-only build)
+    metrics:
+      decode_c1_tps: 21.2
+      prefill_tps: 215.1
+      kv_cache_tokens: 36900
+      source: publisher
+      notes: "v3 Text-only on Jetson Orin Nano Super 8GB (stock flare -200M): 21.2-22.9 tok/s decode, 215.1 tok/s 2K cold prefill, 36.9K KV (-200M) up to 45.7K KV (0.95); recommended for >16K coding prompts."
+    notes: SM87 / Jetson Orin Nano 8GB and AGX Orin v3 Text-only high-KV core (@text-only, ~5.8 GiB, --no-vision); hybrid GDN with disk-offloaded token embeddings and Qwen3.5 EOS fix.

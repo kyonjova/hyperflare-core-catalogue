@@ -15,6 +15,19 @@ cores:
       decode_c1_tps: 974
       decode_peak_tps: 2670
       decode_peak_concurrency: 4
+      context_tokens: 8192
       source: publisher
       notes: "920-974 tok/s C=1 and ~2,670 tok/s aggregate at C=4 in lossless BF16 on RTX PRO 6000 Blackwell (up to 1,179.6 tok/s C=1 with --online-mxfp8)."
     notes: "1.8 GB lossless BF16 universal 0.9B OCR (scans, screenshots, formulas, tables, multilingual); batched GPU raw-RGB vision + 18L decode megakernel. Requires hyperflare-inference PR #1297 + #1298 (HR #592)."
+
+  - url: https://huggingface.co/local-inference-lab/PaddleOCR-VL-1.8-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-22
+    quant:
+      method: bf16
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "55/55 graphs PASS and 35/35 PNG serving verified on DGX Spark (2.68 GiB loaded, max_concurrency=32, image_concurrency=4)."
+    notes: "1.8 GB lossless BF16 universal 0.9B OCR (gb10-tp1); community GB10 export by YannickGaspar (HR #602), weight-verified bit-for-bit against gb202 and signed by Local Inference Lab. Requires hyperflare-inference PR #1297 + #1298."
