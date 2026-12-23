@@ -6,8 +6,9 @@ All catalogue entries live as YAML files under `cores/` and are reviewed by main
 
 ## Ways to Submit a Core
 
-1. **Web Submission Form (recommended)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds at once, includes an optional **Fetch hints from HF** helper (non-destructive metadata check for branches, hardware, TP, and quant) and Astrolabe benchmark parser, and opens a prefilled GitHub Issue that automatically turns into a pull request. You can also switch to **Update benchmarks / metrics** mode to add or refresh metrics on an existing core.
-2. **Direct Pull Request**: Edit an existing file under `cores/{company}/{release}.yml` (or add a new release file) and open a pull request directly against `main`.
+1. **Web Submission Form (recommended)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds at once, includes an optional **Fetch hints from HF** helper (non-destructive metadata check for Hugging Face branches, hardware, TP, and quant) and Astrolabe benchmark parser, and opens a prefilled GitHub Issue that automatically turns into a pull request. You can also switch to **Update benchmarks / metrics** mode to add or refresh metrics on an existing core.
+2. **Local stdio MCP Server**: Connect an MCP client via `npm run --silent mcp` and call `validate_submission` / `submit_core` (attributed to your own `GITHUB_TOKEN` or `gh auth login` account).
+3. **Direct Pull Request**: Edit an existing file under `cores/{company}/{release}.yml` (or add a new release file) and open a pull request directly against `main`.
 
 ## Directory Layout & Naming
 
@@ -36,7 +37,7 @@ cores/
 | `company` | yes | Organization that published the upstream base model. |
 | `family` | yes | Model family label used for grouping and display. |
 | `type` | yes | `llm`, `diffusion`, `ocr`, or `tts`. |
-| `base_model` | yes | Hugging Face URL of the upstream base-model repository. |
+| `base_model` | yes | Hugging Face (`https://huggingface.co/<owner>/<repo>`) or ModelScope (`https://modelscope.cn/models/<owner>/<repo>`) URL of the upstream base-model repository. |
 | `variants` | no | Map of `<variant-slug>` → `{ name, base_model? }`. `base` is implicit and reserved. Use variant `base_model` when a variant derives from another checkpoint (e.g. a fine-tune of another variant). |
 | `cores` | yes | List of core entries. `cores: []` is allowed for barebones recipe-seeded release skeletons (these appear in the `/submit` form so contributors can attach the first core easily, while staying hidden from the public catalogue grid until populated). |
 
@@ -44,7 +45,7 @@ cores/
 
 | Field | Required | Description |
 | --- | --- | --- |
-| `url` | yes | Canonical Hugging Face link provided by the publisher (repo root, `/tree/<rev>`, or `/blob/<rev>/README.md`). Do not invent a branch URL that does not exist. |
+| `url` | yes | Canonical Hugging Face (`https://huggingface.co/<owner>/<repo>[/tree/<rev>\|/blob/<rev>/<file>]`) or ModelScope (`https://modelscope.cn/models/<owner>/<repo>[/files\|/tree/<rev>\|/blob/<rev>/<file>\|/file/view/<rev>/<file>]`) link provided by the publisher. Do not invent a branch URL that does not exist. |
 | `hardware` | yes | Target GPU die from the hardware vocabulary (`gb10`, `gb202`, `ad102`, `ga102`, etc.). Must come from the core's documentation, not guessed from branch/repo names. |
 | `build` | no | Optional lowercase slug distinguishing multiple builds in the **same repository for the same `hardware`** (e.g. `tp2-trellismx` vs `tp4-mxfp4`, or `nvfp4` vs `fp8`). Omit when a repo has only one build for that die. |
 | `variant` | no | Variant slug declared in `variants`, or omit for `base`. |
@@ -152,6 +153,11 @@ Strict extendable vocabulary (extend via PR as new component types appear):
 - `qad` — Quantization-aware distillation
 - `qat` — Quantization-aware training
 - `csf` — Expert-scale compression
+
+### Allowed hosts
+
+- `huggingface.co` (`huggingface`) — `https://huggingface.co/<owner>/<repo>` (plus `/tree/<rev>` or `/blob/<rev>/<file>`)
+- `modelscope.cn` / `www.modelscope.cn` (`modelscope`) — `https://modelscope.cn/models/<owner>/<repo>` (plus `/summary`, `/files`, `/tree/<rev>`, `/blob/<rev>/<file>`, or `/file/view/<rev>/<file>`)
 
 ## Example Release File
 

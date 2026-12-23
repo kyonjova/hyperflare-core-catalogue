@@ -4,6 +4,7 @@
     copyToClipboard,
     formatBpw,
     formatCompactNumber,
+    formatHostShortLabel,
     formatKld,
     formatMetricsSource,
     formatTps,
@@ -260,15 +261,17 @@
               >
                 Details
               </button>
-              <button
-                type="button"
-                class={copiedId === core.id ? "btn btn-sm btn-copied" : "btn btn-sm"}
-                onclick={(e) => handleCopy(e, core.id, flareDownloadCmd)}
-                title={flareDownloadCmd}
-                aria-label={`Copy command: ${flareDownloadCmd}`}
-              >
-                {copiedId === core.id ? "Copied!" : "Copy cmd"}
-              </button>
+              {#if flareDownloadCmd}
+                <button
+                  type="button"
+                  class={copiedId === core.id ? "btn btn-sm btn-copied" : "btn btn-sm"}
+                  onclick={(e) => handleCopy(e, core.id, flareDownloadCmd)}
+                  title={flareDownloadCmd}
+                  aria-label={`Copy command: ${flareDownloadCmd}`}
+                >
+                  {copiedId === core.id ? "Copied!" : "Copy cmd"}
+                </button>
+              {/if}
               <a
                 class="btn btn-sm btn-primary"
                 href={core.url}
@@ -276,7 +279,7 @@
                 rel="noopener noreferrer"
                 onclick={(e) => e.stopPropagation()}
               >
-                Open on HF <span aria-hidden="true">↗</span>
+                Open on {formatHostShortLabel(core.host)} <span aria-hidden="true">↗</span>
               </a>
             </div>
           </td>

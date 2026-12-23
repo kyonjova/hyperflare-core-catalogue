@@ -38,6 +38,7 @@ describe("url-state", () => {
         release: ["deepseek-v4-1-flash-1214"],
         publisher: ["local-inference-lab", "eidonix"],
         quant: ["mxfp4", "trellismx"],
+        components: ["kv_cache:fp8", "lm_head:bf12"],
         techniques: ["qad", "csf"],
         capabilities: ["vision"],
         license: ["mit"],
@@ -64,6 +65,7 @@ describe("url-state", () => {
     expect(serialized).toContain("hardware=gb10,gb202");
     expect(serialized).toContain("tp=2,4");
     expect(serialized).toContain("quant=mxfp4,trellismx");
+    expect(serialized).toContain("components=kv_cache%3Afp8,lm_head%3Abf12");
     expect(serialized).toContain("unlistedBpw=0");
     expect(serialized).toContain("view=table");
     expect(serialized).toContain("page=2");
@@ -138,15 +140,19 @@ describe("url-state", () => {
 
   it("supports both comma-separated and repeated query parameters and deduplicates values", () => {
     const parsed = parseUrlState(
-      "?hardware=gb10,gb202&hardware=gb10&tp=2,4&tp=2&quant=mxfp4&quant=mxfp4,fp8&capabilities=vision,speculative,bogus&license=Apache-2.0,apache-2.0,MIT,mit",
+      "?hardware=gb10,gb202&hardware=gb10&tp=2,4&tp=2&quant=mxfp4&quant=mxfp4,fp8&components=KV_CACHE:FP8,kv_cache:fp8,bad:fp8,lm_head:bogus,__proto__:fp8&capabilities=vision,speculative,bogus&license=Apache-2.0,apache-2.0,MIT,mit&host=ModelScope,modelscope,bogus,__proto__",
     );
     expect(parsed.filters.hardware).toEqual(["gb10", "gb202"]);
     expect(parsed.filters.tp).toEqual([2, 4]);
     expect(parsed.filters.quant).toEqual(["mxfp4", "fp8"]);
+    expect(parsed.filters.components).toEqual(["kv_cache:fp8"]);
     expect(parsed.filters.capabilities).toEqual(["vision", "speculative"]);
     expect(parsed.filters.license).toEqual(["apache-2.0", "mit"]);
+    expect(parsed.filters.host).toEqual(["modelscope"]);
+    expect(serializeUrlState(parsed)).toContain("components=kv_cache%3Afp8");
     expect(serializeUrlState(parsed)).toContain("capabilities=vision,speculative");
     expect(serializeUrlState(parsed)).toContain("license=apache-2.0,mit");
+    expect(serializeUrlState(parsed)).toContain("host=modelscope");
   });
 
   it("falls back cleanly to safe defaults on invalid enums, prototype keys, and bad numbers", () => {

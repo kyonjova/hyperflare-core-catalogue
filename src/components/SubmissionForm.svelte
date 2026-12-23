@@ -20,6 +20,7 @@
     type HfCoreHints,
   } from "../lib/hf-hints.js";
   import { slugify } from "../lib/slug.js";
+  import { parseCoreUrl } from "../lib/url.js";
   import {
     applyMetricsUpdateToYaml,
     applySubmissionToYaml,
@@ -804,11 +805,23 @@
     coreDrafts = coreDrafts.filter((_, i) => i !== index);
   }
 
+  function isNonHfCoreUrl(rawUrl: string): boolean {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) return false;
+    const parsed = parseCoreUrl(trimmed);
+    return parsed.ok && parsed.host !== "huggingface";
+  }
+
   function handleCoreUrlInput(draft: CoreDraft): void {
     if (!draft.hfHints) return;
-    const normalizedInput = draft.url.trim().toLowerCase();
+    const parsed = parseCoreUrl(draft.url.trim());
     const expectedRepo = draft.hfHints.repoFullName.toLowerCase();
-    if (!expectedRepo || !normalizedInput.includes(`huggingface.co/${expectedRepo}`)) {
+    const matchesFetched =
+      parsed.ok &&
+      expectedRepo.length > 0 &&
+      parsed.host === draft.hfHints.host &&
+      `${parsed.publisher}/${parsed.repo}`.toLowerCase() === expectedRepo;
+    if (!matchesFetched) {
       draft.hfHints = null;
       draft.hfAppliedMessage = null;
     }
@@ -1624,11 +1637,11 @@
               id="new-release-base-model"
               type="url"
               class={["form-input mono", invalidFields.has("base_model") && "is-invalid"]}
-              placeholder="https://huggingface.co/org/model-repo"
+              placeholder="https://huggingface.co/org/model-repo or https://modelscope.cn/models/org/model-repo"
               bind:value={newBaseModel}
             />
             <p class="form-hint">
-              Upstream Hugging Face model repository URL for the unquantized or reference base checkpoint.
+              Upstream Hugging Face or ModelScope repository URL for the unquantized or reference base checkpoint.
             </p>
           </div>
         </div>
@@ -1781,11 +1794,11 @@
               id="new-variant-base-model"
               type="url"
               class={["form-input mono", invalidFields.has("variant.base_model") && "is-invalid"]}
-              placeholder="https://huggingface.co/org/derivative-checkpoint"
+              placeholder="https://huggingface.co/org/derivative-checkpoint or https://modelscope.cn/models/org/derivative-checkpoint"
               bind:value={newVariantBaseModel}
             />
             <p class="form-hint">
-              Link to the unquantized fine-tune or derivative checkpoint on Hugging Face, if published separately.
+              Link to the unquantized fine-tune or derivative checkpoint on Hugging Face or ModelScope, if published separately.
             </p>
           </div>
         </div>
@@ -1813,6 +1826,7 @@
           {@const prefix = `cores[${idx}]`}
           {@const needsDetails = detailsRequiredFor(draft)}
           {@const isUnquantized = UNQUANTIZED_PRECISION_METHODS.has(draft.quantMethod)}
+          {@const nonHfUrl = isNonHfCoreUrl(draft.url)}
           <article class="core-entry-card" aria-label={`Core entry ${idx + 1}`}>
             <div class="core-entry-header">
               <div class="core-entry-title-group">
@@ -1848,10 +1862,10 @@
             </div>
 
             <div class="form-grid">
-              <!-- Hugging Face URL + HF metadata hint fetcher -->
+              <!-- Core URL + HF metadata hint fetcher -->
               <div class="form-field form-field-full">
                 <label class="form-label" for={`core-url-${draft.uid}`}>
-                  Hugging Face Core URL <span class="form-required" aria-hidden="true">*</span>
+                  Core URL (Hugging Face or ModelScope) <span class="form-required" aria-hidden="true">*</span>
                 </label>
                 <div class="hf-url-input-row">
                   <input
@@ -1861,16 +1875,18 @@
                       "form-input mono",
                       (invalidFields.has(`${prefix}.url`) || invalidFields.has(prefix)) && "is-invalid",
                     ]}
-                    placeholder="https://huggingface.co/publisher/repo (or .../tree/branch/subdir)"
+                    placeholder="https://huggingface.co/publisher/repo or https://modelscope.cn/models/publisher/repo"
                     bind:value={draft.url}
                     oninput={() => handleCoreUrlInput(draft)}
                   />
                   <button
                     type="button"
                     class="btn btn-sm hf-fetch-btn"
-                    disabled={draft.hfLoading || draft.url.trim().length === 0}
+                    disabled={draft.hfLoading || draft.url.trim().length === 0 || nonHfUrl}
                     onclick={() => handleFetchHfHints(draft)}
-                    title="Query public Hugging Face metadata to check link health and suggest hardware, TP, and quant hints"
+                    title={nonHfUrl
+                      ? "Auto-fill hints are only available for Hugging Face URLs"
+                      : "Query public Hugging Face metadata to check link health and suggest hardware, TP, and quant hints"}
                   >
                     {draft.hfLoading ? "Fetching…" : "Fetch hints from HF"}
                   </button>

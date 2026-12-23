@@ -11,6 +11,7 @@
   import {
     buildFlareDownloadCommand,
     copyToClipboard,
+    formatHostShortLabel,
     getAlertHealth,
     lockBodyScroll,
   } from "../lib/format.js";
@@ -85,7 +86,7 @@
   });
 
   const commandById = $derived.by(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, string | null>();
     for (const core of cores) {
       map.set(core.id, buildFlareDownloadCommand(core));
     }
@@ -359,21 +360,23 @@
                               Details
                             </button>
                           {/if}
-                          <button
-                            type="button"
-                            class={copiedCmdId === core.id ? "btn btn-xs btn-copied" : "btn btn-xs"}
-                            title={cmd}
-                            onclick={() => handleCopyCmd(core.id)}
-                          >
-                            {copiedCmdId === core.id ? "Copied!" : "Copy cmd"}
-                          </button>
+                          {#if cmd}
+                            <button
+                              type="button"
+                              class={copiedCmdId === core.id ? "btn btn-xs btn-copied" : "btn btn-xs"}
+                              title={cmd}
+                              onclick={() => handleCopyCmd(core.id)}
+                            >
+                              {copiedCmdId === core.id ? "Copied!" : "Copy cmd"}
+                            </button>
+                          {/if}
                           <a
                             class="btn btn-xs btn-primary"
                             href={core.url}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            HF <span aria-hidden="true">↗</span>
+                            {formatHostShortLabel(core.host)} <span aria-hidden="true">↗</span>
                           </a>
                         </div>
                       </div>

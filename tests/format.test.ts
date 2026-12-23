@@ -5,6 +5,7 @@ import {
   formatBpw,
   formatCompactNumber,
   formatHostLabel,
+  formatHostShortLabel,
   formatKld,
   formatMetricsSource,
   formatTimestamp,
@@ -52,8 +53,11 @@ describe("format helpers", () => {
 
   it("formats host labels", () => {
     expect(formatHostLabel("huggingface")).toBe("Hugging Face");
-    expect(formatHostLabel("modelscope")).toBe("Modelscope");
+    expect(formatHostLabel("modelscope")).toBe("ModelScope");
+    expect(formatHostLabel("custom")).toBe("Custom");
     expect(formatHostLabel("")).toBe("");
+    expect(formatHostShortLabel("huggingface")).toBe("HF");
+    expect(formatHostShortLabel("modelscope")).toBe("ModelScope");
   });
 
   it("computes alert health with >= 2 errorCount threshold for transient errors", () => {
@@ -164,6 +168,15 @@ describe("format helpers", () => {
         }),
       ).toBe("flare download org/Unsafe-FLARE");
     }
+
+    // Returns null for non-Hugging Face hosts (prevents cross-host namespace confusion)
+    expect(
+      buildFlareDownloadCommand({
+        host: "modelscope",
+        repoFullName: "Qwen/Qwen3-FLARE",
+        explicitRefPath: null,
+      }),
+    ).toBeNull();
 
     // Throws cleanly on invalid or unsafe repoFullName
     for (const badRepo of ["org/repo;rm -rf /", "-org/repo", "org/repo..bad", "noslash", "a/b/c"]) {

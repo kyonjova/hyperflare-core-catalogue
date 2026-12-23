@@ -5,6 +5,7 @@ import {
 } from "../lib/submission.js";
 import { resolveSiteBaseUrl } from "../lib/url.js";
 import {
+  ALLOWED_HOSTS,
   COMPONENT_SCOPE_IDS,
   HARDWARE_LIST,
   PRECISION_METHODS,
@@ -27,7 +28,7 @@ export const GET: APIRoute = ({ site }) => {
 
 - Full catalogue (all cores, releases, variants, and merged Hub metadata):
   \`${root}catalogue.json\`
-- Live Hugging Face Hub stats & link-health cache:
+- Live Hugging Face & ModelScope Hub stats & link-health cache:
   \`${root}hub-metadata.json\`
 - Submission JSON Schema (Draft 2020-12, includes current release IDs & vocabularies):
   \`${root}schema/submission.schema.json\`
@@ -64,6 +65,21 @@ curl -X POST https://api.github.com/repos/kyonjova/hyperflare-core-catalogue/iss
     "body": "<!-- hyperflare-submission-start -->\\n\`\`\`json\\n{ ... }\\n\`\`\`\\n<!-- hyperflare-submission-end -->"
   }'
 \`\`\`
+
+### Option 3: Local stdio MCP Server (Zero Hosted Infrastructure)
+
+Run the built-in JSON-RPC 2.0 MCP server locally from a checkout of \`kyonjova/hyperflare-core-catalogue\` (using your own \`GITHUB_TOKEN\`, \`GH_TOKEN\`, or \`gh auth login\`):
+
+\`\`\`bash
+npm run --silent mcp
+\`\`\`
+
+Exposed tools:
+- \`search_cores\` — search/filter cores by query, type, hardware, TP, quant, \`components\` (\`scope:method\`), techniques, capabilities, license, host, BPW range, or publisher, returning synthesized \`flare download\` commands
+- \`list_releases\` — list releases (including barebones recipe skeletons with \`coreCount: 0\`)
+- \`parse_astrolabe\` — parse Astrolabe Discord (\`y\`) summaries or JSON reports into catalogue metrics
+- \`validate_submission\` — dry-run validate \`add_cores\` or \`update_metrics\` payloads against the current catalogue
+- \`submit_core\` — validate and open a GitHub Issue on \`kyonjova/hyperflare-core-catalogue\` (supports \`dryRun: true\`)
 
 ### Payload Format (\`submission.md\`)
 
@@ -151,10 +167,15 @@ ${COMPONENT_SCOPE_IDS.map((s) => `\`${s}\``).join(", ")}
 ### Techniques (\`techniques\`)
 ${TECHNIQUE_IDS.map((t) => `\`${t}\``).join(", ")}
 
+### Allowed Hosts (\`host\`)
+${Object.entries(ALLOWED_HOSTS)
+  .map(([domain, id]) => `\`${id}\` (\`https://${domain}/...\`)`)
+  .join(", ")}
+
 ## Validation Notes
 
 - Fetch \`${root}catalogue.json\` first to check existing \`releases[].releaseId\` values (including barebones skeletons with \`coreCount: 0\`) and avoid duplicate \`(host, publisher, repo, hardware, build)\` entries.
-- Only \`https://huggingface.co/...\` URLs without query strings, fragments, or credentials are accepted.
+- Supported hosts: \`https://huggingface.co/<publisher>/<repo>[/tree/<ref>|/blob/<ref>/<file>]\` and \`https://modelscope.cn/models/<publisher>/<repo>[/summary|/files|/tree/<ref>|/blob/<ref>/<file>|/file/view/<ref>/<file>]\` (\`www.modelscope.cn\` also accepted; HTTPS only, without query strings, fragments, empty path segments, or credentials).
 - \`metrics\` is optional. \`metrics.kld\` is rejected on unquantized precisions (\`bf16\`, \`fp16\`, \`fp32\`).
 - Benchmarks can be captured with Astrolabe (\`https://github.com/original-el8/astrolabe\`).
 `;

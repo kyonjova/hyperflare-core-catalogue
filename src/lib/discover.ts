@@ -494,8 +494,9 @@ export function parseReadmeFrontmatter(markdown: string): {
 
 function normalizeHfRepoSlug(input: string): string | null {
   const trimmed = input.trim();
-  const urlMatch = trimmed.match(/^https?:\/\/huggingface\.co\/([^/?#]+\/[^/?#]+)/i);
-  const slug = urlMatch?.[1] ?? trimmed;
+  const hfMatch = trimmed.match(/^https?:\/\/huggingface\.co\/([^/?#]+\/[^/?#]+)/i);
+  const msMatch = trimmed.match(/^https?:\/\/(?:www\.)?modelscope\.cn\/models\/([^/?#]+\/[^/?#]+)/i);
+  const slug = hfMatch?.[1] ?? msMatch?.[1] ?? trimmed;
   if (!HF_REPO_FULL_RE.test(slug) || slug.includes("..")) return null;
   return slug.toLowerCase();
 }

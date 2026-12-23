@@ -11,6 +11,7 @@
     CAPABILITY_LABELS,
     computeFacetCounts,
     filterCores,
+    formatComponentPrecisionLabel,
     sortCores,
     type FilterState,
     type SortMode,
@@ -788,6 +789,18 @@
       });
     }
 
+    for (const comp of f.components) {
+      chips.push({
+        id: `comp:${comp}`,
+        key: "Component",
+        label: formatComponentPrecisionLabel(comp),
+        remove: () =>
+          handleFilterChange({
+            components: f.components.filter((item) => item !== comp),
+          }),
+      });
+    }
+
     for (const tech of f.techniques) {
       chips.push({
         id: `tech:${tech}`,
@@ -1187,7 +1200,7 @@
             onchange={handleSortChange}
           >
             <option value="newest">Newly added</option>
-            <option value="updated">Recently updated on HF</option>
+            <option value="updated">Recently updated on Hub</option>
             <option value="downloads">Most downloaded</option>
             <option value="likes">Most liked</option>
             <option value="name">Name</option>

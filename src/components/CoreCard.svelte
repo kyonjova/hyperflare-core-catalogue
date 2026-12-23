@@ -4,6 +4,7 @@
     copyToClipboard,
     formatBpw,
     formatCompactNumber,
+    formatHostShortLabel,
     formatKld,
     formatMetricsSource,
     formatTokens,
@@ -155,6 +156,7 @@
 
   async function handleCopy(event: MouseEvent) {
     event.stopPropagation();
+    if (!flareDownloadCmd) return;
     const ok = await copyToClipboard(flareDownloadCmd);
     if (!ok) {
       copied = false;
@@ -317,15 +319,17 @@
     </div>
 
     <div class="core-card-actions-flat">
-      <button
-        type="button"
-        class={["card-text-action is-strong", copied && "is-copied"]}
-        onclick={handleCopy}
-        title={flareDownloadCmd}
-        aria-label={`Copy command: ${flareDownloadCmd}`}
-      >
-        {copied ? "Copied!" : "Copy pull"}
-      </button>
+      {#if flareDownloadCmd}
+        <button
+          type="button"
+          class={["card-text-action is-strong", copied && "is-copied"]}
+          onclick={handleCopy}
+          title={flareDownloadCmd}
+          aria-label={`Copy command: ${flareDownloadCmd}`}
+        >
+          {copied ? "Copied!" : "Copy pull"}
+        </button>
+      {/if}
       <button
         type="button"
         class="card-text-action"
@@ -343,7 +347,7 @@
         rel="noopener noreferrer"
         onclick={(e) => e.stopPropagation()}
       >
-        HF <span aria-hidden="true">↗</span>
+        {formatHostShortLabel(core.host)} <span aria-hidden="true">↗</span>
       </a>
     </div>
   </div>

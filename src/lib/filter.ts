@@ -3,8 +3,13 @@ import {
   CAPABILITIES,
   CAPABILITY_IDS,
   CAPABILITY_LABELS,
+  COMPONENT_SCOPE_IDS,
+  COMPONENT_SCOPE_LABELS,
+  PRECISION_LABELS,
+  PRECISION_METHODS,
   RELEASE_TYPES,
   type CapabilityId,
+  type ComponentScope,
   type HardwareId,
   type PrecisionMethod,
   type ReleaseType,
@@ -12,6 +17,44 @@ import {
 } from "./vocab.js";
 
 export { CAPABILITIES, CAPABILITY_IDS, CAPABILITY_LABELS, type CapabilityId };
+
+const COMPONENT_SCOPE_SET = new Set<string>(COMPONENT_SCOPE_IDS);
+const PRECISION_METHOD_SET = new Set<string>(PRECISION_METHODS);
+
+export function parseComponentPrecisionKey(
+  key: string,
+): { scope: ComponentScope; method: PrecisionMethod } | null {
+  const parts = key.trim().toLowerCase().split(":");
+  if (parts.length !== 2) return null;
+  const [scope, method] = parts;
+  if (!scope || !method) return null;
+  if (!COMPONENT_SCOPE_SET.has(scope) || !PRECISION_METHOD_SET.has(method)) return null;
+  return {
+    scope: scope as ComponentScope,
+    method: method as PrecisionMethod,
+  };
+}
+
+export function getCoreComponentPrecisions(core: NormalizedCore): string[] {
+  const components = core.quant.components;
+  if (!components || components.length === 0) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const comp of components) {
+    const key = `${comp.scope}:${comp.method}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(key);
+    }
+  }
+  return out;
+}
+
+export function formatComponentPrecisionLabel(key: string): string {
+  const parsed = parseComponentPrecisionKey(key);
+  if (!parsed) return key;
+  return `${COMPONENT_SCOPE_LABELS[parsed.scope]} · ${PRECISION_LABELS[parsed.method]}`;
+}
 
 export type LineageFilter = "base" | "derivative";
 export type SortMode = "newest" | "updated" | "downloads" | "likes" | "name";
@@ -51,6 +94,7 @@ export interface FilterState {
   release: string[];
   publisher: string[];
   quant: PrecisionMethod[];
+  components: string[];
   techniques: TechniqueId[];
   capabilities: CapabilityId[];
   license: string[];
@@ -73,6 +117,7 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   release: [],
   publisher: [],
   quant: [],
+  components: [],
   techniques: [],
   capabilities: [],
   license: [],
@@ -95,6 +140,7 @@ type DimensionKey =
   | "release"
   | "publisher"
   | "quant"
+  | "components"
   | "techniques"
   | "capabilities"
   | "license"
@@ -172,6 +218,13 @@ function matchesFilter(
     return false;
   }
 
+  if (exclude !== "components" && state.components.length > 0) {
+    const coreComponents = getCoreComponentPrecisions(core);
+    if (!coreComponents.some((comp) => state.components.includes(comp))) {
+      return false;
+    }
+  }
+
   if (
     exclude !== "techniques" &&
     state.techniques.length > 0 &&
@@ -242,6 +295,7 @@ export interface FacetCounts {
   release: Record<string, number>;
   publisher: Record<string, number>;
   quant: Record<string, number>;
+  components: Record<string, number>;
   techniques: Record<string, number>;
   capabilities: Record<CapabilityId, number>;
   license: Record<string, number>;
@@ -275,6 +329,7 @@ export function computeFacetCounts(
     release: createCountMap(),
     publisher: createCountMap(),
     quant: createCountMap(),
+    components: createCountMap(),
     techniques: createCountMap(),
     capabilities: { vision: 0, speculative: 0 },
     license: createCountMap(),
@@ -299,6 +354,11 @@ export function computeFacetCounts(
     if (matchesFilter(core, state, tokens, "release")) inc(counts.release, core.releaseId);
     if (matchesFilter(core, state, tokens, "publisher")) inc(counts.publisher, core.publisher);
     if (matchesFilter(core, state, tokens, "quant")) inc(counts.quant, core.quant.method);
+    if (matchesFilter(core, state, tokens, "components")) {
+      for (const comp of getCoreComponentPrecisions(core)) {
+        inc(counts.components, comp);
+      }
+    }
     if (matchesFilter(core, state, tokens, "techniques")) {
       for (const tech of core.techniques) inc(counts.techniques, tech);
     }

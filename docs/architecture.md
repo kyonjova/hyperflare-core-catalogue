@@ -19,10 +19,10 @@ cores across NVIDIA GPU targets:
 - **Submissions**: Browser-validated `/submit` form or programmatic GitHub Issue
   payload converted into a pull request by `.github/workflows/submission.yml`.
   Maintainer merge to `main` is the sole publication gate.
-- **Daily sync**: `.github/workflows/deploy.yml` refreshes live Hugging Face
-  stats and link health; `.github/workflows/discover.yml` scans trusted
-  publishers for uncatalogued cores and checks catalogued repos for structural
-  drift.
+- **Daily sync**: `.github/workflows/deploy.yml` refreshes live Hugging Face and
+  ModelScope stats and link health; `.github/workflows/discover.yml` scans
+  trusted Hugging Face publishers for uncatalogued cores and checks catalogued
+  HF repos for structural drift.
 
 ### Non-goals
 
@@ -77,10 +77,12 @@ All vocabularies live in `src/lib/vocab.ts` (and are mirrored in
   `text_encoder`, `vae`, `other`.
 - **Techniques (`TECHNIQUES`)**: `qad`, `qat`, `csf`.
 - **Capabilities (`CAPABILITIES`)**: `vision` (`Vision / Multimodal`),
-  `speculative` (`Speculative Decoding`) — derived automatically from Hugging
-  Face Hub metadata and `quant.components` without extra YAML fields.
-- **Allowed hosts (`ALLOWED_HOSTS`)**: `huggingface.co` (extensible string host
-  model ready for additional hosts).
+  `speculative` (`Speculative Decoding`) — derived automatically from Hub
+  metadata (Hugging Face & ModelScope) and `quant.components` without extra YAML
+  fields.
+- **Allowed hosts (`ALLOWED_HOSTS`)**: `huggingface.co` (`huggingface`) and
+  `modelscope.cn` / `www.modelscope.cn` (`modelscope`, requiring
+  `/models/<owner>/<repo>`).
 
 ### YAML Loading & Validation
 
@@ -111,8 +113,9 @@ dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
   facet counts so sibling options remain visible while a facet is active.
 - **Controls**:
   1. Tokenized AND search across release/variant names, company, family, type,
-     publisher, repo, hardware/aliases/SM, quant method/details, techniques, and
-     notes.
+     host, publisher, repo, hardware/aliases/SM, quant method/details, component
+     precision scopes/methods (`scope:method`), techniques, Hub license,
+     capabilities, and notes.
   2. Underline type tabs (`All | LLM | Diffusion | OCR | TTS`; hides empty types
      unless active) plus a `Hide 0` toggle to collapse zero-match facet options.
   3. Hardware die checkboxes (shows dies present in the catalogue or active URL
@@ -123,16 +126,20 @@ dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
   5. Company → Family → Release nested selector (with release search).
   6. Publisher (sorted by frequency).
   7. Primary quantization method.
-  8. Techniques (`QAD`, `QAT`, `CSF`).
-  9. Capabilities (`Vision / Multimodal`, `Speculative Decoding` — derived from
-     Hub metadata and component scopes, excluding `build: text-only` from vision).
-  10. License (Hub-derived, collapsed by default, auto-hidden if Hub metadata is
+  8. Component Precision (`quant.components`, formatted as `Scope · Method`,
+     e.g. `KV cache · FP8`, `LM head · BF12`; collapsed by default, sorted by
+     frequency, synced via `components=scope:method`).
+  9. Techniques (`QAD`, `QAT`, `CSF`).
+  10. Capabilities (`Vision / Multimodal`, `Speculative Decoding` — derived from
+      Hub metadata and component scopes, excluding `build: text-only` from vision).
+  11. License (Hub-derived, collapsed by default, auto-hidden if Hub metadata is
       absent).
-  11. BPW dual-thumb range slider (`BpwSlider.svelte`) with "Include cores
+  12. BPW dual-thumb range slider (`BpwSlider.svelte`) with "Include cores
       without listed BPW".
-  12. Lineage (`Base` vs `Derivatives & fine-tunes`) and release-scoped named
+  13. Lineage (`Base` vs `Derivatives & fine-tunes`) and release-scoped named
       variants.
-  13. Host (hidden automatically while only a single host is present).
+  14. Host (`Hugging Face`, `ModelScope` — hidden automatically while only a
+      single host is present).
 - **Sort modes**: `newest` (`added` desc, tie-broken by downloads), `updated`
   (Hub `lastModified` desc), `downloads`, `likes`, and `name`.
 
@@ -171,10 +178,13 @@ dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
 
 ### Hub Metadata & Link Health (`src/lib/hub.ts`, `scripts/fetch-hub-metadata.ts`)
 
-- Queries Hugging Face unauthenticated (`GET /api/models/{owner}/{repo}`, plus
-  `/refs` only when a core URL specifies an explicit revision path), capturing
-  downloads, likes, `lastModified`, canonicalized `license`, `pipelineTag`,
-  `vision`, and `speculative` flags alongside link health.
+- Queries Hugging Face (`GET https://huggingface.co/api/models/{owner}/{repo}`,
+  plus `/refs` only when a core URL specifies an explicit revision path) and
+  ModelScope (`GET https://modelscope.cn/api/v1/models/{owner}/{repo}`, plus
+  `/revisions` when an explicit revision path is present) unauthenticated,
+  capturing downloads, likes/stars, `lastModified`, canonicalized `license`,
+  `vision`, and `speculative` flags (plus `pipelineTag` on Hugging Face)
+  alongside link health.
 - Fetches the previously deployed `hub-metadata.json` from GitHub Pages as a
   fallback cache on transient errors.
 - Status policy:
@@ -215,10 +225,17 @@ job summary without modifying the rolling issue.
    Hugging Face metadata hints (`src/lib/hf-hints.ts`), opt-in Astrolabe
    summary/JSON paste parsing (`src/lib/astrolabe.ts`), live YAML preview, Copy
    YAML fallback, and prefilled GitHub Issue creation.
-2. **Agent / API submission**: Agents read `/llms.txt` and
-   `/schema/submission.schema.json` and open a GitHub Issue containing the JSON
-   payload between `<!-- hyperflare-submission-start -->` and
-   `<!-- hyperflare-submission-end -->` markers.
+2. **Agent / API & Local MCP submission**:
+   - **Local stdio MCP server (`src/lib/mcp.ts`, `scripts/mcp-server.ts`)**:
+     Zero-dependency JSON-RPC 2.0 MCP server (`npm run --silent mcp`) exposing
+     `search_cores`, `list_releases`, `parse_astrolabe`, `validate_submission`,
+     and `submit_core` (with `dryRun` support and contributor-owned
+     `GITHUB_TOKEN`/`GH_TOKEN`/`gh auth token` authentication). Loads local
+     `cores/` when inside a checkout or fetches `/catalogue.json` remotely.
+   - **Direct GitHub API**: Agents read `/llms.txt` and
+     `/schema/submission.schema.json` and open a GitHub Issue containing the
+     JSON payload between `<!-- hyperflare-submission-start -->` and
+     `<!-- hyperflare-submission-end -->` markers.
 3. **Issue → PR automation (`.github/workflows/submission.yml`,
    `scripts/apply-submission.ts`)**: Triggers on the `core-submission` label or
    payload start marker, re-validates strictly as data, merges via

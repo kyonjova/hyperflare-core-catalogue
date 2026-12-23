@@ -171,6 +171,212 @@ interface HfRefsApiResponse {
   tags?: Array<{ name?: string }>;
 }
 
+interface ModelScopeApiResponse {
+  Code?: number;
+  Message?: string;
+  Data?: {
+    Downloads?: number;
+    Stars?: number;
+    LastUpdatedTime?: number | string;
+    License?: string;
+    Tags?: unknown;
+    Tasks?: Array<{ Name?: string }>;
+  };
+}
+
+interface ModelScopeRevisionsResponse {
+  Code?: number;
+  Data?: {
+    RevisionMap?: {
+      Branches?: Array<{ RevisionName?: string }>;
+      Tags?: Array<{ RevisionName?: string }>;
+    };
+  };
+}
+
+function parseModelScopeTimestamp(raw: number | string | undefined): string | undefined {
+  if (typeof raw === "number" && Number.isFinite(raw) && raw > 0) {
+    const ms = raw < 1e12 ? raw * 1000 : raw;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  }
+  if (typeof raw === "string" && raw.trim().length > 0) {
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? undefined : new Date(parsed).toISOString();
+  }
+  return undefined;
+}
+
+async function fetchModelScopeMetadata(
+  target: FetchRepoTarget,
+  fetchImpl: FetchLike,
+  timeoutMs: number,
+  now: string,
+  prev: HubRepoMetadata | undefined,
+): Promise<HubRepoMetadata> {
+  const parts = target.repoFullName.split("/");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    return {
+      ...(prev ?? {}),
+      health: "error",
+      errorCount: (prev?.errorCount ?? 0) + 1,
+      checkedAt: now,
+    };
+  }
+
+  const apiUrl = `https://modelscope.cn/api/v1/models/${encodeURIComponent(parts[0])}/${encodeURIComponent(parts[1])}`;
+
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(fetchImpl, apiUrl, timeoutMs);
+  } catch {
+    return {
+      ...(prev ?? {}),
+      health: "error",
+      errorCount: (prev?.errorCount ?? 0) + 1,
+      checkedAt: now,
+    };
+  }
+
+  if (res.status === 404) {
+    return { health: "missing", errorCount: 0, checkedAt: now };
+  }
+
+  if (res.status === 401 || res.status === 403) {
+    return { health: "restricted", errorCount: 0, checkedAt: now };
+  }
+
+  if (!res.ok) {
+    return {
+      ...(prev ?? {}),
+      health: "error",
+      errorCount: (prev?.errorCount ?? 0) + 1,
+      checkedAt: now,
+    };
+  }
+
+  let body: ModelScopeApiResponse;
+  try {
+    body = (await res.json()) as ModelScopeApiResponse;
+  } catch {
+    return {
+      ...(prev ?? {}),
+      health: "error",
+      errorCount: (prev?.errorCount ?? 0) + 1,
+      checkedAt: now,
+    };
+  }
+
+  if (typeof body.Code === "number" && body.Code !== 200) {
+    const msg = (body.Message ?? "").toLowerCase();
+    if (
+      body.Code === 10010203001 ||
+      msg.includes("not exist") ||
+      msg.includes("not found") ||
+      msg.includes("不存在")
+    ) {
+      return { health: "missing", errorCount: 0, checkedAt: now };
+    }
+    if (
+      body.Code === 401 ||
+      body.Code === 403 ||
+      msg.includes("permission") ||
+      msg.includes("forbidden") ||
+      msg.includes("权限")
+    ) {
+      return { health: "restricted", errorCount: 0, checkedAt: now };
+    }
+    return {
+      ...(prev ?? {}),
+      health: "error",
+      errorCount: (prev?.errorCount ?? 0) + 1,
+      checkedAt: now,
+    };
+  }
+
+  const data = body.Data;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return {
+      ...(prev ?? {}),
+      health: "error",
+      errorCount: (prev?.errorCount ?? 0) + 1,
+      checkedAt: now,
+    };
+  }
+
+  const lastModified = parseModelScopeTimestamp(data.LastUpdatedTime);
+  const license = typeof data.License === "string" ? normalizeLicenseSlug(data.License) : undefined;
+
+  const lowerTokens = new Set<string>();
+  if (Array.isArray(data.Tags)) {
+    for (const t of data.Tags) {
+      if (typeof t === "string" && t.trim()) lowerTokens.add(t.trim().toLowerCase());
+    }
+  }
+  if (Array.isArray(data.Tasks)) {
+    for (const task of data.Tasks) {
+      if (typeof task?.Name === "string" && task.Name.trim()) {
+        lowerTokens.add(task.Name.trim().toLowerCase());
+      }
+    }
+  }
+
+  const vision =
+    lowerTokens.has("image-text-to-text") ||
+    lowerTokens.has("vision") ||
+    lowerTokens.has("multimodal") ||
+    lowerTokens.has("visual-question-answering");
+  const speculative =
+    lowerTokens.has("speculative-decoding") ||
+    lowerTokens.has("mtp") ||
+    lowerTokens.has("dflash") ||
+    lowerTokens.has("dflash2") ||
+    lowerTokens.has("dflash-2") ||
+    lowerTokens.has("dspark");
+
+  const metadata: HubRepoMetadata = {
+    ...(typeof data.Downloads === "number" ? { downloads: data.Downloads } : {}),
+    ...(typeof data.Stars === "number" ? { likes: data.Stars } : {}),
+    ...(lastModified ? { lastModified } : {}),
+    ...(license ? { license } : {}),
+    ...(vision ? { vision: true } : {}),
+    ...(speculative ? { speculative: true } : {}),
+    gated: false,
+    health: "ok",
+    errorCount: 0,
+    checkedAt: now,
+  };
+
+  if (target.needsRefs) {
+    try {
+      const revsRes = await fetchWithTimeout(fetchImpl, `${apiUrl}/revisions`, timeoutMs);
+      if (revsRes.ok) {
+        const revsData = (await revsRes.json()) as ModelScopeRevisionsResponse;
+        const revMap = revsData?.Data?.RevisionMap;
+        if (revMap && typeof revMap === "object") {
+          const refNames = [
+            ...(revMap.Branches ?? [])
+              .map((b) => b.RevisionName)
+              .filter((n): n is string => typeof n === "string" && n.length > 0),
+            ...(revMap.Tags ?? [])
+              .map((t) => t.RevisionName)
+              .filter((n): n is string => typeof n === "string" && n.length > 0),
+          ];
+          metadata.refs = refNames;
+        } else if (prev?.refs) {
+          metadata.refs = prev.refs;
+        }
+      } else if (prev?.refs) {
+        metadata.refs = prev.refs;
+      }
+    } catch {
+      if (prev?.refs) metadata.refs = prev.refs;
+    }
+  }
+
+  return metadata;
+}
+
 export interface FetchRepoTarget {
   repoKey: string;
   host: string;
@@ -194,6 +400,10 @@ export async function fetchRepoMetadata(
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const now = options.now ?? new Date().toISOString();
   const prev = options.fallbackRepos?.[target.repoKey];
+
+  if (target.host === "modelscope") {
+    return fetchModelScopeMetadata(target, fetchImpl, timeoutMs, now, prev);
+  }
 
   if (target.host !== "huggingface") {
     return prev

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { getCoreCapabilities } from "./filter.js";
-import { formatLicenseLabel } from "./format.js";
+import { formatHostLabel, formatLicenseLabel } from "./format.js";
 import { resolveCoreHubMetadata } from "./hub.js";
 import { validateCatalogueFiles, type RawCatalogueFileInput } from "./schema.js";
 import type {
@@ -17,7 +17,12 @@ import type {
   VariantEntry,
 } from "./types.js";
 import { coreIdentityKey, parseCoreUrl, resolveSiteBaseUrl } from "./url.js";
-import { HARDWARE_MAP, RELEASE_TYPE_LABELS } from "./vocab.js";
+import {
+  COMPONENT_SCOPE_LABELS,
+  HARDWARE_MAP,
+  PRECISION_LABELS,
+  RELEASE_TYPE_LABELS,
+} from "./vocab.js";
 
 export { resolveSiteBaseUrl };
 
@@ -156,6 +161,8 @@ export function loadCatalogue(
           release.family,
           release.type,
           RELEASE_TYPE_LABELS[release.type],
+          parsed.host,
+          formatHostLabel(parsed.host),
           parsed.publisher,
           parsed.repo,
           repoFullName,
@@ -165,6 +172,13 @@ export function loadCatalogue(
           ...hw.aliases,
           core.quant.method,
           core.quant.details ?? "",
+          ...(core.quant.components ?? []).flatMap((comp) => [
+            comp.scope,
+            COMPONENT_SCOPE_LABELS[comp.scope],
+            comp.method,
+            PRECISION_LABELS[comp.method],
+            `${comp.scope}:${comp.method}`,
+          ]),
           ...techniques,
           core.notes ?? "",
         ];

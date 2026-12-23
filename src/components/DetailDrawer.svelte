@@ -3,6 +3,7 @@
   import {
     buildFlareDownloadCommand,
     copyToClipboard,
+    formatHostLabel,
     formatKld,
     formatLicenseLabel,
     formatMetricsSource,
@@ -61,7 +62,10 @@
   }
 
   function formatModelUrlLabel(url: string): string {
-    return url.replace(/^https?:\/\/huggingface\.co\//, "").replace(/\/$/, "");
+    return url
+      .replace(/^https?:\/\/huggingface\.co\//, "")
+      .replace(/^https?:\/\/(?:www\.)?modelscope\.cn\/models\//, "")
+      .replace(/\/$/, "");
   }
 
   function getHealthDisplay(hub: HubRepoMetadata): { label: string; className: string } {
@@ -84,7 +88,7 @@
   }
 
   let healthDisplay = $derived(core?.hub ? getHealthDisplay(core.hub) : null);
-  let flareDownloadCmd = $derived(core ? buildFlareDownloadCommand(core) : "");
+  let flareDownloadCmd = $derived(core ? buildFlareDownloadCommand(core) : null);
   let hasMetrics = $derived(Boolean(core?.metrics));
 
   $effect(() => {
@@ -216,20 +220,22 @@
       </header>
 
       <div class="drawer-body">
-        <section class="drawer-section">
-          <h3 class="drawer-section-title">Quick Download</h3>
-          <div class="drawer-command-box">
-            <pre class="drawer-command-code"><span class="drawer-command-prompt" aria-hidden="true">$</span> <code>{flareDownloadCmd}</code></pre>
-            <button
-              type="button"
-              class={copiedCmd ? "btn btn-sm btn-copied drawer-command-copy" : "btn btn-sm drawer-command-copy"}
-              onclick={handleCopyCmd}
-              aria-label={`Copy command: ${flareDownloadCmd}`}
-            >
-              {copiedCmd ? "Copied!" : "Copy"}
-            </button>
-          </div>
-        </section>
+        {#if flareDownloadCmd}
+          <section class="drawer-section">
+            <h3 class="drawer-section-title">Quick Download</h3>
+            <div class="drawer-command-box">
+              <pre class="drawer-command-code"><span class="drawer-command-prompt" aria-hidden="true">$</span> <code>{flareDownloadCmd}</code></pre>
+              <button
+                type="button"
+                class={copiedCmd ? "btn btn-sm btn-copied drawer-command-copy" : "btn btn-sm drawer-command-copy"}
+                onclick={handleCopyCmd}
+                aria-label={`Copy command: ${flareDownloadCmd}`}
+              >
+                {copiedCmd ? "Copied!" : "Copy"}
+              </button>
+            </div>
+          </section>
+        {/if}
 
         <section class="drawer-section">
           <h3 class="drawer-section-title">Hardware &amp; Deployment</h3>
@@ -527,13 +533,13 @@
 
               <div class="drawer-kv">
                 <span class="drawer-kv-label">Host</span>
-                <span class="drawer-kv-value">{core.host}</span>
+                <span class="drawer-kv-value">{formatHostLabel(core.host)}</span>
               </div>
             </div>
             <div class="drawer-footnote">
-              Downloads, likes, and last-modified timestamps reflect repository-wide Hugging Face
-              Hub metrics for <span class="mono">{core.repoFullName}</span> across all branches and
-              files.
+              Downloads, likes, and last-modified timestamps reflect repository-wide
+              {formatHostLabel(core.host)} metrics for <span class="mono">{core.repoFullName}</span>
+              across all branches and files.
             </div>
           {:else}
             <div class="drawer-kv-grid">
@@ -545,7 +551,7 @@
               </div>
               <div class="drawer-kv">
                 <span class="drawer-kv-label">Host</span>
-                <span class="drawer-kv-value">{core.host}</span>
+                <span class="drawer-kv-value">{formatHostLabel(core.host)}</span>
               </div>
             </div>
             <div class="drawer-footnote">
@@ -587,7 +593,7 @@
           target="_blank"
           rel="noopener noreferrer"
         >
-          Open on Hugging Face <span aria-hidden="true">↗</span>
+          Open on {formatHostLabel(core.host)} <span aria-hidden="true">↗</span>
         </a>
       </footer>
     </div>

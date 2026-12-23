@@ -147,4 +147,6 @@ export const CAPABILITY_LABELS: Record<CapabilityId, string> = Object.fromEntrie
 
 export const ALLOWED_HOSTS: Record<string, string> = {
   "huggingface.co": "huggingface",
+  "modelscope.cn": "modelscope",
+  "www.modelscope.cn": "modelscope",
 };

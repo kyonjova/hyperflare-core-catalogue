@@ -1,4 +1,8 @@
-import { CAPABILITY_LABELS, type FilterState } from "./filter.js";
+import {
+  CAPABILITY_LABELS,
+  formatComponentPrecisionLabel,
+  type FilterState,
+} from "./filter.js";
 import { formatLicenseLabel } from "./format.js";
 import type { NormalizedCore } from "./types.js";
 import { parseUrlState, serializeUrlState, type CatalogueViewState } from "./url-state.js";
@@ -123,6 +127,9 @@ export function makeDefaultSavedViewName(state: CatalogueViewState): string {
   }
   if (f.quant.length > 0) {
     parts.push(f.quant.map((q) => PRECISION_LABELS[q]).join("/"));
+  }
+  if (f.components.length > 0) {
+    parts.push(f.components.slice(0, 2).map((c) => formatComponentPrecisionLabel(c)).join(", "));
   }
   if (f.capabilities.length > 0) {
     parts.push(f.capabilities.map((c) => CAPABILITY_LABELS[c].split(" ")[0]).join("/"));

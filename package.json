@@ -1,6 +1,6 @@
 {
   "name": "hyperflare-core-catalogue",
-  "version": "8.0.0",
+  "version": "9.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,6 +16,7 @@
     "discover": "tsx scripts/discover.ts",
     "check:links": "tsx scripts/check-changed-links.ts",
     "apply:submission": "tsx scripts/apply-submission.ts",
+    "mcp": "tsx scripts/mcp-server.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"

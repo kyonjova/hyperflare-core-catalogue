@@ -35,7 +35,14 @@ export function formatTimestamp(iso: string | null | undefined): string {
 
 export function formatHostLabel(host: string): string {
   if (host === "huggingface") return "Hugging Face";
+  if (host === "modelscope") return "ModelScope";
   return host.length > 0 ? host.charAt(0).toUpperCase() + host.slice(1) : host;
+}
+
+export function formatHostShortLabel(host: string): string {
+  if (host === "huggingface") return "HF";
+  if (host === "modelscope") return "ModelScope";
+  return formatHostLabel(host);
 }
 
 const KNOWN_LICENSE_LABELS: Record<string, string> = {
@@ -75,8 +82,12 @@ export function formatLicenseLabel(slug: string): string {
 }
 
 export function buildFlareDownloadCommand(
-  core: Pick<NormalizedCore, "repoFullName" | "explicitRefPath" | "hub">,
-): string {
+  core: Pick<NormalizedCore, "repoFullName" | "explicitRefPath" | "hub"> & { host?: string },
+): string | null {
+  if (core.host !== undefined && core.host !== "huggingface") {
+    return null;
+  }
+
   if (!SAFE_REPO_FULL_NAME_RE.test(core.repoFullName) || core.repoFullName.includes("..")) {
     throw new Error(`Invalid repository name for flare download: "${core.repoFullName}"`);
   }

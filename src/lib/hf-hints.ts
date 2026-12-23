@@ -1,5 +1,6 @@
+import { formatHostLabel } from "./format.js";
 import type { NormalizedRelease } from "./types.js";
-import { parseCoreUrl } from "./url.js";
+import { parseBaseModelUrl, parseCoreUrl } from "./url.js";
 import {
   HARDWARE_LIST,
   type HardwareId,
@@ -10,6 +11,7 @@ import {
 export type HfHintStatus = "ok" | "missing" | "restricted" | "error";
 
 export interface HfCoreHints {
+  host: string | null;
   repoFullName: string;
   status: HfHintStatus;
   statusMessage: string;
@@ -252,16 +254,23 @@ export function parseReadmeHints(readme: string): {
   };
 }
 
-function normalizeHfRepoSlug(input: string): string | null {
+function normalizeRepoSlug(input: string): string | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
   if (/^https?:\/\//i.test(trimmed)) {
+    const parsed = parseBaseModelUrl(trimmed);
+    if (parsed.ok) {
+      return `${parsed.publisher}/${parsed.repo}`.toLowerCase();
+    }
     try {
-      const parsed = new URL(trimmed);
-      if (parsed.hostname.toLowerCase() !== "huggingface.co") return null;
-      const parts = parsed.pathname.split("/").filter(Boolean);
-      if (parts.length >= 2) {
+      const url = new URL(trimmed);
+      const host = url.hostname.toLowerCase();
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (host === "huggingface.co" && parts.length >= 2) {
         return `${parts[0]}/${parts[1]}`.toLowerCase();
+      }
+      if ((host === "modelscope.cn" || host === "www.modelscope.cn") && parts[0] === "models" && parts.length >= 3) {
+        return `${parts[1]}/${parts[2]}`.toLowerCase();
       }
     } catch {
       return null;
@@ -290,7 +299,7 @@ export function matchReleaseByBaseModels(
 ): MatchedReleaseResult | null {
   const slugs = new Set<string>();
   for (const bm of baseModels) {
-    const slug = normalizeHfRepoSlug(bm);
+    const slug = normalizeRepoSlug(bm);
     if (slug) slugs.add(slug);
   }
   if (slugs.size === 0) return null;
@@ -299,7 +308,7 @@ export function matchReleaseByBaseModels(
   for (const rel of releases) {
     for (const [variantId, variant] of Object.entries(rel.variants)) {
       if (!variant.base_model) continue;
-      const varSlug = normalizeHfRepoSlug(variant.base_model);
+      const varSlug = normalizeRepoSlug(variant.base_model);
       if (varSlug && slugs.has(varSlug)) {
         return { release: rel, variantId };
       }
@@ -307,7 +316,7 @@ export function matchReleaseByBaseModels(
   }
 
   for (const rel of releases) {
-    const relSlug = normalizeHfRepoSlug(rel.baseModel);
+    const relSlug = normalizeRepoSlug(rel.baseModel);
     if (relSlug && slugs.has(relSlug)) {
       return { release: rel, variantId: null };
     }
@@ -429,6 +438,7 @@ export async function fetchHuggingFaceCoreHints(
   const parsed = parseCoreUrl(rawUrl);
   if (!parsed.ok) {
     return {
+      host: null,
       repoFullName: "",
       status: "error",
       statusMessage: parsed.error,
@@ -449,8 +459,30 @@ export async function fetchHuggingFaceCoreHints(
     };
   }
 
-  const { publisher, repo, explicitRefPath } = parsed;
+  const { host, publisher, repo, explicitRefPath } = parsed;
   const repoFullName = `${publisher}/${repo}`;
+  if (host !== "huggingface") {
+    return {
+      host,
+      repoFullName,
+      status: "error",
+      statusMessage: `Auto-fill hints are currently only supported for Hugging Face URLs (got ${formatHostLabel(host)}). Enter fields from the model card manually.`,
+      requestedBranch: null,
+      branchVerified: null,
+      branches: [],
+      hardware: null,
+      hardwareSource: null,
+      tp: [],
+      tpSource: null,
+      quantMethod: null,
+      quantSource: null,
+      bpw: null,
+      bpwSource: null,
+      techniques: [],
+      techniquesSource: null,
+      baseModels: [],
+    };
+  }
   const repoApiBase = `${HF_ORIGIN}/api/models/${encodeURIComponent(publisher)}/${encodeURIComponent(repo)}`;
 
   let modelRes: { status: number; data: unknown };
@@ -463,6 +495,7 @@ export async function fetchHuggingFaceCoreHints(
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Network error";
     return {
+      host,
       repoFullName,
       status: "error",
       statusMessage: `Could not reach Hugging Face (${msg}).`,
@@ -485,6 +518,7 @@ export async function fetchHuggingFaceCoreHints(
 
   if (modelRes.status === 404) {
     return {
+      host,
       repoFullName,
       status: "missing",
       statusMessage: "Repository not found on Hugging Face (404).",
@@ -507,6 +541,7 @@ export async function fetchHuggingFaceCoreHints(
 
   if (modelRes.status === 401 || modelRes.status === 403) {
     return {
+      host,
       repoFullName,
       status: "restricted",
       statusMessage: "Repository is private or requires authentication (401/403).",
@@ -529,6 +564,7 @@ export async function fetchHuggingFaceCoreHints(
 
   if (modelRes.status < 200 || modelRes.status >= 300 || !modelRes.data || typeof modelRes.data !== "object") {
     return {
+      host,
       repoFullName,
       status: "error",
       statusMessage: `Hugging Face API returned HTTP ${modelRes.status}.`,
@@ -716,6 +752,7 @@ export async function fetchHuggingFaceCoreHints(
   }
 
   return {
+    host,
     repoFullName,
     status,
     statusMessage,

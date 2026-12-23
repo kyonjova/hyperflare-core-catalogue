@@ -2,7 +2,13 @@
 import RssPreview, { type RssPreviewItem } from "../components/RssPreview.svelte";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import { buildRssXml, MAX_FEED_ITEMS, selectFeedCores } from "../lib/feed.js";
-import { formatBpw, formatKld, formatTokens, formatTps } from "../lib/format.js";
+import {
+  formatBpw,
+  formatHostShortLabel,
+  formatKld,
+  formatTokens,
+  formatTps,
+} from "../lib/format.js";
 import { loadProjectCatalogue } from "../lib/loader.js";
 import { resolveSiteBaseUrl } from "../lib/url.js";
 import { PRECISION_LABELS, RELEASE_TYPE_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
@@ -40,6 +46,7 @@ const items: RssPreviewItem[] = selectFeedCores(catalogue.cores, MAX_FEED_ITEMS)
     typeLabel: RELEASE_TYPE_LABELS[core.type],
     publisher: core.publisher,
     repoFullName: core.repoFullName,
+    hostShortLabel: formatHostShortLabel(core.host),
     url: core.url,
     hardwareDisplay: core.hardwareDisplay,
     architecture: core.architecture,

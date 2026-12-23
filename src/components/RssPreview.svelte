@@ -8,6 +8,7 @@
     typeLabel: string;
     publisher: string;
     repoFullName: string;
+    hostShortLabel: string;
     url: string;
     hardwareDisplay: string;
     architecture: string;
@@ -198,7 +199,7 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                HF <span aria-hidden="true">↗</span>
+                {item.hostShortLabel} <span aria-hidden="true">↗</span>
               </a>
             </div>
           </div>

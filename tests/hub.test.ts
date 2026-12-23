@@ -339,3 +339,97 @@ describe("extractHubLicense and extractHubCapabilities", () => {
     });
   });
 });
+
+describe("ModelScope metadata fetching", () => {
+  it("fetches downloads, likes, timestamp, license, and capabilities from ModelScope API", async () => {
+    const calls: string[] = [];
+    const fakeFetch: FetchLike = async (input) => {
+      const url = String(input);
+      calls.push(url);
+      if (url === "https://modelscope.cn/api/v1/models/Qwen/Qwen3-FLARE") {
+        return jsonResponse({
+          Code: 200,
+          Data: {
+            Downloads: 1234,
+            Stars: 88,
+            LastUpdatedTime: 1797724800,
+            License: "Apache License 2.0",
+            Tags: ["vision", "mtp"],
+          },
+        });
+      }
+      if (url === "https://modelscope.cn/api/v1/models/Qwen/Qwen3-FLARE/revisions") {
+        return jsonResponse({
+          Code: 200,
+          Data: {
+            RevisionMap: {
+              Branches: [{ RevisionName: "master" }, { RevisionName: "gb202" }],
+              Tags: [{ RevisionName: "v1.0" }],
+            },
+          },
+        });
+      }
+      if (url === "https://modelscope.cn/api/v1/models/Qwen/Missing-Core") {
+        return jsonResponse({ Code: 10010203001, Message: "模型不存在" });
+      }
+      if (url === "https://modelscope.cn/api/v1/models/Qwen/Private-Core") {
+        return new Response("forbidden", { status: 403 });
+      }
+      return new Response("error", { status: 502 });
+    };
+
+    const cores = [
+      makeCore({
+        id: "ms1",
+        host: "modelscope",
+        repoKey: "modelscope:qwen/qwen3-flare",
+        publisher: "Qwen",
+        repo: "Qwen3-FLARE",
+        repoFullName: "Qwen/Qwen3-FLARE",
+        explicitRefPath: "gb202",
+        url: "https://modelscope.cn/models/Qwen/Qwen3-FLARE/tree/gb202",
+      }),
+      makeCore({
+        id: "ms2",
+        host: "modelscope",
+        repoKey: "modelscope:qwen/missing-core",
+        publisher: "Qwen",
+        repo: "Missing-Core",
+        repoFullName: "Qwen/Missing-Core",
+        url: "https://modelscope.cn/models/Qwen/Missing-Core",
+      }),
+      makeCore({
+        id: "ms3",
+        host: "modelscope",
+        repoKey: "modelscope:qwen/private-core",
+        publisher: "Qwen",
+        repo: "Private-Core",
+        repoFullName: "Qwen/Private-Core",
+        url: "https://modelscope.cn/models/Qwen/Private-Core",
+      }),
+    ];
+
+    const result = await fetchAllHubMetadata(cores, {
+      fetchImpl: fakeFetch,
+      now: "2026-12-23T00:00:00.000Z",
+    });
+
+    expect(calls).toContain("https://modelscope.cn/api/v1/models/Qwen/Qwen3-FLARE");
+    expect(calls).toContain("https://modelscope.cn/api/v1/models/Qwen/Qwen3-FLARE/revisions");
+    expect(result.repos["modelscope:qwen/qwen3-flare"]).toEqual({
+      downloads: 1234,
+      likes: 88,
+      lastModified: new Date(1797724800 * 1000).toISOString(),
+      license: "apache-2.0",
+      vision: true,
+      speculative: true,
+      gated: false,
+      health: "ok",
+      errorCount: 0,
+      checkedAt: "2026-12-23T00:00:00.000Z",
+      refs: ["master", "gb202", "v1.0"],
+    });
+    expect(result.repos["modelscope:qwen/missing-core"]?.health).toBe("missing");
+    expect(result.repos["modelscope:qwen/private-core"]?.health).toBe("restricted");
+  });
+});

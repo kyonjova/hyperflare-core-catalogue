@@ -1,6 +1,7 @@
 import {
   formatBpw,
   formatCompactNumber,
+  formatHostLabel,
   formatKld,
   formatMetricsSource,
   formatTokens,
@@ -295,11 +296,22 @@ export function compareCores(cores: readonly NormalizedCore[]): CoreComparison {
     }),
   );
 
+  push(
+    buildTextRow({
+      id: "host",
+      category: "identity",
+      label: "Host",
+      values: cores.map((c) => formatHostLabel(c.host)),
+    }),
+  );
+
   push({
     id: "repo",
     category: "identity",
     label: "Repository",
-    isDifferent: !allEqual(cores.map((c) => `${c.repoFullName}@${c.explicitRefPath ?? ""}`)),
+    isDifferent: !allEqual(
+      cores.map((c) => `${c.host}:${c.repoFullName}@${c.explicitRefPath ?? ""}`),
+    ),
     cells: cores.map((c) => ({
       text: c.repoFullName,
       subtext: c.explicitRefPath ? `ref: ${c.explicitRefPath}` : undefined,
