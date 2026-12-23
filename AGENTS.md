@@ -7,6 +7,7 @@ Concise orientation for coding agents working in or submitting to `hyperflare-co
 ```text
 cores/{company}/{release}.yml   # Source of truth (YAML 1.2); cores: [] allowed for barebones recipe skeletons
 data/recipe-suggestions.json    # Curated model suggestions seeded from hyperflare-recipes & diffusion-recipes
+data/trusted-publishers.json    # Extensible HF trusted-publisher watchlist + ignore rules for auto-discovery
 src/lib/
   vocab.ts                      # Single source of truth for hardware dies, precisions, component scopes, techniques, hosts
   types.ts                      # Raw YAML and normalized catalogue types (incl. CoreMetrics)
@@ -21,6 +22,7 @@ src/lib/
   astrolabe.ts                  # Pure parser for Astrolabe Discord (y) summaries & AstrolabeReport JSON
   submission.ts                 # Submission validation, yaml v2 parseDocument AST merger, GitHub Issue codec
   hub.ts                        # Unauthenticated HF API metadata + /refs link-health fetcher & fallback cache
+  discover.ts                   # Trusted-publisher new-repo discovery & all-repo structural drift detector
 src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm)
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
@@ -30,15 +32,16 @@ src/pages/
   llms.txt.ts                   # Agent/API discovery guide (/llms.txt)
   schema/submission.schema.json.ts # Draft 2020-12 JSON Schema (/schema/submission.schema.json)
 scripts/
-  validate.ts                   # Validates cores/**/*.yml + data/recipe-suggestions.json
+  validate.ts                   # Validates cores/**/*.yml, data/recipe-suggestions.json, and data/trusted-publishers.json
   build-data.ts                 # Emits dist/catalogue.json (merging public/hub-metadata.json if present)
   fetch-hub-metadata.ts         # Unified HF metadata + link-health CLI (writes public/ or dist/hub-metadata.json)
+  discover.ts                   # CLI for trusted-publisher discovery & drift check (npm run discover)
   check-changed-links.ts        # PR advisory link-health checker for changed cores
   apply-submission.ts           # Applies issue payload via YAML AST edit with symlink/path-traversal guards
 tests/                          # Vitest unit tests & valid/invalid YAML fixtures
 .github/
   ISSUE_TEMPLATE/core-submission.md
-  workflows/{ci,deploy,submission}.yml
+  workflows/{ci,deploy,discover,submission}.yml
 ```
 
 ## Non-Negotiable Invariants
@@ -63,10 +66,11 @@ tests/                          # Vitest unit tests & valid/invalid YAML fixture
 ```bash
 npm run typecheck   # TypeScript strict check (tsc --noEmit)
 npm test            # Run full Vitest suite
-npm run validate    # Validate cores/**/*.yml + data/recipe-suggestions.json
+npm run validate    # Validate cores/**/*.yml + data/recipe-suggestions.json + data/trusted-publishers.json
 npm run build       # Build static Astro site + /catalogue.json + /llms.txt + /schema/submission.schema.json
 npm run dev         # Local dev server (http://localhost:4321/hyperflare-core-catalogue/)
 npm run fetch:hub -- --out public/hub-metadata.json  # Refresh live Hugging Face stats & link health
+npm run discover                                      # Check trusted publishers for new cores + catalogued repo drift
 ```
 
 ## Submitting Cores Programmatically

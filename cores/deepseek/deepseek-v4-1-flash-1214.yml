@@ -217,3 +217,118 @@ cores:
       details: v5 QAD pure {k2, k3, k4} Hybrid TrellisMX (2.35 bpw) with CSF expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
     techniques: [qad, csf]
     notes: Per-request DUO steering sidecar (jcartu/WARMIND-1214-Steering-Sidecar) on v5 QAD TrellisMX 2.35 bpw for 2x DGX Spark TP2; text + vision, MTP-5.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb300/tree/gb300
+    hardware: gb300
+    variant: warmind-duo
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      details: 100% lossless native DeepSeek-V4.1-Flash-1214 MXFP4-CSF weights with WARMIND v3.5 context-aware DUO steering
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 293.5
+      decode_peak_tps: 1671.9
+      decode_peak_concurrency: 16
+      prefill_tps: 74490
+      context_tokens: 1048576
+      kv_cache_tokens: 13110000
+      source: publisher
+      notes: "1x NVIDIA GB300 (SM103, 256 GB HBM3e + Grace RAM, lil-bench 1.7.1): 290.9-293.5 C=1, 1,671.9 C=16 @ 128K, 74,490 128K prefill, 13.11M KV."
+    notes: Single-chip GB300 (SM103) v3.5 Black Armory DUO core (co-launched with ebfio); text + vision, C=32, MTP-7, per-request steering_scale + precision guardrails.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [3, 4]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      components:
+        - scope: kv_cache
+          method: fp8
+      details: 100% lossless MXFP4-CSF routed experts and FP8 KV precision with WARMIND v3.5 context-aware DUO steering
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 444.4
+      decode_peak_tps: 4157
+      decode_peak_concurrency: 64
+      prefill_tps: 78336
+      context_tokens: 1048576
+      kv_cache_tokens: 89770000
+      source: publisher
+      notes: "4x RTX PRO 6000 (gb202-tp4): 437-444.4 C=1, 4,157 C=64, 78,336 128K prefill, 22.45M KV (89.77M KV w/ DCP=4). 3x GPU (gb202-tp3): 387.5 C=1, 64,637 prefill, 5.55M KV (DCP=3)."
+    notes: Flagship v3.5 unified LCM=12 5-deployment core (TP4/DCP2/DCP4 + TP3/DCP3); text + vision, per-request steering_scale + precision guardrails.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-Lossless-CSF-TP2-Offload-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      details: 100% lossless MXFP4-CSF weights with host RAM expert offload (gb202-tp2-pool) and WARMIND v3.5 DUO steering
+    techniques: [csf]
+    metrics:
+      prefill_tps: 7878
+      context_tokens: 1048576
+      kv_cache_tokens: 1048576
+      source: publisher
+      notes: "2x RTX PRO 6000 (96 GB) + 256 GB host RAM (gb202-tp2-pool): 7,472 32K / 7,878 128K prefill, 1.05M KV auto-pool default."
+    notes: v3.5 TP2 RAM-offload core (2x 96 GB SM120 + 256 GB RAM); text + vision, C=8, MTP-5, per-request WARMIND DUO steering.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-TrellisMX-2.65bpw-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1, 2]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      bpw: 2.65
+      details: Festr v7 QAD 2.65 bpw TrellisMX weights with local512 unified layout and WARMIND DUO steering
+    techniques: [qad]
+    metrics:
+      decode_peak_tps: 997.2
+      decode_peak_concurrency: 16
+      prefill_tps: 13600
+      context_tokens: 1048576
+      kv_cache_tokens: 2530000
+      source: publisher
+      notes: "2x RTX PRO 6000 (gb202-tp2 / tp2-dcp2): 997.2 C=16 @ 32K, 13,600 packed prefill, 1.37M KV (2.53M KV w/ DCP=2); also includes tp1-pool and tp2-pool offload."
+    notes: Unified 4-deployment v2.2 core (gb202-tp2, tp2-dcp2, tp2-pool, tp1-pool) for 1x or 2x 96 GB SM120; text + vision, packed prefill.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-TrellisMX-2.35bpw-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1, 2]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      bpw: 2.35
+      details: 2.35 bpw TrellisMX QAD weights with per-request WARMIND DUO steering
+    techniques: [qad]
+    metrics:
+      prefill_tps: 30801
+      context_tokens: 1048576
+      kv_cache_tokens: 10300000
+      source: publisher
+      notes: "2x RTX PRO 6000 (gb202-tp2 resident): 30,801 32K cold prefill, 10.30M KV (24.77M KV w/ tp2-pool; 11.33M KV w/ tp1-pool)."
+    notes: Unified LCM=2 v2.0 core (gb202-tp2, tp2-pool, tp1-pool) for 1x or 2x 96 GB SM120; text + vision, Flare v0.7.5+.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-BVT31-DUO-v3.5-TP2-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: other
+      bpw: 2.42
+      details: Eidonix BVT v3.1 (2.42 bpw, zero-QAD) routed-MoE quantization with WARMIND v3.5 context-aware DUO steering
+    metrics:
+      prefill_tps: 33660
+      context_tokens: 1048576
+      kv_cache_tokens: 8650752
+      source: publisher
+      notes: "2x RTX PRO 6000 (96 GB, 87.09 GiB/GPU pure VRAM, zero offload): 33,660 128K prefill, 8.65M pure-VRAM KV, 15.5s warm boot."
+    notes: Pure-VRAM 2x 96 GB SM120 core pairing Eidonix BVT v3.1 (2.42 bpw) with WARMIND v3.5 DUO steering; text + vision, C=16, MTP-7.

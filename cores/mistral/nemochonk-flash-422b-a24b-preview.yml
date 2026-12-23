@@ -34,4 +34,33 @@ cores:
     tp: [4]
     added: 2026-12-21
     quant:
-      method: bf16
+      method: mxfp4
+      components:
+        - scope: other
+          method: bf16
+      details: Stock MXFP4 routed experts (512 experts) with native BF16 GDP projections (other component) and WARMIND DUO steering
+    notes: Native BF16 GDP 4x 96 GB SM120 core (256.94 GiB); native Pixtral vision, 1M context, per-request steering_scale.
+
+  - url: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-MXFP8-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-nemochonk-flash-422b-duo
+    tp: [4]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: mxfp8
+        - scope: other
+          method: mxfp8
+      details: MXFP4 routed experts with online MXFP8 GDP projections (other component) and MXFP8 adaptive D=3 W=64 MTP
+    metrics:
+      decode_c1_tps: 259.5
+      decode_peak_tps: 1623.7
+      decode_peak_concurrency: 16
+      prefill_tps: 8996
+      context_tokens: 1048576
+      kv_cache_tokens: 13172736
+      source: publisher
+      notes: "4x RTX PRO 6000 (gb202-tp4 DCP=4, 66.18 GiB/GPU loaded): 259.5 C=1 (s0) / 246.6 (s1), 1,623.7 C=16, 8,996 32K prefill, 13.17M pure HBM KV."
+    notes: v3.5 DCP=4 Online MXFP8 4x 96 GB SM120 core (249.06 GiB); native Pixtral vision, C=16, 1M context, per-request WARMIND DUO steering.

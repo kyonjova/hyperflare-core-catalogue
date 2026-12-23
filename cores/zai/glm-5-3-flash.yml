@@ -8,6 +8,8 @@ variants:
   glm-steam:
     name: TheDrummer GLM-Steam-320B-A18B-v2
     base_model: https://huggingface.co/TheDrummer/GLM-Steam-320B-A18B-v2-FP8
+  warmind-duo:
+    name: WARMIND GLM-5.3-Flash DUO
 
 cores:
   - url: https://huggingface.co/jedi-95/GLM-5.3-Flash-FP4-Local-FLARE
@@ -23,6 +25,27 @@ cores:
           method: nvfp4
       details: NVIDIA ModelOpt NVFP4/MXFP8/FP8 decoder (jedi-95/GLM-5.3-Flash-FP4-Local from nvidia/GLM-5.3-Flash-FP4-Local) with restored BF16 vision tower and NVFP4 MTP-3 draft head
     notes: Branches gb10-tp2 (2x DGX Spark with CP2) and gb10-tp4 / main (4x DGX Spark RoCE ring); 1M context, vision, MTP-3.
+
+  - url: https://huggingface.co/jcartu/WARMIND-GLM-5.3-Flash-DUO-FLARE-gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: Native nvfp4_csf quantized GLM-5.3-Flash-FP4-Local with NVFP4 MTP-7 draft projection and rank-2 WARMIND DUO steering sidecar
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 347.8
+      decode_peak_tps: 1605.8
+      decode_peak_concurrency: 16
+      prefill_tps: 27599
+      source: publisher
+      notes: Public lil-bench 1.7.1 standard suite on 4x RTX PRO 6000 Blackwell TP4 (32K row-sharded prefill, MTP-7).
+    notes: 4x RTX PRO 6000 Blackwell TP4; 32K row-sharded pipelined prefill, MTP-7, per-request steering_scale switch.
 
   - url: https://huggingface.co/rickybrent/GLM-Steam-320B-A18B-v2-NVFP4-HYPERFLARE-TP2-gb10
     hardware: gb10

@@ -51,9 +51,10 @@ Requires Node.js `>=22.0.0`.
 
 ```bash
 npm install
-npm run validate    # Validate cores/**/*.yml against schema & cross-file rules
+npm run validate    # Validate cores/**/*.yml, recipe-suggestions.json, and trusted-publishers.json
 npm test            # Run unit & integration tests (Vitest)
 npm run fetch:hub   # Refresh Hugging Face Hub metadata cache (dist/hub-metadata.json)
+npm run discover    # Check trusted publishers for new cores & detect drift on existing repos
 npm run dev         # Start local Astro development server
 npm run build       # Build static catalogue site into dist/
 ```

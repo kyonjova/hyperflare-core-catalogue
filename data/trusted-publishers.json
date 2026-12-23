@@ -1,0 +1,53 @@
+{
+  "publishers": [
+    {
+      "id": "local-inference-lab",
+      "note": "Local Inference Lab"
+    },
+    {
+      "id": "JMNI-Labs",
+      "note": "nero"
+    },
+    {
+      "id": "FujitsuPolycom",
+      "note": "Jetson / SM87 cores"
+    },
+    {
+      "id": "eidonix",
+      "note": "eidonix"
+    },
+    {
+      "id": "kyonjova",
+      "note": "kyonjova"
+    },
+    {
+      "id": "jcartu",
+      "note": "jcartu"
+    }
+  ],
+  "ignoreRepos": [],
+  "ignoreBranches": [
+    "gb10-1214",
+    "gb10-default",
+    "jcartu/WARMIND-1214-DUO-FLARE-gb300@sm103",
+    "jcartu/WARMIND-1017-FLARE-gb202@v1.1-legacy",
+    "jcartu/WARMIND-1017-FLARE-gb202@gb202-v1.0-972e28e",
+    "jcartu/WARMIND-1017-FLARE-gb202@gb202-6fa01a4",
+    "jcartu/WARMIND-1017-FLARE-gb202@gb202-78b18b1",
+    "jcartu/WARMIND-1017-FLARE-CSF-gb202@v1.1-legacy",
+    "jcartu/WARMIND-1017-FLARE-CSF-gb202@gb202-v1.0-972e28e",
+    "jcartu/WARMIND-1017-FLARE-CSF-gb202@gb202-6fa01a4",
+    "jcartu/WARMIND-1017-FLARE-CSF-gb202@gb202-78b18b1",
+    "jcartu/WARMIND-1017-DUO-FLARE-gb202@v0.5.0-native-c32",
+    "jcartu/WARMIND-1017-DUO-FLARE-gb202@v0.4.4-csf",
+    "jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202@v3-tp1",
+    "jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202@v3-tp2",
+    "jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202@v2",
+    "jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202@v1.1",
+    "jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202@v1.0-mtp5",
+    "JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE@gb10-tp6-c6144-20261114",
+    "JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE@gb10-tp2-202611181217",
+    "JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE@gb10-tp2-mtp",
+    "JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE@gb10-tp2-mtp-20261102"
+  ]
+}

@@ -1,0 +1,170 @@
+name: Catalogue Sync Discovery
+
+on:
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Checks to run (all, new, or drift)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - new
+          - drift
+      modified_days:
+        description: "Lookback window in days for recently modified repos"
+        required: false
+        default: "7"
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: catalogue-sync-discovery
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Run trusted publisher discovery and drift check
+        env:
+          DISCOVER_MODE: ${{ inputs.mode || 'all' }}
+          DISCOVER_MODIFIED_DAYS: ${{ inputs.modified_days || '7' }}
+          DIGEST_OUT: ${{ runner.temp }}/discover-digest.md
+          REPORT_OUT: ${{ runner.temp }}/discover-report.json
+        run: |
+          npm run discover -- \
+            --only "$DISCOVER_MODE" \
+            --modified-days "$DISCOVER_MODIFIED_DAYS" \
+            --format markdown \
+            --out "$DIGEST_OUT" \
+            --json-out "$REPORT_OUT"
+
+      - name: Update rolling Catalogue Sync Digest issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DIGEST_OUT: ${{ runner.temp }}/discover-digest.md
+          REPORT_OUT: ${{ runner.temp }}/discover-report.json
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require("node:fs");
+            const { owner, repo } = context.repo;
+            const LABEL_NAME = "catalogue-sync";
+            const ISSUE_TITLE = "Catalogue Sync Digest";
+
+            const body = fs.readFileSync(process.env.DIGEST_OUT, "utf8");
+            const report = JSON.parse(fs.readFileSync(process.env.REPORT_OUT, "utf8"));
+
+            // Partial manual runs (mode: new or drift) write to step summary only
+            // so they never clobber or falsely close the full rolling digest issue.
+            if (report.mode !== "all") {
+              await core.summary.addRaw(body).write();
+              core.info(`Published partial (${report.mode}) discovery report to job summary without modifying the rolling issue.`);
+              return;
+            }
+
+            // Ensure catalogue-sync label exists
+            try {
+              await github.rest.issues.getLabel({ owner, repo, name: LABEL_NAME });
+            } catch (err) {
+              if (err && err.status === 404) {
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: LABEL_NAME,
+                  color: "f59e0b",
+                  description: "Automated daily sync digest for trusted publisher discovery and core drift",
+                });
+              } else {
+                core.warning(`Could not verify ${LABEL_NAME} label: ${err?.message ?? String(err)}`);
+              }
+            }
+
+            const openIssues = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: "open",
+              labels: LABEL_NAME,
+              per_page: 50,
+            });
+
+            const existing = openIssues.find(
+              (issue) => !issue.pull_request && issue.title === ISSUE_TITLE,
+            );
+
+            const hasActionable = Boolean(report.hasActionableFindings);
+            const hasErrors = Array.isArray(report.errors) && report.errors.length > 0;
+
+            if (hasActionable) {
+              if (existing) {
+                await github.rest.issues.update({
+                  owner,
+                  repo,
+                  issue_number: existing.number,
+                  body,
+                });
+                core.info(`Updated rolling digest issue #${existing.number}.`);
+              } else {
+                const created = await github.rest.issues.create({
+                  owner,
+                  repo,
+                  title: ISSUE_TITLE,
+                  body,
+                  labels: [LABEL_NAME],
+                });
+                core.info(`Created rolling digest issue #${created.data.number}.`);
+              }
+              return;
+            }
+
+            if (existing) {
+              if (hasErrors) {
+                core.warning(
+                  `Keeping open digest issue #${existing.number} unchanged because ${report.errors.length} scan warning(s) occurred.`,
+                );
+                await core.summary.addRaw(body).write();
+                return;
+              }
+
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: existing.number,
+                body,
+              });
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: existing.number,
+                body: "All caught up — no pending new cores or structural deltas detected.",
+              });
+              await github.rest.issues.update({
+                owner,
+                repo,
+                issue_number: existing.number,
+                state: "closed",
+              });
+              core.info(`Closed resolved digest issue #${existing.number}.`);
+            } else {
+              await core.summary.addRaw(body).write();
+              core.info("No actionable findings and no open digest issue.");
+            }
