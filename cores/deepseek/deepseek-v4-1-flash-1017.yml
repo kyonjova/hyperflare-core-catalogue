@@ -150,3 +150,78 @@ cores:
       method: mxfp4
       details: Subspace-edited WARMIND 1017 v1.1 MXFP4 weights (non-CSF)
     notes: Direct weight-edited WARMIND 1017 core for 4x RTX PRO 6000 Blackwell TP4.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-3.00bpw-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1, 2, 3]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      bpw: 3.0
+      details: 3.000 bpw QAD-v5 Hybrid TrellisMX (3.039 bpw w/ lossless inline CSF scales), preserving all 384 routed experts/layer and full multimodal vision
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 323
+      decode_peak_tps: 2166
+      decode_peak_concurrency: 32
+      prefill_tps: 51400
+      context_tokens: 1048576
+      kv_cache_tokens: 20450000
+      source: publisher
+      notes: "3x RTX PRO 6000 (gb202-tp3 resident, C=32): 323 C=1, 2,094-2,166 C=32, 51.4K 128K prefill, 20.45M KV (28.69M w/ tp3-pool). Also includes tp2-pool (15.18M KV) and tp1-pool (5.80M KV)."
+    notes: "Unified LCM=6 4-deployment core (@gb202, 434.17 GiB: tp3 resident + tp3/tp2/tp1-pool offload) for 1x, 2x, or 3x 96 GB SM120; text + vision, 1M context."
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1, 2]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      bpw: 2.35
+      details: 2.350 bpw QAD-v5 Hybrid TrellisMX (2.389 bpw w/ lossless inline CSF scales), preserving all 384 routed experts/layer and full multimodal vision
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 264
+      decode_peak_tps: 1144
+      decode_peak_concurrency: 16
+      prefill_tps: 31800
+      context_tokens: 1048576
+      kv_cache_tokens: 7030000
+      source: publisher
+      notes: "2x RTX PRO 6000 (gb202-tp2 resident): 264 C=1, 1,123-1,144 C=16, 31.8K cold prefill, 7.03M KV (25.79M w/ tp2-pool). 1x GPU tp1-pool: 238-243 C=16, 11.59M KV."
+    notes: "Unified LCM=2 3-deployment core (@gb202, 370.52 GiB: tp2 resident + tp2-pool + tp1-pool) for 1x or 2x 96 GB SM120; text + vision, 1M context."
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-TrellisMX-2.35bpw-Offload-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      bpw: 2.35
+      details: 2.350 bpw QAD-v5 Hybrid TrellisMX (2.389 bpw w/ inline CSF) with zero-copy RAM->VRAM expert offloading and v3_full INT8 ShadowRecur learned predictor
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 110.28
+      kld: 0.106979
+      context_tokens: 1048576
+      kv_cache_tokens: 2250000
+      source: publisher
+      notes: "1x RTX PRO 6000 96 GB (TP1 RAM-offload): 110.28 mean / 128.99 peak 9K decode, 2.25M KV @ 70400M, B200 KLD 0.106979; also verified under 32 GB RTX 5090 cap."
+    notes: Single-GPU SM120 TP1 RAM-offload core (@gb202); full 384-expert model + vision, DSpark MTP-7, C=16, 1M context.
+
+  - url: https://huggingface.co/rickybrent/DeepSeek-V4.1-Flash-1017-TrellisMX-HYPERFLARE-TP2/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      components:
+        - scope: embeddings
+          method: trellismx
+          bpw: 4
+      details: TrellisMX K2-Mix routed experts (brandonmusic/DeepSeek-V4.1-Flash-1017-TrellisMX-K2-Mix) with 4-bit Engram rows and stock attention, shared experts, MTP draft, and vision
+    metrics:
+      context_tokens: 1048576
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell 96 GB TP2 (1M context; requires ds41-trellismx-engine PR #161 build)."
+    notes: 2x RTX PRO 6000 Blackwell TP2 core (@gb202); text + vision, MTP, 1M context (requires PR #161 engine build).

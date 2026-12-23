@@ -1,8 +1,54 @@
-# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
 name: Gemma 4 E2B IT
 company: Google
 family: Gemma
 type: llm
 base_model: https://huggingface.co/google/gemma-4-E2B-it
 
-cores: []
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/Gemma-4-E2B-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    build: c1
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: int4
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: embeddings
+          method: fp8
+      details: W4A16 QAT weights from google/gemma-4-E2B-it-qat-q4_0-unquantized with matched QAT speculative draft assistant (D=3), BF16 16L Gemma 4 Vision, and 2.19 GiB FP8 PLE offloaded to NVMe
+    techniques: [qat]
+    metrics:
+      decode_c1_tps: 60.7
+      prefill_tps: 1532.6
+      context_tokens: 131072
+      kv_cache_tokens: 241700
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (stock flare --memory-limit -400M, NVMe PLE offload, 0 swap): 52.6-60.7 C=1 (peak 76.1), 1,532.6 2.1K / 1,305.4 8.4K prefill, 241.7K KV pool."
+    notes: SM87 / Jetson Orin Nano 8 GB and AGX Orin default C=1 Vision + Text core (@ga10b, 1.83 GiB VRAM + 2.19 GiB NVMe PLE); 131K context.
+
+  - url: https://huggingface.co/FujitsuPolycom/Gemma-4-E2B-Jetson-Flare/tree/c2
+    hardware: ga10b
+    build: c2
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: int4
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: embeddings
+          method: fp8
+      details: W4A16 QAT weights from google/gemma-4-E2B-it-qat-q4_0-unquantized with matched QAT speculative draft assistant (D=3), BF16 16L Gemma 4 Vision, and 2.19 GiB FP8 PLE offloaded to NVMe
+    techniques: [qat]
+    metrics:
+      decode_c1_tps: 61.0
+      decode_peak_tps: 78.1
+      decode_peak_concurrency: 2
+      prefill_tps: 1530.5
+      context_tokens: 131072
+      kv_cache_tokens: 233500
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (C=2, --memory-limit -400M, 0 swap): 61.0 C=1 (peak 83.7), 78.1 C=2 aggregate, 1,530.5 2.1K prefill, 233.5K KV pool."
+    notes: SM87 / Jetson Orin Nano 8 GB and AGX Orin dual-concurrent Vision + Text build (@c2, 1.84 GiB VRAM + 2.19 GiB NVMe PLE); 131K context.

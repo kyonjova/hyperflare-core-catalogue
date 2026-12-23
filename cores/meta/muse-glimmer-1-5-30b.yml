@@ -7,6 +7,8 @@ base_model: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 variants:
   warmind-duo:
     name: WARMIND Muse-Glimmer 1.5 30B DUO
+  cobalt-duo:
+    name: Cobalt Muse-Glimmer 1.5 30B DUO
 
 cores:
   - url: https://huggingface.co/jcartu/WARMIND-Muse-Glimmer-1.5-30B-NVFP4-DUO-FLARE-gb202/tree/gb202
@@ -81,3 +83,51 @@ cores:
       source: publisher
       notes: "1x RTX 5090 (32 GB, text-only, 19.09 GiB loaded): 194.1 tok/s C=1 (s=1.0), 1,268.5 C=16 (s=0.0), 3,674 32K prefill, 802K KV (262K max context)."
     notes: Single-GPU RTX 5090 4.0 bpw EXL3 text-only core with decode-aware WARMIND DUO steering.
+
+  - url: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-FLARE/tree/gb202-tp1
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: mixed
+        - scope: kv_cache
+          method: nvfp4
+      details: Official Meta mixed-precision NVFP4 checkpoint (W4A4 SwiGLU MLP, W4A16 attention/embeddings/lm_head), 50L vision encoder (MXFP8 attn/fc2 + W4A16 NVFP4 fc1), 15-token W4A16 NVFP4 DFlash2 assistant, BF16 SWA rings + NVFP4 4o6k global KV
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 1785856
+      source: publisher
+      notes: "1x RTX 5090 32 GiB (--memory-limit 30G, 22.77 GiB loaded): 1,785,856 KV tokens (13,952 pages, 47 shared snapshots), C=8, 4 concurrent image slots."
+    notes: Single-GPU RTX 5090 32 GiB full multimodal text + vision core (@gb202-tp1); native Meta NVFP4 + 15-token DFlash2 drafter, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-DUO-FLARE/tree/gb202-tp1
+    hardware: gb202
+    variant: cobalt-duo
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: mixed
+        - scope: kv_cache
+          method: fp8
+      details: Official Meta QAD NVFP4 weights, 50L MXFP8/W4A16 vision encoder, 15-token W4A16-NVFP4 DFlash-2 assistant, native FP8 KV cache, and embedded Schema v2 Cobalt DUO runtime steering sidecar
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 329.2
+      decode_peak_tps: 957.4
+      decode_peak_concurrency: 8
+      prefill_tps: 9925.9
+      context_tokens: 1048576
+      kv_cache_tokens: 1138688
+      source: publisher
+      notes: "1x RTX 5090 32 GiB (--memory-limit 30G, 22.46 GiB loaded, Cobalt DUO scale=1.0): 329.2 median C=1 @ 0K (342.1 stock), 957.4 pure / 886.8 e2e C=8 @ 0K, 9,925.9 8K / 9,194.5 32K prefill, 1.14M FP8 KV."
+    notes: Single-GPU RTX 5090 32 GiB full multimodal Cobalt DUO core (@gb202-tp1); per-request steering_scale (0.0 bit-exact stock / 1.0 Cobalt DUO), 15-token DFlash-2, 1M context.

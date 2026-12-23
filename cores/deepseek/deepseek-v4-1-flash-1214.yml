@@ -322,7 +322,7 @@ cores:
     tp: [2]
     added: 2026-12-23
     quant:
-      method: other
+      method: bvt
       bpw: 2.42
       details: Eidonix BVT v3.1 (2.42 bpw, zero-QAD) routed-MoE quantization with WARMIND v3.5 context-aware DUO steering
     metrics:
@@ -332,3 +332,161 @@ cores:
       source: publisher
       notes: "2x RTX PRO 6000 (96 GB, 87.09 GiB/GPU pure VRAM, zero offload): 33,660 128K prefill, 8.65M pure-VRAM KV, 15.5s warm boot."
     notes: Pure-VRAM 2x 96 GB SM120 core pairing Eidonix BVT v3.1 (2.42 bpw) with WARMIND v3.5 DUO steering; text + vision, C=16, MTP-7.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.65bpw-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1, 2]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      bpw: 2.65
+      details: True 4-rate {k2, p25, k3, k4} Hybrid TrellisMX (2.600 bpw payload / 2.654 bpw effective w/ lossless inline CSF) distilled with 268M-token v7 2-Wave QAD
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 206.0
+      decode_peak_tps: 965.7
+      decode_peak_concurrency: 16
+      prefill_tps: 24000
+      kld: 0.085
+      context_tokens: 1048576
+      kv_cache_tokens: 7080000
+      source: publisher
+      notes: "2x RTX PRO 6000 (gb202-tp2-pool --pool-vram 76G, 92.4% VRAM hot): 167.9 32K / 206.0 128K C=1, 965.7 C=16, 23K-24K prefill, 7.08M KV, live FLARE KLD 0.0850 (2K) / 0.0909 (8K), SWE-bench Verified-100 74/100."
+    notes: "Unified LCM=2 2-deployment v7 QAD core (@gb202, 386.16 GiB: tp2-pool + tp1-pool); text + vision, 1M context."
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.65bpw-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      bpw: 2.65
+      details: True 4-rate {k2, p25, k3, k4} Hybrid TrellisMX (2.654 bpw effective w/ lossless inline CSF) distilled with 268M-token v7 2-Wave QAD
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 73.7
+      decode_peak_tps: 158.0
+      decode_peak_concurrency: 8
+      prefill_tps: 7450
+      context_tokens: 1048576
+      kv_cache_tokens: 2320000
+      source: publisher
+      notes: "2x DGX Spark GB10 (gb10-tp2-cluster, 100% resident 96.8 GiB/rank, disk Engram): 73.7 code / 44.5 prose / 100.3 structured C=1, 158.0 C=8, 7.45K cold prefill, 2.32M KV."
+    notes: 2x DGX Spark GB10 native TP2 resident v7 QAD core (@gb10) with disk-backed Engram; text + vision, 1M context.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.35bpw-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1, 2]
+    added: 2026-12-23
+    quant:
+      method: trellismx
+      bpw: 2.35
+      details: Pure {k2, k3, k4} Hybrid TrellisMX (2.350 bpw / 2.389 bpw w/ lossless inline CSF) distilled with 201M-token v5 2-Wave QAD
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 325.0
+      decode_peak_tps: 1159.7
+      decode_peak_concurrency: 16
+      prefill_tps: 32900
+      kld: 0.0995
+      context_tokens: 1048576
+      kv_cache_tokens: 22280000
+      source: publisher
+      notes: "2x RTX PRO 6000 (v4 flare:0.7.5-lil-dcp): gb202-tp2 325.0 C=1 / 1,159.7 C=16 / 32.9K prefill / 11.27M KV; gb202-tp2-dcp2 22.28M resident KV; 8K KLD 0.0995 (90.36% T1)."
+    notes: "Unified LCM=2 3-deployment v4 QAD core (@gb202, 368.71 GiB: tp2, tp2-dcp2, tp1-pool); text + vision, 1M context."
+
+  - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: bvt
+      bpw: 2.42
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: BVT v3.1 Zero-SMEM 1x e2m1 routed MoE (2.4200 bpw, zero QAD) with 40x DS41-BVT-V3-MEGA megakernels, BF16 MLA, FP8 Markov head, and NVFP4 draft head
+    metrics:
+      decode_peak_tps: 1399.9
+      decode_peak_concurrency: 32
+      kld: 0.03888
+      context_tokens: 1048576
+      kv_cache_tokens: 18997504
+      source: publisher
+      notes: "2x RTX PRO 6000 Max-Q 300W (gb202-tp2 DCP=2, C=32, flare 0.7.8): 1,399.9 comm / 1,595.5 sum C=32, 19.00M MTP-7 / 19.43M No-MTP pure-VRAM KV, EidoCat full256 KLD 0.03888 (90.75% T1; AIME 24+25 60/60)."
+    notes: Production-signed 2x 96 GB SM120 TP2/DCP2 BVT v3.1 (2.42 bpw) core (@gb202, 363.31 GiB); C=32, MTP-7 + No-MTP, vision, 1M context.
+
+  - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-BVT3-2.42bpw-TP2-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: bvt
+      bpw: 2.42
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: BVT v3.1 Zero-SMEM 1x e2m1 routed MoE (2.4200 bpw, zero QAD) with BF16 MLA, FP8 Markov head, NVFP4 draft head, and disk-backed Engram
+    notes: Production-signed 2x DGX Spark GB10 RoCE TP2 BVT v3.1 (2.42 bpw) core (@gb10); C=32, disk-backed Engram, vision, 1M context.
+
+  - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-BVT22-2.42bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: bvt
+      bpw: 2.42
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: Pure zero-QAD PTQ 2.42 bpw mixed-precision BVT v2.7 routed MoE with 40-layer DS41-LAYER-MEGA, lossless BF16 spine, host-RAM Engram, FP8 Markov head, and NVFP4 draft head
+    metrics:
+      decode_c1_tps: 179.6
+      decode_peak_tps: 473.6
+      decode_peak_concurrency: 16
+      prefill_tps: 21916
+      kld: 0.0358
+      context_tokens: 1048576
+      kv_cache_tokens: 19120896
+      source: publisher
+      notes: "2x RTX PRO 6000 Max-Q 300W (gb202-tp2 DCP=2): 179.6 std / 238.2 coding C=1, 473.6 C=16, 21,916 32K / 21,672 128K prefill, 19.12M pure-VRAM KV, EidoCat full256 KLD 0.0358 (91.63% T1)."
+    notes: Research preview 2x 96 GB SM120 TP2/DCP2 BVT v2.7 (2.42 bpw) core (@gb202, 364.0 GiB); vision, adaptive MTP-7 + MTP-0, 1M context.
+
+  - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-CPTC-2.35bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: cptc
+      bpw: 2.35
+      details: Pure PTQ fractional CPTC-E2M1 {2.25, 2.50, 2.75, 3.00} routed MoE (2.3499 bpw, zero QAD) with host-RAM Engram (188.8 GiB)
+    metrics:
+      kld: 0.03888
+      context_tokens: 1048576
+      kv_cache_tokens: 8340000
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2, 87.38 GiB/rank): 8.34M MTP-7 / 8.81M MTP-0 live KV, KLD 0.03888 nats."
+    notes: Experimental research preview 2x 96 GB SM120 TP2 CPTC-E2M1 (2.35 bpw) core (@gb202, 360.25 GiB); vision, MTP-7 + MTP-0.
+
+  - url: https://huggingface.co/eidonix/DeepSeek-V4.1-Flash-1214-VLCE8-2.42bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: vlce8
+      bpw: 2.42
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: 2.42 bpw mixed-precision VLC-E8 routed MoE with lossless BF16 spine, host-RAM Engram (188.8 GiB), and NVFP4-head MTP-7
+    metrics:
+      decode_c1_tps: 136.4
+      decode_peak_tps: 120.4
+      decode_peak_concurrency: 4
+      prefill_tps: 12913
+      kld: 0.0506
+      context_tokens: 1048576
+      kv_cache_tokens: 5563264
+      source: publisher
+      notes: "2x RTX PRO 6000 Server 600W (gb202-tp2 DCP=2): 136.4 coding / 111.4 2K random C=1, 120.4 common-span (154.9 sum) C=4, 12,913 8K prefill, 5.56M KV, 0.0506 macro KL (92.0% T1)."
+    notes: Research preview 2x 96 GB SM120 TP2/DCP2 VLC-E8 (2.42 bpw) core (@gb202, ~370 GiB); vision, MTP-7 + MTP-0.

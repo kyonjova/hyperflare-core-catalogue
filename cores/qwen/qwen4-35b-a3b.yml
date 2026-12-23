@@ -7,6 +7,8 @@ base_model: https://huggingface.co/Qwen/Qwen4-35B-A3B
 variants:
   warmind-duo:
     name: Qwen4-35B-A3B Warmind Duo
+  cobalt-duo:
+    name: Qwen4-35B-A3B Cobalt DUO
 
 cores:
   - url: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-FLARE/tree/gb10-tp1
@@ -88,3 +90,38 @@ cores:
       details: JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid + MXFP8 target lm_head + 7-draft DFlash2 + rank-2 WARMIND DUO steering sidecar
     techniques: [csf]
     notes: Branches gb202-tp1 (C=8, default) and gb202-tp2 (C=16); preserved legacy v1.1 TP1/TP2/TP4 on --revision v1.1.
+
+  - url: https://huggingface.co/JMNI-Labs/Qwen4-35B-A3B-Cobalt-Flare/tree/gb202-tp1
+    hardware: gb202
+    variant: cobalt-duo
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: embeddings
+          method: nvfp4
+      details: nvidia/Qwen4-35B-A3B-FP4-Local QAD NVFP4 MoE with CSF, MXFP8 dense/lm_head, NVFP4 PLE, quantized vision, RadixArk DFlash2 (NVFP4 draft head), and embedded Schema v2 Cobalt DUO steering sidecar
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 618
+      decode_peak_tps: 1840
+      decode_peak_concurrency: 8
+      prefill_tps: 38012
+      context_tokens: 1048576
+      kv_cache_tokens: 1048576
+      source: publisher
+      notes: "1x RTX 5090 32 GiB (--memory-limit 30G, Cobalt scale=1.0): 618 C=1 @ 0K (523 @ 32K, 996.6 Tetris peak), 1,840 C=8 @ 0K (1,890 stock), 38,012 32K / 36,523 128K prefill, 618K VRAM + 430K host VMM KV."
+    notes: Single-GPU RTX 5090 32 GiB Cobalt DUO core (@gb202-tp1); per-request steering_scale (0.0 stock / 1.0 Cobalt DUO), DFlash2 width=8, vision, 1M context.
+
+  - url: https://huggingface.co/local-inference-lab/Qwen4-35B-A3B-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: unknown
+    notes: Signed gb202-tp1 package on Local Inference Lab; model card not yet published on Hugging Face.

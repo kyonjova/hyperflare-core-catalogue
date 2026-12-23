@@ -36,3 +36,22 @@ cores:
       source: astrolabe
       notes: "4x DGX Spark GB10 RoCEv2 TP4, unmodified flare 0.7.8, Astrolabe standard (C=1,2, T=1.0, top_p=0.99, --memory-limit=-4G, headless ~123.2 GiB RAM): C1 23.2-37.0 (mean 31.7), C2 34.6-46.9 (mean 41.1), 4K-64K cold prefill 717.6-760.8 tok/s, 344K NVFP4 KV."
     notes: 4x DGX Spark GB10 TP4 over dual-rail CX7 RoCE ring (420.6 GiB); runs on unmodified flare 0.7.8. Packages HawkBearPig/Ergo-EXL3-3.08bpw-v2 + EXL3 4-bit English/code DSpark MTP-8 (152K pruned draft head). Headless Spark UEFI display carveout reduction recommended for 344K KV at -4G reserve.
+
+  - url: https://huggingface.co/local-inference-lab/Amazon-Ergo-FLARE/tree/gb300
+    hardware: gb300
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      components:
+        - scope: kv_cache
+          method: fp8
+      details: Native 256-expert MXFP4 MoE (1.1T total / 55B active) with Ergo-dspark 7-token speculative draft, FP8 KV attention, and split-tier HBM/Grace-C2C expert placement
+    metrics:
+      decode_c1_tps: 127.9
+      prefill_tps: 2214
+      context_tokens: 1048576
+      kv_cache_tokens: 147456
+      source: publisher
+      notes: "1x NVIDIA GB300 (SM103, 256 GiB HBM3e + Grace C2C, T=1.0): 127.9 sustained / 228.1 1s-peak coding C=1 (110.3 STEM), 2,214 4K / 2,024 32K cold prefill, 147,456 live GPU KV @ C=8."
+    notes: Single-GPU GB300 (SM103, ARM64) core (@gb300, 552.19 GiB); native MXFP4 MoE + Ergo-dspark MTP-7, 1M context.

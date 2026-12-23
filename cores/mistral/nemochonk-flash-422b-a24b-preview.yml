@@ -64,3 +64,221 @@ cores:
       source: publisher
       notes: "4x RTX PRO 6000 (gb202-tp4 DCP=4, 66.18 GiB/GPU loaded): 259.5 C=1 (s0) / 246.6 (s1), 1,623.7 C=16, 8,996 32K prefill, 13.17M pure HBM KV."
     notes: v3.5 DCP=4 Online MXFP8 4x 96 GB SM120 core (249.06 GiB); native Pixtral vision, C=16, 1M context, per-request WARMIND DUO steering.
+
+  - url: https://huggingface.co/local-inference-lab/NemoChonk-Flash-422B-A24B-Preview/tree/gb300
+    hardware: gb300
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      components:
+        - scope: embeddings
+          method: bf16
+        - scope: lm_head
+          method: bf16
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+        - scope: other
+          method: mxfp8
+      details: Native 512-expert MXFP4 routed weights with lossless inline 1-bit CSF scales, mxfp8-gdp dense/MQA/FFN/shared/MTP/GDP (other component), lossless BF16 embeddings/lm_head/Pixtral vision, and FP8 KV
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 386.6
+      decode_peak_tps: 1871
+      decode_peak_concurrency: 16
+      prefill_tps: 35300
+      context_tokens: 1048576
+      kv_cache_tokens: 3352256
+      source: publisher
+      notes: "1x NVIDIA GB300 256 GB (SM103, 218.74 GiB GPU, C=64): 386.6 Tetris (562.1 1s-pk) / 416.3 Math C=1, 1,871 C=16, 34.9K-35.3K 21.5K-86K prefill, 3.35M pure-HBM KV."
+    notes: Single-GPU GB300 (SM103, ARM64) core (@gb300, 220.16 GiB); C=64, adaptive MTP-7, Pixtral vision, 1M context.
+
+  - url: https://huggingface.co/local-inference-lab/NemoChonk-Flash-422B-A24B-Preview/tree/gb202
+    hardware: gb202
+    tp: [4]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      components:
+        - scope: kv_cache
+          method: fp8
+      details: Native 512-expert MXFP4 routed weights with lossless inline CSF scales, MXFP8/BF16 spine, Pixtral vision, and FP8 KV
+    techniques: [csf]
+    notes: 4x RTX PRO 6000 Blackwell 96 GB TP4 core (@gb202, 263.73 GiB); text + Pixtral vision, 1M context.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: bvt
+      bpw: 2.5
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: shared_experts
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+        - scope: other
+          method: mxfp8
+      details: BVT v3.1 Zero-SMEM 1x e2m1 routed MoE (2.50 bpw, zero QAD), MXFP8 GDP layers (other component), lossless BF16 shared dense & lm_head, NVFP4 MTP-5 draft head, and TP2 Pixtral vision
+    metrics:
+      kld: 0.030841
+      context_tokens: 1048576
+      kv_cache_tokens: 2703360
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 DCP=2, C=24, flare 0.7.8): 2.70M MTP-5 / 2.74M No-MTP pure-VRAM KV, EidoCat full256 KLD 0.030841 (95.51% T1, ctrl32 0.027039)."
+    notes: Production-signed 2x 96 GB SM120 TP2/DCP2 BVT v3.1 (2.50 bpw) core (@gb202); C=24, MTP-5 + No-MTP, Pixtral vision, 1M context.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT3-2.50bpw-TP2-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: bvt
+      bpw: 2.5
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: shared_experts
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+        - scope: other
+          method: mxfp8
+      details: BVT v3.1 Zero-SMEM 1x e2m1 routed MoE (2.50 bpw, zero QAD), MXFP8 GDP layers (other component), lossless BF16 shared dense & lm_head, NVFP4 MTP-5 draft head, and TP2 Pixtral vision
+    notes: Production-signed 2x DGX Spark GB10 RoCE TP2 BVT v3.1 (2.50 bpw) core (@gb10); C=16, MTP-5, Pixtral vision, 1M context.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT22-2.55bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: bvt
+      bpw: 2.55
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: shared_experts
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: other
+          method: mxfp8
+      details: 2.55 bpw mixed-precision BVT v2.7 routed MoE with Tier-2 MXFP8 spine (40 GDP + 36 shared + 4 dense FFNs, other component), bit-exact BF12 lm_head, NVFP4 draft head, and TP2 Pixtral vision
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 2669056
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 DCP=2, 82.48 GiB/GPU loaded): 2.67M MTP-5 / 2.69M MTP-0 live KV."
+    notes: Research preview 2x 96 GB SM120 TP2/DCP2 BVT v2.7 (2.55 bpw) core (@gb202, 155 GiB); Pixtral vision, MTP-5 + MTP-0.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT22-2.55bpw-TP2-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: bvt
+      bpw: 2.55
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: shared_experts
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: other
+          method: mxfp8
+      details: 2.55 bpw mixed-precision BVT v2.7 routed MoE with Tier-2 MXFP8 spine (40 GDP + 36 shared + 4 dense FFNs, other component), bit-exact BF12 lm_head, NVFP4 draft head, and TP2 Pixtral vision
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 5029888
+      source: publisher
+      notes: "2x DGX Spark GB10 RoCE (gb10-tp2-cluster, 84.76 GiB/GPU loaded): 5.03M live MTP-5 / 5.15M MTP-0 KV."
+    notes: Research preview 2x DGX Spark GB10 RoCE TP2/DCP2 BVT v2.7 (2.55 bpw) core (@gb10, 155 GiB); Pixtral vision, MTP-5 + MTP-0.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-CPTC-2.55bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: cptc
+      bpw: 2.55
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+      details: Pure PTQ fractional CPTC-E2M1 routed MoE (2.5498 bpw, zero QAD; mtp_layers.0 native MXFP4), lossless BF16 dense/attn/lm_head, NVFP4 draft head, and full Pixtral vision
+    metrics:
+      decode_c1_tps: 80.0
+      decode_peak_tps: 285.9
+      decode_peak_concurrency: 16
+      prefill_tps: 4717
+      kld: 0.02083
+      context_tokens: 1048576
+      kv_cache_tokens: 1650000
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 DCP=2, 86.55 GiB/rank): 80.0 C=1 @ 2K (71.5 @ 32K), 285.9 common-span / 373.1 sum C=16, 4,717 32K prefill, 1.65M KV, live KLD 0.02083 (96.17% T1)."
+    notes: Research preview 2x 96 GB SM120 TP2/DCP2 CPTC-E2M1 (2.55 bpw) core (@gb202, 168.56 GiB); Pixtral vision, MTP-5 + MTP-0.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-CPTC-2.55bpw-TP2-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: cptc
+      bpw: 2.55
+      components:
+        - scope: mtp_head
+          method: nvfp4
+        - scope: other
+          method: bf12
+      details: Pure PTQ fractional CPTC-E2M1 routed MoE (2.5498 bpw, zero QAD; mtp_layers.0 native MXFP4), BF12 dense/attn (other component), NVFP4 draft head, and full Pixtral vision
+    metrics:
+      prefill_tps: 1558
+      kld: 0.02503
+      context_tokens: 1048576
+      kv_cache_tokens: 4830000
+      source: publisher
+      notes: "2x DGX Spark GB10 RoCE (gb10-tp2-cluster, 84.99 GiB/rank): 1,558 8K / 1,504 32K prefill, 4.83M KV, live KLD 0.02503 (95.80% T1)."
+    notes: Research preview 2x DGX Spark GB10 RoCE TP2/DCP2 CPTC-E2M1 (2.55 bpw) core (@gb10, 163.70 GiB); Pixtral vision, MTP-5.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-VLCE8-2.55bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: vlce8
+      bpw: 2.55
+      components:
+        - scope: mtp_head
+          method: mxfp4
+      details: 2.55 bpw mixed-precision VLC-E8 routed MoE with lossless BF16 non-MoE spine, native MXFP4 MTP-5, and full Pixtral vision
+    metrics:
+      decode_c1_tps: 72.3
+      decode_peak_tps: 236.5
+      decode_peak_concurrency: 16
+      prefill_tps: 5067
+      kld: 0.0331
+      context_tokens: 1048576
+      kv_cache_tokens: 1638400
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 DCP=2): 70.4-72.3 C=1 (600W Server), 236.5 C=16 sustained (300W), 5,067 600W / 4,250 300W cold prefill, 1.64M KV, 0.0331 macro KL (95.6% T1)."
+    notes: Research preview 2x 96 GB SM120 TP2/DCP2 VLC-E8 (2.55 bpw) core (@gb202, ~170 GiB); Pixtral vision, MTP-5 + MTP-0.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-VLCE8-2.55bpw-TP2-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: vlce8
+      bpw: 2.55
+      components:
+        - scope: mtp_head
+          method: mxfp4
+      details: 2.55 bpw mixed-precision VLC-E8 routed MoE with lossless BF16 non-MoE spine, native MXFP4 MTP-5, and full Pixtral vision
+    notes: Research preview 2x DGX Spark GB10 RoCE TP2/DCP2 VLC-E8 (2.55 bpw) core (@gb10); Pixtral vision, MTP-5.

@@ -1,0 +1,51 @@
+name: Bonsai 2 4B
+company: Prism ML
+family: Bonsai
+type: llm
+base_model: https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf
+
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/Bonsai-2-4B-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    build: c1
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      bpw: 1.75
+      components:
+        - scope: mtp_head
+          method: int4
+        - scope: vision_tower
+          method: other
+      details: 1.75 bpw PTQ1_0 Hadamard-rotated ternary trunk weights with Q2_K16/Q4_A64 GPTQ vision, K4V8 paged KV, and 6-block Q4_0 DFlash2 (D=7) speculative draft
+    metrics:
+      decode_c1_tps: 89.5
+      prefill_tps: 838
+      kv_cache_tokens: 237300
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (stock flare --memory-limit -200M, 1.51 GiB fixed VRAM, 0 B disk): 89.5 tok/s mean decode (peak 102.5), 838 tok/s 8K cold prefill, 237.3K KV."
+    notes: SM87 / Jetson Orin Nano 8 GB and AGX Orin default C=1 Vision + Text core (@ga10b, 1.51 GiB fixed VRAM, zero disk offload).
+
+  - url: https://huggingface.co/FujitsuPolycom/Bonsai-2-4B-Jetson-Flare/tree/c4
+    hardware: ga10b
+    build: c4
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      bpw: 1.75
+      components:
+        - scope: mtp_head
+          method: int4
+        - scope: vision_tower
+          method: other
+      details: 1.75 bpw PTQ1_0 Hadamard-rotated ternary trunk weights with Q2_K16/Q4_A64 GPTQ vision, K4V8 paged KV, and 6-block Q4_0 DFlash2 (D=7) speculative draft
+    metrics:
+      decode_peak_tps: 151.5
+      decode_peak_concurrency: 4
+      prefill_tps: 838
+      kv_cache_tokens: 227500
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (stock flare --memory-limit -200M, C=4): 151.5 tok/s C=4 aggregate (up to 153.0), 838 tok/s 8K cold prefill, 227.5K KV."
+    notes: SM87 / Jetson Orin Nano 8 GB and AGX Orin 4-way concurrent Vision + Text build (@c4, 1.51 GiB fixed VRAM, zero disk offload).

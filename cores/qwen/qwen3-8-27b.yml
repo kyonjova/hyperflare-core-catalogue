@@ -1,8 +1,14 @@
-# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
 name: Qwen3.8 27B
 company: Qwen
 family: Qwen
 type: llm
 base_model: https://huggingface.co/nvidia/Qwen3.8-27B-NVFP4
 
-cores: []
+cores:
+  - url: https://huggingface.co/local-inference-lab/Qwen3.8-27B-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: unknown
+    notes: Signed gb10-tp1 package on Local Inference Lab; model card not yet published on Hugging Face.

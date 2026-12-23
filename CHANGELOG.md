@@ -2,6 +2,20 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [6.1.0] — 2026-12-23
+
+### Added
+- **TTS model modality (`tts`)** across `src/lib/vocab.ts`, schema validation, sidebar Type segmented toggle (`All | LLM | Diffusion | OCR | TTS`), `/llms.txt`, `/feed.xml`, and `CONTRIBUTING.md`.
+- **BVT (`bvt`), CPTC (`cptc`), and VLC-E8 (`vlce8`) quantization methods** promoted into `PRECISION_METHODS` in `src/lib/vocab.ts` (and mirrored in `CONTRIBUTING.md` and `docs/architecture.md`), updating existing BVT entries from `other` to `bvt`.
+- **Trusted-publisher catalogue catch-up (57 new core entries across 43 Hugging Face repositories, bringing the catalogue to 148 cores across 49 releases)**:
+  - **New releases**: `Baidu / ERNIE 5.5 Flash Preview`, `Prism ML / Bonsai 2 4B`, `Prism ML / Bonsai 2 9B`, and `Qwen / Qwen3-TTS 0.6B` (`tts`).
+  - **Populated recipe skeletons**: `Moonshot AI / Kimi K3.1 Pro`, `Google / Gemma 4 E2B IT`, `Qwen / Qwen3.8 27B`, `NVIDIA / Nemotron 3.5 Bolt 74B A9B`, and `NVIDIA / Nemotron 3.5 Super VL 120B A12B`.
+  - **New cores across all 7 trusted publishers**: `local-inference-lab` (16 repos), `eidonix` (9 BVT/CPTC/VLC-E8 repos), `JMNI-Labs` (7 repos incl. Meta Muse Glimmer 1.5 30B, Inkling 2 Mini, Cobalt DUO, NemoChonk Nano), `FujitsuPolycom` (6 Jetson Orin `ga10b` repos), `rickybrent` (4 repos), and `kyonjova` (1 repo).
+  - Updated `data/recipe-suggestions.json` and `data/trusted-publishers.json` (`ignoreBranches` for rebuildable `source` branches and archived `gb202-v1`).
+
+### Changed
+- Updated the site header subtitle in `src/layouts/BaseLayout.astro` to `LLM, Diffusion, OCR, TTS Cores`.
+
 ## [6.0.0] — 2026-12-23
 
 ### Added

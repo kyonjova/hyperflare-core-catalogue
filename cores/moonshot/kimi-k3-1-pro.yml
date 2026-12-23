@@ -1,8 +1,54 @@
-# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
 name: Kimi K3.1 Pro
 company: Moonshot AI
 family: Kimi
 type: llm
 base_model: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
 
-cores: []
+cores:
+  - url: https://huggingface.co/local-inference-lab/Kimi-K3.1-Pro-EXL3-2bit/tree/gb202
+    hardware: gb202
+    tp: [8]
+    added: 2026-12-23
+    quant:
+      method: exl3
+      bpw: 2.0
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: embeddings
+          method: bf16
+        - scope: router
+          method: bf16
+        - scope: shared_experts
+          method: bf16
+        - scope: vision_tower
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+      details: 2-bit EXL3 routed MoE experts (W2A16 decode / MXFP8 prefill) with pure BF16 DSA/indexers, 92 shared experts, routers, embeddings, and lm_head; MXFP8 KDA and TP8 MoonViT vision; Inferact DSpark k=7 drafter (NVFP4 draft head, MXFP8 body, FP8 Markov)
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 1010000
+      source: publisher
+      notes: "8x RTX PRO 6000 Blackwell 96 GB (TP8/DCP8, C=4, 721.82 GiB, RO=1): >1.01M shared physical KV tokens, full 65,536-patch (12.8 MP) MoonViT vision."
+    notes: 8x RTX PRO 6000 Blackwell TP8/DCP8 core (@gb202, 721.82 GiB); EXL3 2-bit routed experts + Inferact DSpark + full 65,536-patch vision.
+
+  - url: https://huggingface.co/local-inference-lab/kimi-k3.1-pro-dspark-flare/tree/gb202
+    hardware: gb202
+    tp: [16]
+    added: 2026-12-23
+    quant:
+      method: bf16
+      components:
+        - scope: vision_tower
+          method: bf16
+      details: Lossless BF16 weights on attention, MoE/shared experts, vision, and routing with --online-mxfp8-scope kda-input; bundled Inferact DSpark speculative drafter
+    metrics:
+      decode_peak_tps: 375.67
+      decode_peak_concurrency: 4
+      prefill_tps: 4906.0
+      context_tokens: 1048576
+      kv_cache_tokens: 2212864
+      source: publisher
+      notes: "16x RTX PRO 6000 Blackwell 96 GB (TP16/DCP8, C=8, RO=1, v6): 4,906.0 peak / 4,903.5 mean 64K / 4,863.6 128K BF16 prefill, 375.67 C=4 pooled (402.46 peak batch), 2.21M KV tokens."
+    notes: 16x RTX PRO 6000 Blackwell TP16/DCP8 lossless BF16 core (@gb202, ~1.55 TB); Inferact DSpark, pure-BF16 vision65536, C=8, 1M context.

@@ -31,8 +31,10 @@
   ],
   "ignoreRepos": [],
   "ignoreBranches": [
+    "source",
     "gb10-1214",
     "gb10-default",
+    "eidonix/DeepSeek-V4.1-Flash-1214-BVT22-2.42bpw-TP2-FLARE@gb202-v1",
     "jcartu/WARMIND-1214-DUO-FLARE-gb300@sm103",
     "jcartu/WARMIND-1017-FLARE-gb202@v1.1-legacy",
     "jcartu/WARMIND-1017-FLARE-gb202@gb202-v1.0-972e28e",

@@ -1,8 +1,14 @@
-# Barebones release skeleton seeded from hyperflare-recipes — add verified core entries below.
 name: NVIDIA Nemotron 3.5 Super VL 120B A12B
 company: NVIDIA
 family: Nemotron
 type: llm
 base_model: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
 
-cores: []
+cores:
+  - url: https://huggingface.co/local-inference-lab/Nemotron-3.5-Super-VL-120B-A12B-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: unknown
+    notes: Signed 2-rank gb10 package on Local Inference Lab (deployments/392ceb6e001b438b984d1403c30841f2 rank-0..1); model card not yet published on Hugging Face.
