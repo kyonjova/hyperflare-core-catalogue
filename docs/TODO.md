@@ -68,7 +68,8 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 ### Other Later Enhancements
 
 - [ ] **ModelScope (`modelscope.cn`) host support**: Add `modelscope.cn` to allowed hosts, URL parser, and metadata/link-health fetcher (schema `host` field is already extensible).
-- [x] **Side-by-side core comparison / diff view** (`Diff` selection on cards/table/drawer, floating Compare Tray, `Differences only` default modal with Key Deltas summary, aligned component precision matrix, metric best-in-row highlights, and shareable `?compare=...` URLs).
+- [x] **Side-by-side core comparison / diff view (`v3.0`)** (`Diff` selection on cards/table/drawer, floating Compare Tray, `Differences only` default modal with Key Deltas summary, aligned component precision matrix, metric best-in-row highlights, and shareable `?compare=...` URLs).
+- [x] **Trusted-publisher auto-discovery & drift digest (`v4.0`)** (`data/trusted-publishers.json` watchlist, two-check `src/lib/discover.ts` + `npm run discover` CLI for trusted new-repo discovery & all-repo branch/TP/README drift, plus daily `.github/workflows/discover.yml` rolling `Catalogue Sync Digest` issue).
 - [ ] **Per-release detail pages**.
 - [ ] **Saved filter views** in `localStorage` and **hardware-specific preset landing pages**.
 - [ ] **Component-precision filter facet** (if recorded `quant.components` data shows strong user demand).

@@ -1,6 +1,6 @@
 {
   "name": "hyperflare-core-catalogue",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,6 +13,7 @@
     "validate": "tsx scripts/validate.ts",
     "build:data": "tsx scripts/build-data.ts",
     "fetch:hub": "tsx scripts/fetch-hub-metadata.ts",
+    "discover": "tsx scripts/discover.ts",
     "check:links": "tsx scripts/check-changed-links.ts",
     "apply:submission": "tsx scripts/apply-submission.ts",
     "test": "vitest run",

@@ -1,0 +1,35 @@
+name: FLUX.1-schnell
+company: Black Forest Labs
+family: FLUX
+type: diffusion
+base_model: https://huggingface.co/black-forest-labs/FLUX.1-schnell
+
+variants:
+  warmind-duo:
+    name: WARMIND FLUX.1-schnell DUO
+
+cores:
+  - url: https://huggingface.co/jcartu/FLUX.1-schnell-FLARE-gb202/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+      details: Pure BF16 DiT and dual T5-XXL + CLIP-L text encoders on native Flare v0.7.4 diffusion contracts
+    notes: 1x Blackwell SM120 TP1 diffusion core (~42.93 GiB VRAM); 4-step distilled generation (1024x1024 in 1.49s), Apache-2.0.
+
+  - url: https://huggingface.co/jcartu/WARMIND-FLUX.1-schnell-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+      details: Pure BF16 DiT and dual T5-XXL + CLIP-L text encoders with per-request WARMIND DUO steering
+    notes: 1x Blackwell SM120 TP1 dual-mode diffusion core (steering_scale=0.0 stock / 1.0 WARMIND across T5-XXL + CLIP-L); 4-step generation, Apache-2.0.

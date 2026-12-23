@@ -4,6 +4,10 @@ family: NemoChonk
 type: llm
 base_model: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 
+variants:
+  warmind-duo:
+    name: WARMIND NemoChonk Nano-95B DUO
+
 cores:
   - url: https://huggingface.co/eidonix/NemoChonk-Nano-95B-A7B-Preview-FLARE/tree/gb10
     hardware: gb10
@@ -88,3 +92,57 @@ cores:
           method: mxfp8
       details: Checkpoint-precision routed weights with MXFP8 GDP projections (BF16 w_decay_beta, other component), bit-exact BF12+CSR lm_head, and NVFP4 draft head
     notes: 2x DGX Spark TP2 + DCP2 v3 core over dual-rail 200GbE RoCEv2; TP-sharded Pixtral vision, adaptive MTP-7 + no-MTP, 1M context.
+
+  - url: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1, 2]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      details: MXFP4 routed experts with MXFP8 projections and WARMIND v3.5.1 context-aware DUO steering
+    metrics:
+      decode_c1_tps: 408.3
+      decode_peak_tps: 2803.4
+      decode_peak_concurrency: 16
+      prefill_tps: 29001
+      context_tokens: 1048576
+      kv_cache_tokens: 25165824
+      source: publisher
+      notes: "2x RTX PRO 6000 (gb202-tp2 DCP=2): 408.3 C=1 @ 64K, 2,803.4 C=16, 29,001 32K prefill, 25.17M HBM KV. 1x GPU (gb202-tp1): 268.7 C=1, 1,833.6 C=16, 31,977 prefill, 6.91M KV."
+    notes: Unified v3.5.1 TP1 + TP2 (DCP=2) Black Armory DUO core for 1x or 2x 96 GB SM120; native Pixtral vision, --mtp-local-window 256, 1M context.
+
+  - url: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-LocalSpark-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      details: MXFP4 routed experts with MXFP8 projections, LocalSpark Mode B (GlobalKVTap + MTP overlay), and WARMIND v3.5 DUO steering
+    metrics:
+      decode_c1_tps: 447.8
+      decode_peak_tps: 2794.2
+      decode_peak_concurrency: 16
+      prefill_tps: 32233
+      context_tokens: 1048576
+      kv_cache_tokens: 12574720
+      source: publisher
+      notes: "2x RTX PRO 6000 (gb202-tp2, LocalSpark Mode B): 447.8 (s0) / 438.8 (s1) C=1 @ 64K, 429.6 @ 128K, 2,794.2 C=16, 32,233 32K prefill, 12.57M pure-VRAM KV."
+    notes: v3.5 speed-focused 2x 96 GB SM120 core with Brandon M. Music's LocalSpark Mode B + WARMIND DUO steering; native Pixtral vision, C=16, 1M context.
+
+  - url: https://huggingface.co/jcartu/WARMIND-NemoChonk-Nano-95B-5090-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      details: MXFP4 routed experts with MXFP8 projections, --host-embeddings, DCP=2, and WARMIND v3.5 DUO steering
+    metrics:
+      decode_c1_tps: 411.8
+      prefill_tps: 27482
+      context_tokens: 1048576
+      source: publisher
+      notes: "Official lil-bench xbxU4p7QdmRp: 400.7-411.8 tok/s C=1, 27,482 32K prefill; 27.34 GiB/GPU loaded (~1.5M+ KV on 2x 32 GB RTX 5090)."
+    notes: Dedicated 2x 32 GB RTX 5090 (SM<=170 verified) text-only v3.5 DUO core with --host-embeddings + DCP=2 + --mtp-local-window 256.

@@ -74,3 +74,17 @@ cores:
       details: QAD NVFP4 W4A4 MoE with CSF scales, native MXFP8 lm_head shared with 7-draft DFlash2, QAD NVFP4 PLE, and NVFP4 4/6-bit KV cache
     techniques: [qad, csf]
     notes: Per-request DUO steering sidecar (jcartu/WARMIND-Qwen4-35B-A3B-Steering-Sidecar) on local-inference-lab/Qwen4-35B-A3B QAD + DFlash2 for 1x RTX 5090 (32 GB).
+
+  - url: https://huggingface.co/jcartu/WARMIND-Qwen4-35B-A3B-DUO-FLARE-gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1, 2]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+      details: JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid + MXFP8 target lm_head + 7-draft DFlash2 + rank-2 WARMIND DUO steering sidecar
+    techniques: [csf]
+    notes: Branches gb202-tp1 (C=8, default) and gb202-tp2 (C=16); preserved legacy v1.1 TP1/TP2/TP4 on --revision v1.1.

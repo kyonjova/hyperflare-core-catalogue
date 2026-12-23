@@ -14,6 +14,13 @@
     "base_model": "https://huggingface.co/ATH-MaaS/OvisOCR3"
   },
   {
+    "company": "Black Forest Labs",
+    "family": "FLUX",
+    "name": "FLUX.1-schnell",
+    "type": "diffusion",
+    "base_model": "https://huggingface.co/black-forest-labs/FLUX.1-schnell"
+  },
+  {
     "company": "DeepSeek",
     "family": "DeepSeek",
     "name": "DeepSeek V4 Flash Vision Exp",
@@ -75,6 +82,13 @@
     "name": "Gemma 4 31B IT",
     "type": "llm",
     "base_model": "https://huggingface.co/google/gemma-4-31B-it"
+  },
+  {
+    "company": "Meta",
+    "family": "Muse",
+    "name": "Muse-Glimmer 1.5 30B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B"
   },
   {
     "company": "Meta",

@@ -4,6 +4,10 @@ family: Z-Image
 type: diffusion
 base_model: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
 
+variants:
+  warmind-duo:
+    name: WARMIND Z-Image-Turbo DUO
+
 cores:
   - url: https://huggingface.co/kyonjova/Z-Image-Turbo-FLARE
     hardware: gb10
@@ -17,3 +21,30 @@ cores:
         - scope: vae
           method: fp32
     notes: 1x DGX Spark TP1 diffusion core; 1-8 steps (default 8), 5 preset resolutions (1024x1024 default), Apache-2.0.
+
+  - url: https://huggingface.co/jcartu/Z-Image-Turbo-FLARE-gb202/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+        - scope: vae
+          method: fp32
+    notes: 1x SM120 (RTX 5090 / RTX PRO 6000) TP1 diffusion core; ~30.92 GiB VRAM, 8 steps, 1024x1024 in 2.67s, Apache-2.0.
+
+  - url: https://huggingface.co/jcartu/WARMIND-Z-Image-Turbo-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+        - scope: vae
+          method: fp32
+    notes: 1x SM120 TP1 dual-mode diffusion core (steering_scale=0.0 stock / 1.0 WARMIND); 8 steps, ~2.72s at 1024x1024, Apache-2.0.

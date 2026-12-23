@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { validateTrustedPublishersFile } from "../src/lib/discover.js";
 import { loadCatalogue } from "../src/lib/loader.js";
 import type { ValidationIssue } from "../src/lib/types.js";
 import { parseBaseModelUrl } from "../src/lib/url.js";
@@ -74,7 +75,11 @@ function main() {
 
   const suggestionsPath = path.resolve(path.dirname(coresDir), "data/recipe-suggestions.json");
   const suggestionIssues = validateRecipeSuggestionsFile(suggestionsPath);
-  const allIssues = [...issues, ...suggestionIssues];
+  const publishersPath = path.resolve(path.dirname(coresDir), "data/trusted-publishers.json");
+  const publisherIssues = validateTrustedPublishersFile(publishersPath, {
+    allowMissing: Boolean(process.argv[2]),
+  });
+  const allIssues = [...issues, ...suggestionIssues, ...publisherIssues];
 
   if (allIssues.length > 0) {
     console.error(`Validation failed with ${allIssues.length} error(s):`);

@@ -4,6 +4,13 @@ family: Qwen
 type: llm
 base_model: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD
 
+variants:
+  warmind:
+    name: WARMIND Qwen3.8-Flash-Next
+    base_model: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-NVFP4-CSF
+  warmind-duo:
+    name: WARMIND Qwen3.8-Flash-Next DUO
+
 cores:
   - url: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-FLARE/tree/gb10
     hardware: gb10
@@ -47,3 +54,45 @@ cores:
       details: A16/A4 CSF dual NVFP4 routed experts, MXFP8 attention, shared experts, and target lm_head, plus NVFP4 DFlash2 draft head
     techniques: [qad, csf]
     notes: Separate branches gb10-tp1 (1x DGX Spark) and gb10-tp2 (2x DGX Spark RoCE, default) with incoai/Qwen3.8-Flash-Next-DFlash2 drafter.
+
+  - url: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1, 2, 4]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: shared_experts
+          method: mxfp8
+      details: QAD NVFP4 routed experts with CSF scales and MXFP8 attention/shared experts plus per-request WARMIND DUO steering sidecar
+    techniques: [qad, csf]
+    notes: Unified TP1/TP2/TP4 SM120 DUO package (branches gb202-tp1, gb202-tp2, gb202-tp4); per-request steering_scale switch.
+
+  - url: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-FLARE-CSF-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind
+    tp: [1, 2, 4]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: shared_experts
+          method: mxfp8
+      details: QAD NVFP4 routed experts with lossless CSF scales and MXFP8 attention/shared experts (48 attention output projections edited in native MXFP8)
+    techniques: [qad, csf]
+    notes: Unified TP1/TP2/TP4 SM120 lossless-CSF package built from jcartu/WARMIND-Qwen3.8-Flash-Next-NVFP4-CSF.
+
+  - url: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind
+    tp: [1, 2, 4]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: shared_experts
+          method: mxfp8
+      details: QAD NVFP4 routed experts and MXFP8 attention/shared experts (48 attention output projections edited in native MXFP8)
+    techniques: [qad]
+    notes: Unified TP1/TP2/TP4 SM120 non-CSF package built from jcartu/WARMIND-Qwen3.8-Flash-Next-NVFP4.

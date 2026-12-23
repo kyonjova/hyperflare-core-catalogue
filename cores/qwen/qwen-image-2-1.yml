@@ -8,6 +8,9 @@ variants:
   turbo:
     name: Qwen Image 2.1 Turbo
     base_model: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+  warmind-duo:
+    name: WARMIND Qwen-Image-2.1-Turbo DUO
+    base_model: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
 
 cores:
   - url: https://huggingface.co/kyonjova/Qwen-Image-2.1-FLARE
@@ -32,3 +35,27 @@ cores:
         - scope: text_encoder
           method: bf16
     notes: 1x DGX Spark TP1 diffusion core; CFG-free distilled 8 steps, 5 preset resolutions (1024x1024 default), Qwen Research License.
+
+  - url: https://huggingface.co/jcartu/Qwen-Image-2.1-Turbo-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: turbo
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+    notes: 1x SM120 TP1 diffusion core; native 4-channel RGBA_U8 output, 8 steps, 1024x1024 in 2.77s, Qwen Research License.
+
+  - url: https://huggingface.co/jcartu/WARMIND-Qwen-Image-2.1-Turbo-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: bf16
+      components:
+        - scope: text_encoder
+          method: bf16
+    notes: 1x SM120 TP1 dual-mode diffusion core (steering_scale=0.0 stock / 1.0 WARMIND); native RGBA_U8, 8 steps, Qwen Research License.

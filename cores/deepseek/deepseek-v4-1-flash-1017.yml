@@ -7,6 +7,9 @@ base_model: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
 variants:
   warmind-duo:
     name: Warmind Duo 1017
+  warmind-1017:
+    name: WARMIND 1017
+    base_model: https://huggingface.co/jcartu/WARMIND-1017
 
 cores:
   - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1017-FLARE/tree/gb10
@@ -109,3 +112,41 @@ cores:
       details: MXFP4 base weights with 1-bit CSF routed-expert scales, NVFP4 draft head, FP8 Markov head, and BF16 MLA
     techniques: [csf]
     notes: Universal RoCEv2 TP4 core with per-request DUO steering sidecar (jcartu/WARMIND-1017-Steering-Sidecar); text + vision, 1M context, adaptive MTP-7.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [3, 4]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      details: MXFP4-CSF routed experts with per-request WARMIND 1.4.1 DUO steering
+    techniques: [csf]
+    notes: Unified LCM=12 TP3/TP4 SM120 core for 3x or 4x RTX PRO 6000 Blackwell; text + vision, per-request steering_scale.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1017-FLARE-CSF-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-1017
+    tp: [4]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      details: Subspace-edited WARMIND 1017 v1.1 weights with CSF expert-scale compression
+    techniques: [csf]
+    metrics:
+      decode_peak_tps: 2813
+      decode_peak_concurrency: 32
+      prefill_tps: 59600
+      source: publisher
+      notes: "4x RTX PRO 6000 TP4: 2,084 tok/s C=16 & 59.6k prefill (lil-bench), 2,813 tok/s C=32 (operator llm_decode_bench)."
+    notes: Direct weight-edited WARMIND 1017 CSF core for 4x RTX PRO 6000 Blackwell TP4.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1017-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-1017
+    tp: [4]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      details: Subspace-edited WARMIND 1017 v1.1 MXFP4 weights (non-CSF)
+    notes: Direct weight-edited WARMIND 1017 core for 4x RTX PRO 6000 Blackwell TP4.
