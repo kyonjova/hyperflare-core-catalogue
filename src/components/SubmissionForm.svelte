@@ -16,11 +16,15 @@
   import { copyToClipboard } from "../lib/format.js";
   import { slugify } from "../lib/slug.js";
   import {
+    applyMetricsUpdateToYaml,
     applySubmissionToYaml,
     buildPrefilledIssueUrl,
     MAX_CORES_PER_SUBMISSION,
     resolveTargetReleasePath,
+    validateMetricsUpdatePayload,
     validateSubmissionPayload,
+    type AnySubmissionPayload,
+    type MetricsUpdateSubmissionPayload,
     type SubmissionCoreInput,
     type SubmissionPayload,
     type SubmissionReleaseInput,
@@ -206,6 +210,113 @@
     };
   }
 
+  // Top-level submission mode
+  let submissionMode = $state<"add_cores" | "update_metrics">("add_cores");
+
+  // Update-metrics mode state
+  const populatedReleases = $derived(releases.filter((r) => r.coreCount > 0));
+  let metricsReleaseId = $state<string>(releases.find((r) => r.coreCount > 0)?.releaseId ?? "");
+  let metricsCoreId = $state<string>("");
+  let umAstrolabeRaw = $state<string>("");
+  let umAstrolabeFeedback = $state<AstrolabeFeedback | null>(null);
+  let umDecodeC1Text = $state<string>("");
+  let umDecodePeakText = $state<string>("");
+  let umDecodePeakConcurrencyText = $state<string>("");
+  let umPrefillText = $state<string>("");
+  let umContextTokensText = $state<string>("");
+  let umKvCacheTokensText = $state<string>("");
+  let umKldText = $state<string>("");
+  let umSource = $state<"" | MetricsSource>("");
+  let umNotes = $state<string>("");
+
+  const metricsCoresForRelease = $derived(
+    cores.filter((c) => c.releaseId === metricsReleaseId),
+  );
+  const selectedMetricsCore = $derived(
+    metricsCoresForRelease.find((c) => c.id.toLowerCase() === metricsCoreId.toLowerCase()) ??
+      metricsCoresForRelease[0] ??
+      null,
+  );
+  const selectedMetricsCoreUnquantized = $derived(
+    selectedMetricsCore
+      ? UNQUANTIZED_PRECISION_METHODS.has(selectedMetricsCore.quant.method)
+      : false,
+  );
+
+  function loadCoreMetricsIntoUpdateForm(core: NormalizedCore | null): void {
+    umAstrolabeRaw = "";
+    umAstrolabeFeedback = null;
+    const m = core?.metrics;
+    umDecodeC1Text = m?.decode_c1_tps !== undefined ? String(m.decode_c1_tps) : "";
+    umDecodePeakText = m?.decode_peak_tps !== undefined ? String(m.decode_peak_tps) : "";
+    umDecodePeakConcurrencyText =
+      m?.decode_peak_concurrency !== undefined ? String(m.decode_peak_concurrency) : "";
+    umPrefillText = m?.prefill_tps !== undefined ? String(m.prefill_tps) : "";
+    umContextTokensText = m?.context_tokens !== undefined ? String(m.context_tokens) : "";
+    umKvCacheTokensText = m?.kv_cache_tokens !== undefined ? String(m.kv_cache_tokens) : "";
+    umKldText =
+      m?.kld !== undefined && !(core && UNQUANTIZED_PRECISION_METHODS.has(core.quant.method))
+        ? String(m.kld)
+        : "";
+    umSource = m?.source ?? "";
+    umNotes = m?.notes ?? "";
+  }
+
+  function handleMetricsReleaseChange(nextReleaseId: string): void {
+    metricsReleaseId = nextReleaseId;
+    const firstCore = cores.find((c) => c.releaseId === nextReleaseId) ?? null;
+    metricsCoreId = firstCore?.id ?? "";
+    loadCoreMetricsIntoUpdateForm(firstCore);
+  }
+
+  function handleMetricsCoreChange(nextCoreId: string): void {
+    metricsCoreId = nextCoreId;
+    const match =
+      cores.find((c) => c.id.toLowerCase() === nextCoreId.toLowerCase()) ?? null;
+    loadCoreMetricsIntoUpdateForm(match);
+  }
+
+  function switchSubmissionMode(nextMode: "add_cores" | "update_metrics"): void {
+    submissionMode = nextMode;
+    if (nextMode === "update_metrics") {
+      if (!metricsReleaseId || !populatedReleases.some((r) => r.releaseId === metricsReleaseId)) {
+        const fallback = populatedReleases[0]?.releaseId ?? "";
+        handleMetricsReleaseChange(fallback);
+      } else if (!metricsCoreId) {
+        const firstCore = cores.find((c) => c.releaseId === metricsReleaseId) ?? null;
+        metricsCoreId = firstCore?.id ?? "";
+        loadCoreMetricsIntoUpdateForm(firstCore);
+      }
+    }
+  }
+
+  function handleParseUpdateAstrolabe(): void {
+    const result = parseAstrolabeInput(umAstrolabeRaw);
+    if (!result.ok) {
+      umAstrolabeFeedback = { kind: "warn", message: result.error };
+      return;
+    }
+    const parsed = result.metrics;
+    umDecodeC1Text = parsed.decode_c1_tps !== undefined ? String(parsed.decode_c1_tps) : "";
+    umDecodePeakText = parsed.decode_peak_tps !== undefined ? String(parsed.decode_peak_tps) : "";
+    umDecodePeakConcurrencyText =
+      parsed.decode_peak_concurrency !== undefined ? String(parsed.decode_peak_concurrency) : "";
+    umPrefillText = parsed.prefill_tps !== undefined ? String(parsed.prefill_tps) : "";
+    umContextTokensText = parsed.context_tokens !== undefined ? String(parsed.context_tokens) : "";
+    if (parsed.kv_cache_tokens !== undefined) {
+      umKvCacheTokensText = String(parsed.kv_cache_tokens);
+    }
+    if (parsed.source !== undefined) umSource = parsed.source;
+    if (parsed.notes !== undefined) umNotes = parsed.notes;
+
+    const labels = result.extractedFields.map((f) => ASTROLABE_FIELD_LABELS[f] ?? f);
+    const count = result.extractedFields.length;
+    umAstrolabeFeedback = {
+      kind: "ok",
+      message: `Parsed ${count} ${count === 1 ? "field" : "fields"} from Astrolabe (${labels.join(", ")})`,
+    };
+  }
+
   // Step 1: Release state
   let releaseMode = $state<"existing" | "new">(releases.length > 0 ? "existing" : "new");
   let selectedReleaseId = $state<string>(releases[0]?.releaseId ?? "");
@@ -235,6 +346,37 @@
   let copiedIssueBody = $state<boolean>(false);
   let copyYamlTimer: ReturnType<typeof setTimeout> | undefined;
   let copyBodyTimer: ReturnType<typeof setTimeout> | undefined;
+
+  onMount(() => {
+    const params = new URLSearchParams(window.location.search);
+    const qMode = params.get("mode");
+    const qRelease = params.get("release")?.trim() ?? "";
+    const qCore = params.get("core")?.trim() ?? "";
+
+    if (qMode === "update_metrics" && populatedReleases.length > 0) {
+      submissionMode = "update_metrics";
+      const targetCore = qCore
+        ? cores.find((c) => c.id.toLowerCase() === qCore.toLowerCase()) ?? null
+        : null;
+      const targetRelId =
+        targetCore?.releaseId ??
+        (populatedReleases.some((r) => r.releaseId === qRelease)
+          ? qRelease
+          : populatedReleases[0]?.releaseId ?? "");
+      metricsReleaseId = targetRelId;
+      const resolvedCore =
+        targetCore ?? cores.find((c) => c.releaseId === targetRelId) ?? null;
+      metricsCoreId = resolvedCore?.id ?? "";
+      loadCoreMetricsIntoUpdateForm(resolvedCore);
+      return;
+    }
+
+    if (qRelease && releases.some((r) => r.releaseId === qRelease)) {
+      releaseMode = "existing";
+      selectedReleaseId = qRelease;
+      syncVariantSelectionForRelease(qRelease);
+    }
+  });
 
   onDestroy(() => {
     if (copyYamlTimer) clearTimeout(copyYamlTimer);
@@ -442,10 +584,45 @@
     };
   });
 
-  const targetPath = $derived(resolveTargetReleasePath(payload, releases));
+  const metricsUpdatePayload = $derived.by<MetricsUpdateSubmissionPayload>(() => {
+    const metrics: CoreMetrics = {};
+    const decodeC1 = parseOptionalNumber(umDecodeC1Text);
+    const decodePeak = parseOptionalNumber(umDecodePeakText);
+    const decodePeakConc = parseOptionalNumber(umDecodePeakConcurrencyText);
+    const prefill = parseOptionalNumber(umPrefillText);
+    const contextTokens = parseOptionalNumber(umContextTokensText);
+    const kvCacheTokens = parseOptionalNumber(umKvCacheTokensText);
+    const kld = selectedMetricsCoreUnquantized ? undefined : parseOptionalNumber(umKldText);
+
+    if (decodeC1 !== undefined) metrics.decode_c1_tps = decodeC1;
+    if (decodePeak !== undefined) metrics.decode_peak_tps = decodePeak;
+    if (decodePeakConc !== undefined) metrics.decode_peak_concurrency = decodePeakConc;
+    if (prefill !== undefined) metrics.prefill_tps = prefill;
+    if (contextTokens !== undefined) metrics.context_tokens = contextTokens;
+    if (kvCacheTokens !== undefined) metrics.kv_cache_tokens = kvCacheTokens;
+    if (kld !== undefined) metrics.kld = kld;
+    if (umSource !== "") metrics.source = umSource;
+    if (umNotes.trim().length > 0) metrics.notes = umNotes;
+
+    return {
+      schemaVersion: 1,
+      mode: "update_metrics",
+      releaseId: selectedMetricsCore?.releaseId ?? metricsReleaseId,
+      coreId: selectedMetricsCore?.id ?? metricsCoreId,
+      metrics,
+    };
+  });
+
+  const activePayload = $derived<AnySubmissionPayload>(
+    submissionMode === "update_metrics" ? metricsUpdatePayload : payload,
+  );
+
+  const targetPath = $derived(resolveTargetReleasePath(activePayload, releases));
 
   const validationIssues = $derived<ValidationIssue[]>(
-    validateSubmissionPayload(payload, releases, cores, todayIso),
+    submissionMode === "update_metrics"
+      ? validateMetricsUpdatePayload(metricsUpdatePayload, releases, cores)
+      : validateSubmissionPayload(payload, releases, cores, todayIso),
   );
 
   const invalidFields = $derived(new Set(validationIssues.map((issue) => issue.field)));
@@ -453,6 +630,20 @@
 
   const yamlPreview = $derived.by(() => {
     try {
+      if (submissionMode === "update_metrics") {
+        const relId = metricsUpdatePayload.releaseId;
+        const existingYaml = releaseYamlById?.[relId];
+        if (!existingYaml) {
+          return "# Select a catalogued core to preview updated YAML";
+        }
+        const hasAnyNumericMetric = Object.keys(metricsUpdatePayload.metrics).some(
+          (k) => k !== "source" && k !== "notes",
+        );
+        if (!hasAnyNumericMetric) {
+          return "# Enter at least one benchmark metric to preview updated YAML";
+        }
+        return applyMetricsUpdateToYaml(existingYaml, metricsUpdatePayload);
+      }
       const existingYaml =
         payload.release.mode === "existing"
           ? (releaseYamlById?.[selectedReleaseId] ?? null)
@@ -463,7 +654,7 @@
     }
   });
 
-  const issueResult = $derived(buildPrefilledIssueUrl(repoSlug, payload));
+  const issueResult = $derived(buildPrefilledIssueUrl(repoSlug, activePayload));
 
   const blankIssueFallbackUrl = $derived.by(() => {
     const cleanSlug = repoSlug.replace(/^\/+|\/+$/g, "");
@@ -758,6 +949,277 @@
 <div class="submit-layout">
   <!-- Left Column: Multi-step Schema-Driven Form -->
   <div class="submit-form-column">
+    <!-- Top Mode Selector -->
+    <section class="submit-card" aria-label="Submission type">
+      <div class="submit-segmented" role="tablist" aria-label="Submission mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={submissionMode === "add_cores"}
+          class={["submit-segmented-btn", submissionMode === "add_cores" && "is-active"]}
+          onclick={() => switchSubmissionMode("add_cores")}
+        >
+          <span>Submit new core(s)</span>
+          <span class="submit-segmented-sub">Add a core to an existing or new release</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={submissionMode === "update_metrics"}
+          class={["submit-segmented-btn", submissionMode === "update_metrics" && "is-active"]}
+          disabled={populatedReleases.length === 0}
+          onclick={() => switchSubmissionMode("update_metrics")}
+        >
+          <span>Update benchmarks / metrics</span>
+          <span class="submit-segmented-sub">Attach or refresh metrics on an existing core</span>
+        </button>
+      </div>
+    </section>
+
+    {#if submissionMode === "update_metrics"}
+      <section class="submit-card" aria-labelledby="um-core-title">
+        <div class="submit-card-header">
+          <div class="submit-card-title-row">
+            <span class="submit-step-badge" aria-hidden="true">1</span>
+            <div>
+              <h2 id="um-core-title" class="submit-card-title">Select Existing Core</h2>
+              <p class="submit-card-subtitle">
+                Pick the catalogued core you benchmarked. Existing metrics (if any) are pre-loaded so
+                you can add KLD, KV cache, or fresh throughput numbers.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-field form-field-full">
+            <label class="form-label" for="um-release-select">
+              Model release <span class="form-required" aria-hidden="true">*</span>
+            </label>
+            <select
+              id="um-release-select"
+              class={["form-select", invalidFields.has("releaseId") && "is-invalid"]}
+              value={metricsReleaseId}
+              onchange={(e) => handleMetricsReleaseChange(e.currentTarget.value)}
+            >
+              {#each populatedReleases as rel (rel.releaseId)}
+                <option value={rel.releaseId}>
+                  {rel.company} — {rel.name} ({rel.coreCount} {rel.coreCount === 1 ? "core" : "cores"})
+                </option>
+              {/each}
+            </select>
+          </div>
+
+          <div class="form-field form-field-full">
+            <label class="form-label" for="um-core-select">
+              Core entry <span class="form-required" aria-hidden="true">*</span>
+            </label>
+            <select
+              id="um-core-select"
+              class={["form-select", invalidFields.has("coreId") && "is-invalid"]}
+              value={selectedMetricsCore?.id ?? ""}
+              onchange={(e) => handleMetricsCoreChange(e.currentTarget.value)}
+            >
+              {#each metricsCoresForRelease as c (c.id)}
+                <option value={c.id}>
+                  {c.hardwareDisplay} · TP{c.tp.join("/")} · {PRECISION_LABELS[c.quant.method]}{c.quant.bpw !== undefined ? ` (${c.quant.bpw} bpw)` : ""}{c.build ? ` [${c.build}]` : ""} — {c.repoFullName}{c.metrics ? " (has metrics)" : ""}
+                </option>
+              {/each}
+            </select>
+            {#if selectedMetricsCore}
+              <p class="form-hint mono">Core ID: {selectedMetricsCore.id}</p>
+            {/if}
+          </div>
+        </div>
+      </section>
+
+      <section class="submit-card" aria-labelledby="um-metrics-title">
+        <div class="submit-card-header">
+          <div class="submit-card-title-row">
+            <span class="submit-step-badge" aria-hidden="true">2</span>
+            <div>
+              <h2 id="um-metrics-title" class="submit-card-title">Performance &amp; Quality Metrics</h2>
+              <p class="submit-card-subtitle">
+                Paste an <a href={ASTROLABE_REPO_URL} target="_blank" rel="noopener noreferrer">Astrolabe ↗</a>
+                Discord summary (<code>y</code>) or JSON report, or enter verified values manually.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="astrolabe-paste-box">
+          <label class="form-label" for="um-astrolabe-paste">
+            Paste Astrolabe summary (<code>y</code>) or JSON
+          </label>
+          <textarea
+            id="um-astrolabe-paste"
+            class="form-textarea mono"
+            rows="4"
+            placeholder="Paste Astrolabe Discord summary card or AstrolabeReport JSON…"
+            bind:value={umAstrolabeRaw}
+          ></textarea>
+          <div class="astrolabe-paste-actions">
+            <button
+              type="button"
+              class="btn btn-sm"
+              disabled={!umAstrolabeRaw.trim()}
+              onclick={handleParseUpdateAstrolabe}
+            >
+              Parse &amp; Auto-fill
+            </button>
+            {#if umAstrolabeFeedback}
+              <span
+                class={[
+                  "astrolabe-feedback",
+                  umAstrolabeFeedback.kind === "ok" ? "is-ok" : "is-warn",
+                ]}
+                role={umAstrolabeFeedback.kind === "ok" ? "status" : "alert"}
+              >
+                {umAstrolabeFeedback.message}
+              </span>
+            {/if}
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-top: 1rem;">
+          <div class="form-field">
+            <label class="form-label" for="um-decode-c1">
+              Decode C1 <span class="form-optional">(tok/s)</span>
+            </label>
+            <input
+              id="um-decode-c1"
+              type="text"
+              inputmode="decimal"
+              class={["form-input mono", invalidFields.has("metrics.decode_c1_tps") && "is-invalid"]}
+              placeholder="e.g. 42.1"
+              bind:value={umDecodeC1Text}
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="um-prefill">
+              Cold Prefill <span class="form-optional">(tok/s)</span>
+            </label>
+            <input
+              id="um-prefill"
+              type="text"
+              inputmode="decimal"
+              class={["form-input mono", invalidFields.has("metrics.prefill_tps") && "is-invalid"]}
+              placeholder="e.g. 4520"
+              bind:value={umPrefillText}
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="um-decode-peak">
+              Peak Decode <span class="form-optional">(agg tok/s)</span>
+            </label>
+            <input
+              id="um-decode-peak"
+              type="text"
+              inputmode="decimal"
+              class={["form-input mono", invalidFields.has("metrics.decode_peak_tps") && "is-invalid"]}
+              placeholder="e.g. 210.4"
+              bind:value={umDecodePeakText}
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="um-decode-peak-conc">
+              Peak Concurrency <span class="form-optional">(C#)</span>
+            </label>
+            <input
+              id="um-decode-peak-conc"
+              type="text"
+              inputmode="numeric"
+              class={[
+                "form-input mono",
+                invalidFields.has("metrics.decode_peak_concurrency") && "is-invalid",
+              ]}
+              placeholder="e.g. 16"
+              bind:value={umDecodePeakConcurrencyText}
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="um-ctx">
+              Max Context <span class="form-optional">(tokens)</span>
+            </label>
+            <input
+              id="um-ctx"
+              type="text"
+              inputmode="numeric"
+              class={["form-input mono", invalidFields.has("metrics.context_tokens") && "is-invalid"]}
+              placeholder="e.g. 1048576"
+              bind:value={umContextTokensText}
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="um-kv">
+              KV Cache Capacity <span class="form-optional">(tokens)</span>
+            </label>
+            <input
+              id="um-kv"
+              type="text"
+              inputmode="numeric"
+              class={["form-input mono", invalidFields.has("metrics.kv_cache_tokens") && "is-invalid"]}
+              placeholder="e.g. 131072"
+              bind:value={umKvCacheTokensText}
+            />
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="um-kld">KL Divergence vs reference</label>
+            <input
+              id="um-kld"
+              type="text"
+              inputmode="decimal"
+              disabled={selectedMetricsCoreUnquantized}
+              class={[
+                "form-input mono",
+                invalidFields.has("metrics.kld") && "is-invalid",
+                selectedMetricsCoreUnquantized && "metrics-input-disabled",
+              ]}
+              placeholder={selectedMetricsCoreUnquantized ? "Not applicable" : "e.g. 0.0082"}
+              bind:value={umKldText}
+            />
+            {#if selectedMetricsCoreUnquantized}
+              <p class="form-hint metrics-kld-note">KLD only applies to quantized cores</p>
+            {:else}
+              <p class="form-hint">Measured offline vs unquantized reference weights.</p>
+            {/if}
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="um-source">Metrics source</label>
+            <select
+              id="um-source"
+              class={["form-select", invalidFields.has("metrics.source") && "is-invalid"]}
+              bind:value={umSource}
+            >
+              <option value="">Unspecified (optional)</option>
+              {#each METRICS_SOURCES as src (src)}
+                <option value={src}>{METRICS_SOURCE_LABELS[src]}</option>
+              {/each}
+            </select>
+          </div>
+
+          <div class="form-field form-field-full">
+            <label class="form-label" for="um-notes">
+              Benchmark notes <span class="form-optional">(optional)</span>
+            </label>
+            <input
+              id="um-notes"
+              type="text"
+              class={["form-input", invalidFields.has("metrics.notes") && "is-invalid"]}
+              placeholder="e.g. 4x DGX Spark RoCEv2, Astrolabe Standard profile"
+              bind:value={umNotes}
+            />
+          </div>
+        </div>
+      </section>
+    {:else}
     <!-- Step 1: Release -->
     <section class="submit-card" aria-labelledby="step-release-title">
       <div class="submit-card-header">
@@ -1771,6 +2233,7 @@
         + Add another hardware target / build
       </button>
     </section>
+    {/if}
   </div>
 
   <!-- Right Sticky Column: Live Validation, YAML Preview & Submit Actions -->
@@ -1803,7 +2266,13 @@
             >
               <path d="M20 6 9 17l-5-5" />
             </svg>
-            <span>Ready to submit ({coreDrafts.length} {coreDrafts.length === 1 ? "core" : "cores"})</span>
+            <span>
+              {#if submissionMode === "update_metrics"}
+                Ready to submit (metrics update)
+              {:else}
+                Ready to submit ({coreDrafts.length} {coreDrafts.length === 1 ? "core" : "cores"})
+              {/if}
+            </span>
           </p>
           <span>
             Target file: <code class="mono">{targetPath?.filePath ?? "cores/..."}</code>
@@ -1898,7 +2367,7 @@
           <div>
             <h2 id="yaml-preview-heading" class="submit-card-title">Live YAML Preview</h2>
             <p class="submit-card-subtitle">
-              {#if payload.release.mode === "new"}
+              {#if submissionMode !== "update_metrics" && payload.release.mode === "new"}
                 New file: <span class="mono">{targetPath?.filePath ?? "cores/{company}/{release}.yml"}</span>
               {:else}
                 Updated file: <span class="mono">{targetPath?.filePath ?? "existing file"}</span>

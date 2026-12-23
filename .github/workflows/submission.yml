@@ -217,7 +217,11 @@ jobs:
             const issueAuthorLower = issueAuthor.toLowerCase();
             const safeAuthorMatch = branchName.match(/^submission\/issue-\d+-([a-z0-9-]+)$/);
             const safeAuthor = safeAuthorMatch ? safeAuthorMatch[1] : "";
-            const authorHeaderLine = `automated core submission from @${issueAuthor.replace(/[^a-z0-9-]/gi, "")}.`.toLowerCase();
+            const cleanLogin = issueAuthor.replace(/[^a-z0-9-]/gi, "").toLowerCase();
+            const authorHeaderLines = new Set([
+              `automated core submission from @${cleanLogin}.`,
+              `automated benchmark/metrics update from @${cleanLogin}.`,
+            ]);
 
             const openSubmissionPrs = openPrs.filter(
               (pr) =>
@@ -230,7 +234,7 @@ jobs:
                 return true;
               }
               const firstLine = String(pr.body ?? "").split(/\r?\n/, 1)[0].trim().toLowerCase();
-              if (issueAuthor && firstLine === authorHeaderLine) {
+              if (cleanLogin && authorHeaderLines.has(firstLine)) {
                 return true;
               }
               if (safeAuthor) {

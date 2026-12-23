@@ -326,54 +326,34 @@ button {
     radial-gradient(ellipse 46% 32% at 52% 10%, rgba(56, 189, 248, 0.08), transparent 66%);
 }
 
-/* Layer 1: Distant crisp pinpoint stars */
+/* Layer 1: Crisp 4-point sparkle stars (varied subtle sizes & astral tints) */
 .starfield::before {
   content: "";
   position: absolute;
   inset: 0;
-  background-image:
-    radial-gradient(1px 1px at 8% 12%, rgba(238, 242, 255, 0.8), transparent),
-    radial-gradient(1px 1px at 22% 28%, rgba(199, 210, 254, 0.65), transparent),
-    radial-gradient(1.2px 1.2px at 36% 9%, rgba(255, 224, 178, 0.75), transparent),
-    radial-gradient(1px 1px at 49% 21%, rgba(238, 242, 255, 0.55), transparent),
-    radial-gradient(1.2px 1.2px at 64% 14%, rgba(186, 230, 253, 0.72), transparent),
-    radial-gradient(1px 1px at 78% 26%, rgba(238, 242, 255, 0.65), transparent),
-    radial-gradient(1px 1px at 91% 11%, rgba(255, 200, 140, 0.7), transparent),
-    radial-gradient(1px 1px at 14% 52%, rgba(238, 242, 255, 0.45), transparent),
-    radial-gradient(1.2px 1.2px at 31% 66%, rgba(199, 210, 254, 0.58), transparent),
-    radial-gradient(1px 1px at 56% 58%, rgba(238, 242, 255, 0.5), transparent),
-    radial-gradient(1px 1px at 73% 72%, rgba(186, 230, 253, 0.55), transparent),
-    radial-gradient(1.2px 1.2px at 88% 61%, rgba(255, 213, 153, 0.6), transparent),
-    radial-gradient(1px 1px at 19% 84%, rgba(238, 242, 255, 0.5), transparent),
-    radial-gradient(1px 1px at 44% 91%, rgba(199, 210, 254, 0.48), transparent),
-    radial-gradient(1px 1px at 82% 88%, rgba(238, 242, 255, 0.52), transparent);
-  background-size: 460px 460px;
-  opacity: 0.78;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='440' viewBox='0 0 440 440'%3E%3Cg fill-rule='nonzero'%3E%3Cpath d='M42 48 Q42 54 48 54 Q42 54 42 60 Q42 54 36 54 Q42 54 42 48 Z' fill='%23eef2ff' fill-opacity='0.62'/%3E%3Cpath d='M138 118 Q138 122 142 122 Q138 122 138 126 Q138 122 134 122 Q138 122 138 118 Z' fill='%23c7d2fe' fill-opacity='0.52'/%3E%3Cpath d='M224 44 Q224 51 231 51 Q224 51 224 58 Q224 51 217 51 Q224 51 224 44 Z' fill='%23ffe0b2' fill-opacity='0.58'/%3E%3Cpath d='M332 82 Q332 86.5 336.5 86.5 Q332 86.5 332 91 Q332 86.5 327.5 86.5 Q332 86.5 332 82 Z' fill='%23bae6fd' fill-opacity='0.55'/%3E%3Cpath d='M398 164 Q398 170 404 170 Q398 170 398 176 Q398 170 392 170 Q398 170 398 164 Z' fill='%23eef2ff' fill-opacity='0.48'/%3E%3Cpath d='M74 236 Q74 240.5 78.5 240.5 Q74 240.5 74 245 Q74 240.5 69.5 240.5 Q74 240.5 74 236 Z' fill='%23c7d2fe' fill-opacity='0.46'/%3E%3Cpath d='M192 268 Q192 275 199 275 Q192 275 192 282 Q192 275 185 275 Q192 275 192 268 Z' fill='%23eef2ff' fill-opacity='0.54'/%3E%3Cpath d='M308 242 Q308 246.5 312.5 246.5 Q308 246.5 308 251 Q308 246.5 303.5 246.5 Q308 246.5 308 242 Z' fill='%23ffd599' fill-opacity='0.52'/%3E%3Cpath d='M118 372 Q118 378 124 378 Q118 378 118 384 Q118 378 112 378 Q118 378 118 372 Z' fill='%23bae6fd' fill-opacity='0.48'/%3E%3Cpath d='M266 392 Q266 396.5 270.5 396.5 Q266 396.5 266 401 Q266 396.5 261.5 396.5 Q266 396.5 266 392 Z' fill='%23eef2ff' fill-opacity='0.5'/%3E%3Cpath d='M382 344 Q382 350 388 350 Q382 350 382 356 Q382 350 376 350 Q382 350 382 344 Z' fill='%23c7d2fe' fill-opacity='0.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 440px 440px;
+  opacity: 0.72;
 }
 
-/* Layer 2: Secondary slightly warmer/brighter stars with gentle shimmer */
+/* Layer 2: Larger accent 4-point sparkle stars with gentle shimmer */
 .starfield::after {
   content: "";
   position: absolute;
   inset: 0;
-  background-image:
-    radial-gradient(1.5px 1.5px at 16% 19%, rgba(255, 198, 128, 0.85), transparent),
-    radial-gradient(1.4px 1.4px at 42% 33%, rgba(165, 180, 252, 0.8), transparent),
-    radial-gradient(1.5px 1.5px at 69% 22%, rgba(238, 242, 255, 0.9), transparent),
-    radial-gradient(1.3px 1.3px at 85% 41%, rgba(125, 211, 252, 0.75), transparent),
-    radial-gradient(1.4px 1.4px at 26% 74%, rgba(255, 186, 112, 0.7), transparent),
-    radial-gradient(1.5px 1.5px at 61% 83%, rgba(199, 210, 254, 0.75), transparent);
-  background-size: 620px 620px;
-  opacity: 0.55;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill-rule='nonzero'%3E%3Cpath d='M96 92 Q96 101 105 101 Q96 101 96 110 Q96 101 87 101 Q96 101 96 92 Z' fill='%23ffc680' fill-opacity='0.72'/%3E%3Cpath d='M364 134 Q364 142 372 142 Q364 142 364 150 Q364 142 356 142 Q364 142 364 134 Z' fill='%23a5b4fc' fill-opacity='0.68'/%3E%3Cpath d='M516 248 Q516 257 525 257 Q516 257 516 266 Q516 257 507 257 Q516 257 516 248 Z' fill='%23eef2ff' fill-opacity='0.7'/%3E%3Cpath d='M188 386 Q188 394 196 394 Q188 394 188 402 Q188 394 180 394 Q188 394 188 386 Z' fill='%237dd3fc' fill-opacity='0.64'/%3E%3Cpath d='M442 486 Q442 495 451 495 Q442 495 442 504 Q442 495 433 495 Q442 495 442 486 Z' fill='%23ffb870' fill-opacity='0.66'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 600px 600px;
+  background-position: 90px 45px;
+  opacity: 0.48;
   animation: star-shimmer 11s ease-in-out infinite alternate;
 }
 
 @keyframes star-shimmer {
   0% {
-    opacity: 0.38;
+    opacity: 0.28;
   }
   100% {
-    opacity: 0.68;
+    opacity: 0.58;
   }
 }
 
@@ -392,6 +372,10 @@ button {
 }
 
 /* Subtle daylight atmosphere gradient in light mode */
+[data-theme="light"] .starfield::after {
+  animation: none;
+}
+
 [data-theme="light"] body {
   background-image:
     radial-gradient(ellipse 70% 34% at 15% -10%, rgba(79, 70, 229, 0.06), transparent 62%),

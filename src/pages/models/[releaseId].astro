@@ -1,0 +1,297 @@
+---
+import ReleaseCoresView from "../../components/ReleaseCoresView.svelte";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { loadProjectCatalogue } from "../../lib/loader.js";
+import type { NormalizedCore, NormalizedRelease } from "../../lib/types.js";
+import {
+  HARDWARE_LIST,
+  PRECISION_LABELS,
+  RELEASE_TYPE_LABELS,
+  type PrecisionMethod,
+} from "../../lib/vocab.js";
+
+export function getStaticPaths() {
+  const catalogue = loadProjectCatalogue({ includeHubMetadata: true });
+  const coresByRelease = new Map<string, NormalizedCore[]>();
+  for (const core of catalogue.cores) {
+    const list = coresByRelease.get(core.releaseId) ?? [];
+    list.push(core);
+    coresByRelease.set(core.releaseId, list);
+  }
+
+  return catalogue.releases.map((release) => {
+    const releaseCores = (coresByRelease.get(release.releaseId) ?? []).sort(
+      (a, b) =>
+        b.added.localeCompare(a.added) ||
+        (b.hub?.downloads ?? -1) - (a.hub?.downloads ?? -1) ||
+        a.repoFullName.localeCompare(b.repoFullName) ||
+        a.id.localeCompare(b.id),
+    );
+    return {
+      params: { releaseId: release.releaseId },
+      props: {
+        release,
+        cores: releaseCores,
+      },
+    };
+  });
+}
+
+interface Props {
+  release: NormalizedRelease;
+  cores: NormalizedCore[];
+}
+
+const { release, cores } = Astro.props;
+
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+const typeLabel = RELEASE_TYPE_LABELS[release.type];
+
+const presentHwSet = new Set(cores.map((c) => c.hardware));
+const hwList = HARDWARE_LIST.filter((h) => presentHwSet.has(h.id));
+
+const tpSet = new Set<number>();
+for (const core of cores) {
+  for (const tp of core.tp) tpSet.add(tp);
+}
+const sortedTps = Array.from(tpSet).sort((a, b) => a - b);
+const tpLabel =
+  sortedTps.length === 0
+    ? null
+    : sortedTps.length === 1
+      ? `TP${sortedTps[0]}`
+      : `TP${sortedTps[0]}–${sortedTps[sortedTps.length - 1]}`;
+
+const quantSet = new Set<PrecisionMethod>();
+for (const core of cores) quantSet.add(core.quant.method);
+const quantLabels = Array.from(quantSet).map((m) => PRECISION_LABELS[m]);
+
+const variantList = Object.entries(release.variants).map(([id, meta]) => ({
+  id,
+  name: meta.name,
+  baseModel: meta.base_model,
+}));
+
+const coreCountLabel = `${cores.length} ${cores.length === 1 ? "core" : "cores"}`;
+const summaryParts: string[] = [];
+if (hwList.length > 0) summaryParts.push(hwList.map((h) => h.display).join(", "));
+if (tpLabel) summaryParts.push(tpLabel);
+if (quantLabels.length > 0) summaryParts.push(quantLabels.join(", "));
+
+const pageTitle = `${release.name} — Hyperflare Core Catalogue`;
+const ogDescription =
+  cores.length > 0
+    ? `${coreCountLabel} for ${release.name} (${release.company} · ${typeLabel})${summaryParts.length > 0 ? ` across ${summaryParts.join(" · ")}` : ""}.`
+    : `${release.name} (${release.company} · ${typeLabel}) — ready for its first compiled Hyperflare core submission.`;
+
+const baseModelShort = release.baseModel
+  .replace(/^https?:\/\/huggingface\.co\//, "")
+  .replace(/\/$/, "");
+const fullCatalogueUrl = `${base}?release=${encodeURIComponent(release.releaseId)}&view=cards`;
+const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.releaseId)}`;
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={ogDescription}
+  ogTitle={`${release.name} (${coreCountLabel})`}
+  ogDescription={ogDescription}
+  canonicalPath={`models/${release.releaseId}/`}
+>
+  <div class="release-page">
+    <div class="submit-breadcrumb">
+      <a class="back-link" href={base}>
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        <span>Back to Catalogue</span>
+      </a>
+    </div>
+
+    <header class="release-hero">
+      <div class="release-hero-main">
+        <div class="release-hero-meta">
+          <span class="badge badge-type">{typeLabel}</span>
+          <span class="badge model-card-count">{coreCountLabel}</span>
+          <span class="release-hero-company">{release.company} · {release.family}</span>
+        </div>
+
+        <h1 class="release-hero-title">{release.name}</h1>
+
+        <div class="release-hero-upstream">
+          <span class="release-hero-label">Upstream base model:</span>
+          <a
+            class="mono release-hero-link"
+            href={release.baseModel}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {baseModelShort} <span aria-hidden="true">↗</span>
+          </a>
+        </div>
+
+        {summaryParts.length > 0 && (
+          <div class="core-card-badges release-hero-badges">
+            {hwList.map((hw) => (
+              <span
+                class="badge badge-hardware"
+                title={hw.aliases.length > 0 ? `${hw.architecture} · ${hw.aliases.join(" / ")}` : hw.architecture}
+              >
+                {hw.display} · {hw.architecture}
+              </span>
+            ))}
+            {tpLabel && <span class="badge badge-tp">{tpLabel}</span>}
+            {quantLabels.map((q) => (
+              <span class="badge badge-quant">{q}</span>
+            ))}
+          </div>
+        )}
+
+        {variantList.length > 0 && (
+          <div class="release-hero-variants">
+            <span class="release-hero-label">Variants:</span>
+            {variantList.map((v) => (
+              <span class="badge badge-derivative">{v.name}</span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div class="release-hero-actions">
+        {cores.length > 0 && (
+          <a class="btn btn-sm" href={fullCatalogueUrl}>
+            Open with full filters
+          </a>
+        )}
+        <a class="btn btn-sm btn-primary" href={submitReleaseUrl}>
+          + Submit a core
+        </a>
+      </div>
+    </header>
+
+    {cores.length === 0 ? (
+      <div class="empty-state" role="status">
+        <h2 class="empty-state-title">No cores listed yet</h2>
+        <p class="empty-state-desc">
+          {release.name} is registered as a recipe skeleton in the catalogue and ready for its first
+          verified Hyperflare core.
+        </p>
+        <a class="btn btn-primary" href={submitReleaseUrl}>
+          Submit the first core for {release.name}
+        </a>
+      </div>
+    ) : (
+      <ReleaseCoresView
+        client:load
+        releaseName={release.name}
+        cores={cores}
+        basePath={import.meta.env.BASE_URL}
+      />
+    )}
+  </div>
+</BaseLayout>
+
+<style>
+  .release-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .release-hero {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem 1.5rem;
+    padding: 1.25rem 1.4rem;
+    border-radius: var(--radius-lg);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+  }
+
+  .release-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: var(--flare-gradient);
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  .release-hero-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-width: 0;
+    flex: 1 1 420px;
+  }
+
+  .release-hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .release-hero-company {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .release-hero-title {
+    margin: 0;
+    font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+    line-height: 1.2;
+    color: var(--text-primary);
+  }
+
+  .release-hero-upstream,
+  .release-hero-variants {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.85rem;
+  }
+
+  .release-hero-label {
+    color: var(--text-muted);
+  }
+
+  .release-hero-link {
+    text-decoration: none;
+  }
+
+  .release-hero-link:hover {
+    text-decoration: underline;
+  }
+
+  .release-hero-badges {
+    margin-top: 0.15rem;
+  }
+
+  .release-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+</style>

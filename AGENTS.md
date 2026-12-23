@@ -27,8 +27,10 @@ src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
   index.astro                   # Main catalogue page
-  submit.astro                  # Schema-driven web submission form (/submit)
+  submit.astro                  # Schema-driven web submission & metrics update form (/submit)
+  models/[releaseId].astro      # Static per-release detail pages with OpenGraph embeds (/models/<releaseId>/)
   catalogue.json.ts             # Static JSON API (/catalogue.json)
+  feed.xml.ts                   # Static RSS 2.0 feed of newly added cores (/feed.xml)
   llms.txt.ts                   # Agent/API discovery guide (/llms.txt)
   schema/submission.schema.json.ts # Draft 2020-12 JSON Schema (/schema/submission.schema.json)
 scripts/

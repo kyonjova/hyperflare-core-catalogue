@@ -4,14 +4,18 @@ import { fileURLToPath } from "node:url";
 import { loadCatalogue } from "../src/lib/loader.js";
 import { isValidSlug } from "../src/lib/slug.js";
 import {
+  applyMetricsUpdateToYaml,
   applySubmissionToYaml,
   escapeMarkdownInline,
-  extractSubmissionPayloadFromIssueBody,
+  extractAnySubmissionPayloadFromIssueBody,
+  isMetricsUpdatePayload,
   resolveTargetReleasePath,
+  validateMetricsUpdatePayload,
   validateSubmissionPayload,
+  type MetricsUpdateSubmissionPayload,
   type SubmissionPayload,
 } from "../src/lib/submission.js";
-import type { NormalizedRelease } from "../src/lib/types.js";
+import type { NormalizedCore, NormalizedRelease } from "../src/lib/types.js";
 import { HARDWARE_MAP } from "../src/lib/vocab.js";
 
 export interface ApplySubmissionOptions {
@@ -248,6 +252,70 @@ function buildPrMetadata(
   return { branchName, commitMessage, prTitle, prBody };
 }
 
+function buildMetricsUpdatePrMetadata(
+  payload: MetricsUpdateSubmissionPayload,
+  filePath: string,
+  issueNumber: number,
+  author: string,
+  existingRelease: NormalizedRelease | undefined,
+  existingCore: NormalizedCore | undefined,
+): {
+  branchName: string;
+  commitMessage: string;
+  prTitle: string;
+  prBody: string;
+} {
+  const safeAuthor = sanitizeAuthorForBranch(author);
+  const branchName = `submission/issue-${issueNumber}-${safeAuthor}`;
+  const rawReleaseName = existingRelease?.name ?? payload.releaseId;
+  const releaseName = neutralizeUntrustedText(rawReleaseName);
+  const hwLabel = existingCore
+    ? existingCore.hardwareDisplay
+    : neutralizeUntrustedText(payload.coreId.split(":")[2] ?? "unknown");
+
+  const commitMessage = sanitizeSingleLine(
+    `feat(metrics): update metrics for ${releaseName} (${hwLabel})`,
+  );
+  const prTitle = sanitizeSingleLine(`Update metrics for ${releaseName} (${hwLabel})`);
+
+  const m = payload.metrics;
+  const metricLines: string[] = [];
+  if (m.decode_c1_tps !== undefined) metricLines.push(`- **Decode (C1):** ${m.decode_c1_tps} tok/s`);
+  if (m.decode_peak_tps !== undefined) {
+    const conc = m.decode_peak_concurrency !== undefined ? ` @ C${m.decode_peak_concurrency}` : "";
+    metricLines.push(`- **Peak decode:** ${m.decode_peak_tps} tok/s${conc}`);
+  }
+  if (m.prefill_tps !== undefined) metricLines.push(`- **Cold prefill:** ${m.prefill_tps} tok/s`);
+  if (m.kld !== undefined) metricLines.push(`- **KLD:** ${m.kld}`);
+  if (m.context_tokens !== undefined) {
+    metricLines.push(`- **Max context:** ${m.context_tokens.toLocaleString("en-US")} tokens`);
+  }
+  if (m.kv_cache_tokens !== undefined) {
+    metricLines.push(`- **KV cache:** ${m.kv_cache_tokens.toLocaleString("en-US")} tokens`);
+  }
+  if (m.source !== undefined) metricLines.push(`- **Source:** \`${sanitizeCodeSpan(m.source)}\``);
+  if (m.notes !== undefined) metricLines.push(`- **Notes:** ${neutralizeUntrustedText(m.notes)}`);
+
+  const prBody = [
+    `Automated benchmark/metrics update from ${sanitizeGithubLoginDisplay(author)}.`,
+    "",
+    `Closes #${issueNumber}`,
+    "",
+    "### Summary",
+    `- **File:** \`${sanitizeCodeSpan(filePath)}\``,
+    `- **Release:** ${releaseName}`,
+    `- **Core:** \`${sanitizeCodeSpan(payload.coreId)}\`${existingCore ? ` — ${sanitizeUrlInline(existingCore.url)}` : ""}`,
+    "",
+    "### Updated Metrics",
+    ...metricLines,
+    "",
+    "### Maintainer Review",
+    "- Verify benchmark provenance, hardware/TP match, and `CONTRIBUTING.md` checklist before merging.",
+  ].join("\n");
+
+  return { branchName, commitMessage, prTitle, prBody };
+}
+
 export function applySubmissionFromIssueBody(
   options: ApplySubmissionOptions,
 ): ApplySubmissionResult {
@@ -274,7 +342,7 @@ export function applySubmissionFromIssueBody(
     };
   }
 
-  const extracted = extractSubmissionPayloadFromIssueBody(issueBody);
+  const extracted = extractAnySubmissionPayloadFromIssueBody(issueBody);
   if (!extracted.ok) {
     return {
       ok: false,
@@ -283,12 +351,19 @@ export function applySubmissionFromIssueBody(
   }
 
   const { payload } = extracted;
-  const validationIssues = validateSubmissionPayload(
-    payload,
-    initialLoad.catalogue.releases,
-    initialLoad.catalogue.cores,
-    addedDate,
-  );
+  const isMetricsUpdate = isMetricsUpdatePayload(payload);
+  const validationIssues = isMetricsUpdate
+    ? validateMetricsUpdatePayload(
+        payload,
+        initialLoad.catalogue.releases,
+        initialLoad.catalogue.cores,
+      )
+    : validateSubmissionPayload(
+        payload,
+        initialLoad.catalogue.releases,
+        initialLoad.catalogue.cores,
+        addedDate,
+      );
   if (validationIssues.length > 0) {
     return {
       ok: false,
@@ -320,7 +395,8 @@ export function applySubmissionFromIssueBody(
   const existedBefore = fs.existsSync(absPath);
   const companyDirExisted = fs.existsSync(companyDir);
 
-  if (payload.release.mode === "existing" && !existedBefore) {
+  const expectsExistingFile = isMetricsUpdate || payload.release.mode === "existing";
+  if (expectsExistingFile && !existedBefore) {
     return {
       ok: false,
       errors: [
@@ -332,7 +408,7 @@ export function applySubmissionFromIssueBody(
       ],
     };
   }
-  if (payload.release.mode === "new" && existedBefore) {
+  if (!expectsExistingFile && existedBefore) {
     return {
       ok: false,
       errors: [
@@ -349,7 +425,14 @@ export function applySubmissionFromIssueBody(
 
   let updatedYaml: string;
   try {
-    updatedYaml = applySubmissionToYaml(previousContent, payload, addedDate);
+    if (isMetricsUpdate) {
+      if (previousContent === null) {
+        throw new Error("Target release file does not exist for metrics update");
+      }
+      updatedYaml = applyMetricsUpdateToYaml(previousContent, payload);
+    } else {
+      updatedYaml = applySubmissionToYaml(previousContent, payload, addedDate);
+    }
   } catch (err) {
     return {
       ok: false,
@@ -358,6 +441,19 @@ export function applySubmissionFromIssueBody(
           file: target.filePath,
           field: "yaml",
           message: err instanceof Error ? err.message : String(err),
+        },
+      ],
+    };
+  }
+
+  if (existedBefore && previousContent !== null && updatedYaml === previousContent) {
+    return {
+      ok: false,
+      errors: [
+        {
+          file: target.filePath,
+          field: isMetricsUpdate ? "metrics" : "yaml",
+          message: "Submission produces no changes to the target YAML file",
         },
       ],
     };
@@ -411,14 +507,28 @@ export function applySubmissionFromIssueBody(
     };
   }
 
-  const existingReleaseId =
-    payload.release.mode === "existing" ? payload.release.releaseId : undefined;
+  const existingReleaseId = isMetricsUpdate
+    ? payload.releaseId
+    : payload.release.mode === "existing"
+      ? payload.release.releaseId
+      : undefined;
   const existingRelease =
     existingReleaseId !== undefined
       ? initialLoad.catalogue.releases.find((r) => r.releaseId === existingReleaseId)
       : undefined;
 
-  const prMeta = buildPrMetadata(payload, target.filePath, issueNumber, author, existingRelease);
+  const prMeta = isMetricsUpdate
+    ? buildMetricsUpdatePrMetadata(
+        payload,
+        target.filePath,
+        issueNumber,
+        author,
+        existingRelease,
+        initialLoad.catalogue.cores.find(
+          (c) => c.id.toLowerCase() === payload.coreId.toLowerCase(),
+        ),
+      )
+    : buildPrMetadata(payload, target.filePath, issueNumber, author, existingRelease);
 
   return {
     ok: true,

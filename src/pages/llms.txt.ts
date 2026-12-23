@@ -31,6 +31,10 @@ export const GET: APIRoute = ({ site }) => {
   \`${root}hub-metadata.json\`
 - Submission JSON Schema (Draft 2020-12, includes current release IDs & vocabularies):
   \`${root}schema/submission.schema.json\`
+- RSS 2.0 feed of newly added cores:
+  \`${root}feed.xml\`
+- Per-release pages (with OpenGraph embeds):
+  \`${root}models/<releaseId>/\`
 - Human web UI & submission form:
   \`${root}\` and \`${root}submit/\`
 
@@ -98,6 +102,33 @@ ${SUBMISSION_START_MARKER}
       }
     }
   ]
+}
+\`\`\`
+${SUBMISSION_END_MARKER}
+\`\`\`
+
+### Updating Metrics on an Existing Core (\`mode: "update_metrics"\`)
+
+To attach or refresh benchmark metrics on an already-listed core without re-submitting the core entry, look up \`releaseId\` and \`id\` (\`coreId\`) in \`${root}catalogue.json\` and submit:
+
+\`\`\`markdown
+${SUBMISSION_START_MARKER}
+\`\`\`json
+{
+  "schemaVersion": 1,
+  "mode": "update_metrics",
+  "releaseId": "deepseek-v4-1-flash-1214",
+  "coreId": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-flare:gb10:",
+  "metrics": {
+    "decode_c1_tps": 42.1,
+    "decode_peak_tps": 210.4,
+    "decode_peak_concurrency": 16,
+    "prefill_tps": 4520,
+    "context_tokens": 1048576,
+    "kv_cache_tokens": 131072,
+    "source": "astrolabe",
+    "notes": "4x DGX Spark RoCEv2, Astrolabe Standard profile"
+  }
 }
 \`\`\`
 ${SUBMISSION_END_MARKER}

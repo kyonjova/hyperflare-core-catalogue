@@ -23,6 +23,8 @@
     compared?: boolean;
     compareDisabled?: boolean;
     onToggleCompare?: (core: NormalizedCore) => void;
+    basePath?: string;
+    showReleasePageLink?: boolean;
   }
 
   let {
@@ -31,7 +33,19 @@
     compared = false,
     compareDisabled = false,
     onToggleCompare,
+    basePath = "/",
+    showReleasePageLink = true,
   }: Props = $props();
+
+  const normalizedBase = $derived(basePath.endsWith("/") ? basePath : `${basePath}/`);
+  const updateMetricsUrl = $derived(
+    core
+      ? `${normalizedBase}submit/?mode=update_metrics&release=${encodeURIComponent(core.releaseId)}&core=${encodeURIComponent(core.id)}`
+      : `${normalizedBase}submit/`,
+  );
+  const releasePageUrl = $derived(
+    core ? `${normalizedBase}models/${encodeURIComponent(core.releaseId)}/` : normalizedBase,
+  );
 
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -405,7 +419,20 @@
 
             <div class="drawer-footnote">
               Reported metrics depend on TP configuration, interconnect topology, and Hyperflare
-              runtime version.
+              runtime version. <a href={updateMetricsUrl}>Update benchmarks →</a>
+            </div>
+          </section>
+        {:else}
+          <section class="drawer-section">
+            <div class="drawer-section-header">
+              <h3 class="drawer-section-title">Performance &amp; Quality Metrics</h3>
+              <a class="btn btn-sm btn-ghost" href={updateMetricsUrl}>
+                + Submit benchmarks
+              </a>
+            </div>
+            <div class="drawer-footnote">
+              No benchmarks reported yet. Run Astrolabe or submit publisher numbers to attach
+              decode, prefill, KLD, or KV cache metrics to this core.
             </div>
           </section>
         {/if}
@@ -435,6 +462,16 @@
               <div class="drawer-kv-value mono">
                 <a href={core.variantBaseModel} target="_blank" rel="noopener noreferrer">
                   {formatModelUrlLabel(core.variantBaseModel)} <span aria-hidden="true">↗</span>
+                </a>
+              </div>
+            </div>
+          {/if}
+          {#if showReleasePageLink}
+            <div class="drawer-kv">
+              <span class="drawer-kv-label">Release Page</span>
+              <div class="drawer-kv-value">
+                <a href={releasePageUrl}>
+                  View all {core.releaseName} cores <span aria-hidden="true">→</span>
                 </a>
               </div>
             </div>

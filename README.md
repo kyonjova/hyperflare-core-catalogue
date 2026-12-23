@@ -4,7 +4,7 @@ A community-maintained, searchable catalogue of compiled [Hyperflare](https://gi
 
 - **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/>
 - **Submit a Core:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit/>
-- **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json)
+- **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json) · [`feed.xml`](https://kyonjova.github.io/hyperflare-core-catalogue/feed.xml)
 - **Docs & History:** [CONTRIBUTING.md](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md) · [Backlog](docs/TODO.md)
 
 ## Related Repositories
