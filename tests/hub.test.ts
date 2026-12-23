@@ -7,6 +7,7 @@ import {
   extractHubCapabilities,
   extractHubLicense,
   fetchAllHubMetadata,
+  fetchBaseModelMetadata,
   fetchLiveFallbackFile,
   fetchLiveFallbackMetadata,
   matchesAnyRef,
@@ -609,5 +610,51 @@ cores: []
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+
+    // Packed sub-byte/CSF checkpoints (U8/I32) must omit misleading parameterCount & nativeDtype
+    const packedNvfp4 = extractHubBaseModelMetadata(
+      {
+        safetensors: {
+          total: 15_000_000_000,
+          parameters: { U8: 14_500_000_000, BF16: 500_000_000 },
+        },
+        cardData: { license: "apache-2.0" },
+      },
+      "2026-12-23T00:00:00.000Z",
+    );
+    expect(packedNvfp4.parameterCount).toBeUndefined();
+    expect(packedNvfp4.nativeDtype).toBeUndefined();
+    expect(packedNvfp4.license).toBe("apache-2.0");
+
+    // fetchBaseModelMetadata evicts on 404, marks gated on 403, preserves prev on 503, rejects path traversal
+    const prevBase: HubBaseModelMetadata = {
+      downloads: 100,
+      checkedAt: "2026-12-22T00:00:00.000Z",
+    };
+    expect(
+      await fetchBaseModelMetadata("huggingface", "../evil", {
+        fetchImpl: async () => jsonResponse({}),
+        prev: prevBase,
+      }),
+    ).toBeNull();
+    expect(
+      await fetchBaseModelMetadata("huggingface", "org/deleted", {
+        fetchImpl: async () => new Response("not found", { status: 404 }),
+        prev: prevBase,
+      }),
+    ).toBeNull();
+    expect(
+      await fetchBaseModelMetadata("huggingface", "org/gated", {
+        fetchImpl: async () => new Response("forbidden", { status: 403 }),
+        now: "2026-12-23T00:00:00.000Z",
+        prev: prevBase,
+      }),
+    ).toEqual({ gated: true, checkedAt: "2026-12-23T00:00:00.000Z" });
+    expect(
+      await fetchBaseModelMetadata("huggingface", "org/transient", {
+        fetchImpl: async () => new Response("unavailable", { status: 503 }),
+        prev: prevBase,
+      }),
+    ).toEqual(prevBase);
   });
 });

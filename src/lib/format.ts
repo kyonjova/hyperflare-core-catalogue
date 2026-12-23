@@ -8,7 +8,7 @@ const SAFE_REPO_FULL_NAME_RE =
 
 export function formatCompactNumber(value: number | undefined): string {
   if (value === undefined) return "—";
-  if (value >= 1_000_000) {
+  if (value >= 999_950) {
     return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   }
   if (value >= 1_000) {
@@ -23,15 +23,15 @@ export function formatBpw(bpw: number): string {
 
 export function formatParameterCount(params: number | undefined): string {
   if (params === undefined || !Number.isFinite(params) || params <= 0) return "—";
-  if (params >= 1e12) {
+  if (params >= 999.5e9) {
     const val = params / 1e12;
-    return `${(val >= 100 ? Math.round(val) : Number(val.toFixed(1)))}T`;
+    return `${val >= 100 ? Math.round(val) : Number(val.toFixed(1))}T`;
   }
-  if (params >= 1e9) {
+  if (params >= 999.5e6) {
     const val = params / 1e9;
-    return `${(val >= 100 ? Math.round(val) : Number(val.toFixed(1)))}B`;
+    return `${val >= 100 ? Math.round(val) : Number(val.toFixed(1))}B`;
   }
-  if (params >= 1e6) {
+  if (params >= 999_500) {
     const val = params / 1e6;
     return `${Math.round(val)}M`;
   }
@@ -56,7 +56,7 @@ export function formatPipelineTag(tag: string | undefined): string {
     return PIPELINE_TAG_LABELS[lower]!;
   }
   return lower
-    .split(/[-_]+/)
+    .split(/[-_\s]+/)
     .filter(Boolean)
     .map((p) => p[0]!.toUpperCase() + p.slice(1))
     .join(" ");

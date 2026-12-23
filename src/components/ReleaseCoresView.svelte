@@ -11,6 +11,7 @@
   import {
     CAPABILITY_LABELS,
     HARDWARE_LIST,
+    HARDWARE_MAP,
     PRECISION_LABELS,
     type HardwareId,
     type PrecisionMethod,
@@ -92,6 +93,12 @@
   );
   const canShowPareto = $derived(pickBestDefaultPreset(filteredCores).plottedCount >= 2);
   const normalizedBase = $derived(basePath.endsWith("/") ? basePath : `${basePath}/`);
+  const activeReleaseId = $derived(cores[0]?.releaseId ?? "");
+  const activeVariantLabel = $derived(
+    selectedVariant === "all"
+      ? null
+      : (variantOptions.find((v) => v.id === selectedVariant)?.label ?? selectedVariant),
+  );
 
   // Reactive compiled-cores summary scoped to currently selected hardware & variant pills
   const filteredSummary = $derived.by(() => {
@@ -231,7 +238,10 @@
         {:else if filteredCores.length >= 2}
           <span class="release-chart-unavailable">
             No benchmarked pairs to chart yet ·
-            <a class="card-text-action is-link" href={`${normalizedBase}submit/?mode=update_metrics`}>
+            <a
+              class="card-text-action is-link"
+              href={`${normalizedBase}submit/?mode=update_metrics${activeReleaseId ? `&release=${encodeURIComponent(activeReleaseId)}` : ""}`}
+            >
               Add metrics →
             </a>
           </span>
@@ -255,7 +265,10 @@
         <h2 class="release-cores-summary-title">
           Compiled Cores
           {#if selectedHw !== "all"}
-            · {selectedHw.toUpperCase()}
+            · {HARDWARE_MAP[selectedHw].display}
+          {/if}
+          {#if activeVariantLabel}
+            · {activeVariantLabel}
           {/if}
         </h2>
         <span class="release-cores-summary-sub">
@@ -514,6 +527,7 @@
   .release-cores-summary-sub {
     font-size: 0.82rem;
     color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
   }
 
   .release-snapshot-strip {
@@ -522,6 +536,7 @@
 
   .release-snapshot-strip dd {
     font-size: 0.94rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .flat-stat-sub {

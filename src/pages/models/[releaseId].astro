@@ -103,9 +103,9 @@ const fullCatalogueUrl = `${base}?release=${encodeURIComponent(release.releaseId
 const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.releaseId)}`;
 
 const parentHub = release.baseModelHub;
-const parentParamLabel =
-  parentHub?.parameterCount !== undefined ? formatParameterCount(parentHub.parameterCount) : null;
-const parentPipelineLabel = parentHub?.pipelineTag ? formatPipelineTag(parentHub.pipelineTag) : null;
+const rawParamLabel = formatParameterCount(parentHub?.parameterCount);
+const parentParamLabel = rawParamLabel !== "—" ? rawParamLabel : null;
+const parentPipelineLabel = formatPipelineTag(parentHub?.pipelineTag) || null;
 const parentUpdatedDate = parentHub?.lastModified
   ? parentHub.lastModified.slice(0, 10)
   : parentHub?.createdAt
@@ -116,17 +116,19 @@ const parentArxivUrl =
     ? `https://arxiv.org/abs/${encodeURIComponent(parentHub.arxivId)}`
     : null;
 
-const coreLicenses = Array.from(
+// Only fall back to core license when non-derivative base cores unanimously agree on one license
+const baseCoreLicenses = Array.from(
   new Set(
     cores
+      .filter((c) => !c.isDerivative)
       .map((c) => c.hub?.license)
       .filter((l): l is string => typeof l === "string" && l.length > 0),
   ),
 );
 const effectiveLicense = parentHub?.license
   ? formatLicenseLabel(parentHub.license)
-  : coreLicenses[0]
-    ? formatLicenseLabel(coreLicenses[0])
+  : baseCoreLicenses.length === 1
+    ? formatLicenseLabel(baseCoreLicenses[0]!)
     : null;
 
 const hasParentMetaStrip = Boolean(
@@ -137,7 +139,7 @@ const hasParentMetaStrip = Boolean(
     parentHub?.downloads !== undefined ||
     parentHub?.likes !== undefined ||
     parentUpdatedDate ||
-    parentArxivUrl,
+    parentHub?.gated,
 );
 ---
 
@@ -189,6 +191,7 @@ const hasParentMetaStrip = Boolean(
               href={release.baseModel}
               target="_blank"
               rel="noopener noreferrer"
+              title="Open parent model card and upstream benchmarks"
             >
               {baseModelShort} <span aria-hidden="true">↗</span>
             </a>
@@ -205,15 +208,6 @@ const hasParentMetaStrip = Boolean(
                 </a>
               </>
             )}
-            <span aria-hidden="true">·</span>
-            <a
-              class="release-hero-link"
-              href={release.baseModel}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Model card &amp; benchmarks ↗
-            </a>
           </div>
 
           {variantList.length > 0 && (
@@ -370,6 +364,7 @@ const hasParentMetaStrip = Boolean(
 
   .release-parent-strip dd {
     font-size: 0.94rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .flat-stat-sub {

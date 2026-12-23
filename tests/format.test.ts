@@ -232,13 +232,24 @@ describe("format helpers", () => {
 
   it("formats parameter counts and pipeline tags cleanly", () => {
     expect(formatParameterCount(undefined)).toBe("—");
+    expect(formatParameterCount(0)).toBe("—");
+    expect(formatParameterCount(-10)).toBe("—");
+    expect(formatParameterCount(Number.NaN)).toBe("—");
+    expect(formatParameterCount(1_200_000_000_000)).toBe("1.2T");
+    expect(formatParameterCount(999_600_000_000)).toBe("1T");
     expect(formatParameterCount(671_000_000_000)).toBe("671B");
     expect(formatParameterCount(35_400_000_000)).toBe("35.4B");
     expect(formatParameterCount(2_274_069_824)).toBe("2.3B");
+    expect(formatParameterCount(999_500_000)).toBe("1B");
     expect(formatParameterCount(920_000_000)).toBe("920M");
+    expect(formatParameterCount(999_950)).toBe("1M");
+    expect(formatCompactNumber(999_950)).toBe("1M");
     expect(formatPipelineTag("image-text-to-text")).toBe("Vision-Language");
     expect(formatPipelineTag("text-generation")).toBe("Text Generation");
     expect(formatPipelineTag("document-question-answering")).toBe("Document Question Answering");
+    expect(formatPipelineTag("visual question answering")).toBe("Visual Question Answering");
+    expect(formatPipelineTag("---")).toBe("");
+    expect(formatPipelineTag("   ")).toBe("");
   });
 });
 
