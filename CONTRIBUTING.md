@@ -6,7 +6,7 @@ All catalogue entries live as YAML files under `cores/` and are reviewed by main
 
 ## Ways to Submit a Core
 
-1. **Web Submission Form (recommended once the site is live)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds for the same release at once, and opens a prefilled GitHub Issue that automatically turns into a pull request.
+1. **Web Submission Form (recommended)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds for the same release at once, and opens a prefilled GitHub Issue that automatically turns into a pull request.
 2. **Direct Pull Request**: Edit an existing file under `cores/{company}/{release}.yml` (or add a new release file) and open a pull request directly against `main`.
 
 ## Directory Layout & Naming
@@ -45,7 +45,7 @@ cores/
 | Field | Required | Description |
 | --- | --- | --- |
 | `url` | yes | Canonical Hugging Face link provided by the publisher (repo root, `/tree/<rev>`, or `/blob/<rev>/README.md`). Do not invent a branch URL that does not exist. |
-| `hardware` | yes | Target GPU die from the hardware vocabulary (`gb10`, `gb202`, `gb300`, etc.). Must come from the core's documentation, not guessed from branch/repo names. |
+| `hardware` | yes | Target GPU die from the hardware vocabulary (`gb10`, `gb202`, `ad102`, `ga102`, etc.). Must come from the core's documentation, not guessed from branch/repo names. |
 | `build` | no | Optional lowercase slug distinguishing multiple builds in the **same repository for the same `hardware`** (e.g. `tp2-trellismx` vs `tp4-mxfp4`, or `nvfp4` vs `fp8`). Omit when a repo has only one build for that die. |
 | `variant` | no | Variant slug declared in `variants`, or omit for `base`. |
 | `tp` | yes | Non-empty list of distinct positive integers (e.g. `[2]`, `[3, 4]`, `[8]`, `[16]`). All TP sizes on one entry must share the exact same `hardware`, `variant`, and `quant` recipe. |
@@ -207,11 +207,17 @@ Before merging any PR to `main`, verify:
 - [ ] For new releases, the `cores/{company}/{release}.yml` slug is clean and consistent with existing company folders.
 - [ ] Display names, `quant.details`, and `notes` are clear and accurate.
 
+## Trusted Publisher Discovery (`data/trusted-publishers.json`)
+
+Maintainers maintain a watchlist of Hugging Face publishers in `data/trusted-publishers.json`. A daily workflow (`.github/workflows/discover.yml`) scans listed publishers for new compiled Hyperflare cores and checks all catalogued repositories for new hardware branches, TP deployments, or unlisted build branches. To add a publisher or dismiss an archived branch (`owner/repo@branch`), open a pull request updating `data/trusted-publishers.json`.
+
 ## Local Development & Validation
 
 ```bash
 npm install
-npm run validate   # Validate cores/**/*.yml against schema & cross-file rules
-npm test           # Run unit tests for schema, URL parsing, duplicates & filtering
+npm run typecheck  # Run TypeScript strict typechecking
+npm run validate   # Validate cores/**/*.yml, recipe-suggestions.json, and trusted-publishers.json
+npm test           # Run unit & integration tests (Vitest)
+npm run discover   # Check trusted publishers for new cores and catalogued repo drift
 npm run dev        # Run the local catalogue site
 ```

@@ -39,6 +39,8 @@ scripts/
   check-changed-links.ts        # PR advisory link-health checker for changed cores
   apply-submission.ts           # Applies issue payload via YAML AST edit with symlink/path-traversal guards
 tests/                          # Vitest unit tests & valid/invalid YAML fixtures
+docs/{architecture,TODO}.md     # Present-state technical architecture & open backlog
+CHANGELOG.md                    # Chronological release history
 .github/
   ISSUE_TEMPLATE/core-submission.md
   workflows/{ci,deploy,discover,submission}.yml

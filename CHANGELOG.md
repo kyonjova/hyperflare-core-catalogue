@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes to the Hyperflare Core Catalogue are documented in this file.
+
+## [5.0.0] — 2026-12-23
+
+### Added
+- **Ada Lovelace (`SM89`) and Ampere (`SM80`, `SM86`) GPU targets** in `src/lib/vocab.ts`: `ad102`, `ad103`, `ad104`, `ad106`, `ad107`, `ga100`, `ga102`, `ga103`, `ga104`, `ga106`, and `ga107`, with `generation` metadata (`Blackwell`, `Ada Lovelace`, `Ampere`) exposed across `/submit`, `/llms.txt`, `/schema/submission.schema.json`, and `discover.ts` (#11).
+- **`Hyperflare-Ampere-Ada-Recipes` repository link** in the About Hyperflare banner (`src/pages/index.astro`) and `README.md` (#11).
+- **Catalogue & watchlist additions**:
+  - `rickybrent/Ergo-EXL3-3.08bpw-v2-HYPERFLARE` (`gb10`, TP4, EXL3 3.12 bpw with Astrolabe metrics) via automated submission (#8).
+  - Added `rickybrent` to `data/trusted-publishers.json` (#12).
+
+### Changed
+- Grouped the `/submit` hardware selector into `<optgroup>` sections by GPU generation (`Blackwell`, `Ada Lovelace`, `Ampere`) (#11).
+- Filtered the sidebar Hardware facet to show only dies present in catalogued cores (or active URL filters), wrapped it in a scroll container, and sorted the auto-split `Architecture` facet numerically descending (`SM121` → `SM80`) (#11).
+- Cleaned up repository documentation (`docs/architecture.md`, `docs/TODO.md`, `CONTRIBUTING.md`, `README.md`, `AGENTS.md`), removed superseded `docs/v2.0-spec.md`, and added `CHANGELOG.md`.
+
+## [4.0.0] — 2026-12-23
+
+### Added
+- **Trusted-publisher auto-discovery and structural drift detection** (#10):
+  - Extensible watchlist and branch/repo ignore rules in `data/trusted-publishers.json` (validated by `npm run validate`).
+  - Pure discovery and drift engine (`src/lib/discover.ts`) and local CLI (`npm run discover -- --only all|new|drift`) checking trusted publishers for new compiled Flare repos and scanning all catalogued repos for new hardware branches, new TP deployments, unlisted build branches, and recently modified READMEs.
+  - Daily GitHub Action (`.github/workflows/discover.yml`) maintaining a single rolling `Catalogue Sync Digest` issue under the `catalogue-sync` label and auto-closing it once caught up.
+- **`jcartu` catalogue expansion** (#10): added `jcartu` to `data/trusted-publishers.json` and catalogued 29 compiled `jcartu` Flare cores across 12 releases (including `WARMIND-1214-DUO-FLARE-gb300` on `gb300` / `SM103`, plus `Black Forest Labs / FLUX.1-schnell` and `Meta / Muse-Glimmer 1.5 30B`).
+
+### Security
+- Hardened digest Markdown escaping against GFM table-cell pipe breakouts, inline code breakouts, parenthesized branch URLs, `@mentions`, `#refs`, and GitHub's 65,536-character issue body limit (#10).
+
+## [3.0.0] — 2026-12-23
+
+### Added
+- **Side-by-side Core Diff** (#9):
+  - Pure comparison engine (`src/lib/compare.ts`) computing aligned component precision rows, best-in-row metric highlights, 2-core percentage deltas, and Key Deltas summary pills.
+  - `CompareModal.svelte` (`Differences only` enabled by default, `Copy share link`), `+ Diff` toggles across `CoreCard`, `CoreTable`, and `DetailDrawer`, floating Compare Tray, `Diff all N` shortcut for filtered model groups, and shareable `?compare=...` URL state.
+
+## [2.1.0] — 2026-12-21
+
+### Added
+- **OCR model modality (`ocr`)** across `src/lib/vocab.ts`, schema validation, sidebar Type segmented toggle (`All | LLM | Diffusion | OCR`), and header subtitle (`Hyperflare LLM, Diffusion, & OCR Cores`).
+- Four SM120 (`gb202`) and four DGX Spark (`gb10`) OCR cores (`Nemotron 3.5 Parse`, `PaddleOCR-VL 1.8`, `OvisOCR3`, `dots.mocr`) plus the `Qwen3.5 2B` recipe skeleton.
+
+### Changed
+- Refreshed all 42 catalogued Hugging Face repositories: updated multi-TP entries (`tp: [3, 4]`), split `FujitsuPolycom` Jetson builds (`vision` / `text-only` and `c1` / `c2`), updated `eidonix` and `rickybrent` tags, and populated verified publisher metrics (#6).
+
+## [2.0.0] — 2026-12-21
+
+### Added
+- **Model-grouped default view**: `By Model | All Cores | Table` switcher with `ModelCard.svelte` drill-down, `"← Back to all models"` navigation bar, and `"Group by model"` section headers (`?group=1`) in `All Cores` view.
+- **Synthesized `flare download` commands**: `Copy flare download` buttons on cards/table and a copyable monospace `$ flare download ORG/NAME[@REVISION]` block in `DetailDrawer`, built strictly from validated repo/branch fields without scraping READMEs.
+- **Performance, KLD, and KV cache metrics + Astrolabe paste parser**:
+  - Optional `metrics` YAML block (`decode_c1_tps`, `decode_peak_tps`, `decode_peak_concurrency`, `prefill_tps`, `kld`, `context_tokens`, `kv_cache_tokens`, `source`, `notes`) with strict rejection of `kld` on unquantized (`bf16`, `fp16`, `fp32`) cores.
+  - `src/lib/astrolabe.ts` pure parser for [Astrolabe](https://github.com/original-el8/astrolabe) Discord (`y`) summary cards and JSON reports integrated into `/submit`.
+- **Tier 1 Agent & API discovery**:
+  - Static machine-readable endpoints published on GitHub Pages: `/catalogue.json`, `/llms.txt`, and `/schema/submission.schema.json` (Draft 2020-12).
+  - Marker-triggered `.github/workflows/submission.yml` (`<!-- hyperflare-submission-start -->`) so external agents using `gh`, GitHub REST API, or GitHub MCP can submit cores without label permissions.
+- Header version badge (`v2.0`) and `AGENTS.md` contributor/agent orientation guide.
+
+## [1.0.0] — 2026-12-20
+
+### Added
+- **Structured YAML 1.2 catalogue** under `cores/{company}/{release}.yml` with single-source-of-truth vocabularies (`src/lib/vocab.ts`), strict schema & cross-file validator (`scripts/validate.ts`), and barebones recipe skeletons seeded from `hyperflare-recipes` and `hyperflare-diffusion-recipes`.
+- **Jetson Orin (`ga10b` / `SM87`)**, `ternary` quantization, and `qat` technique support.
+- **Astro + Svelte 5 static site** with astral night-sky theme (dark default + light/dark toggle), About Hyperflare banner, 11-control disjunctive filter sidebar, dual-thumb BPW range slider, Card and Table views, slide-over `DetailDrawer`, and shareable URL query state.
+- **Unified Hugging Face Hub metadata & link-health pipeline** (`scripts/fetch-hub-metadata.ts`, `.github/workflows/deploy.yml`) with live-site `hub-metadata.json` fallback cache, per-branch `/refs` verification, and PR advisory link checking (`scripts/check-changed-links.ts`).
+- **Schema-driven `/submit` web form and Issue-to-PR workflow** (`SubmissionForm.svelte`, `src/lib/submission.ts`, `scripts/apply-submission.ts`, `.github/workflows/submission.yml`) using comment-preserving `yaml` v2 AST edits.
+- `CONTRIBUTING.md`, MIT `LICENSE`, and GitHub Pages deployment.

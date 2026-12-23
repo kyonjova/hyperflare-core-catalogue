@@ -5,7 +5,7 @@ A community-maintained, searchable catalogue of compiled [Hyperflare](https://gi
 - **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/>
 - **Submit a Core:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit/>
 - **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json)
-- **Contribution & Schema Guide:** [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Docs & History:** [CONTRIBUTING.md](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md) · [Backlog](docs/TODO.md)
 
 ## Related Repositories
 
@@ -83,7 +83,7 @@ npm run build:data  # Emit dist/catalogue.json
 To enable the full automated deployment and Issue-to-PR submission flow:
 
 1. **GitHub Pages:** Set **Settings → Pages → Source** to **GitHub Actions** (`.github/workflows/deploy.yml` builds and publishes daily and on pushes to `main`).
-2. **Submission Label:** Ensure the `core-submission` label exists in **Issues → Labels**.
+2. **Labels:** Ensure the `core-submission` label exists in **Issues → Labels** (`.github/workflows/discover.yml` automatically creates `catalogue-sync` on first run).
 3. **GitHub App Secrets (recommended):** Configure repository secrets `SUBMISSION_APP_ID` and `SUBMISSION_APP_PRIVATE_KEY` for a repo-scoped GitHub App with `contents: write`, `issues: write`, and `pull-requests: write` permissions so PRs opened by `.github/workflows/submission.yml` automatically trigger `.github/workflows/ci.yml`. (If omitted, the workflow falls back to `GITHUB_TOKEN`.)
 
 ## License
