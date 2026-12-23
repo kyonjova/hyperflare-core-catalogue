@@ -51,6 +51,10 @@ describe("url-state", () => {
       groupByModel: false,
       page: 2,
       pageSize: 36,
+      compare: [
+        "huggingface:local-inference-lab/core-a:gb10:",
+        "huggingface:local-inference-lab/core-a:gb202:",
+      ],
     };
 
     const serialized = serializeUrlState(state);
@@ -62,6 +66,7 @@ describe("url-state", () => {
     expect(serialized).toContain("view=table");
     expect(serialized).toContain("page=2");
     expect(serialized).toContain("perPage=36");
+    expect(serialized).toContain("compare=");
 
     expect(parseUrlState(serialized)).toEqual(state);
     expect(parseUrlState(serialized.slice(1))).toEqual(state);
@@ -175,6 +180,7 @@ describe("url-state", () => {
       groupByModel: false,
       page: 1,
       pageSize: 18,
+      compare: [],
     });
   });
 
@@ -225,9 +231,29 @@ describe("url-state", () => {
       groupByModel: false,
       page: 0,
       pageSize: 18,
+      compare: ["", "  "],
     };
 
     expect(serializeUrlState(dirty)).toBe("?tp=3");
+  });
+
+  it("deduplicates and caps compare core IDs at 4 in parseUrlState and serializeUrlState", () => {
+    const parsed = parseUrlState("?compare=id1,id2,id1,id3,id4,id5");
+    expect(parsed.compare).toEqual(["id1", "id2", "id3", "id4"]);
+
+    const repeated = parseUrlState(
+      "?compare=huggingface:pub/repo:gb10:&compare=huggingface:pub/repo:gb202:vision",
+    );
+    expect(repeated.compare).toEqual([
+      "huggingface:pub/repo:gb10:",
+      "huggingface:pub/repo:gb202:vision",
+    ]);
+
+    const serialized = serializeUrlState({
+      ...DEFAULT_VIEW_STATE,
+      compare: ["id1", "id2", "id1", "id3", "id4", "id5"],
+    });
+    expect(serialized).toBe("?compare=id1,id2,id3,id4");
   });
 
   it("swaps inverted bpwMin and bpwMax in parseUrlState", () => {
@@ -246,9 +272,12 @@ describe("url-state", () => {
     const v1 = createDefaultViewState();
     const v2 = createDefaultViewState();
     v1.filters.company.push("DeepSeek");
+    v1.compare.push("id1");
     v1.page = 3;
     expect(v2.filters.company).toEqual([]);
+    expect(v2.compare).toEqual([]);
     expect(v2.page).toBe(1);
     expect(DEFAULT_VIEW_STATE.filters.company).toEqual([]);
+    expect(DEFAULT_VIEW_STATE.compare).toEqual([]);
   });
 });

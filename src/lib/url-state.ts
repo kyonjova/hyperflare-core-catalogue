@@ -1,3 +1,4 @@
+import { MAX_COMPARE_CORES } from "./compare.js";
 import {
   DEFAULT_FILTER_STATE,
   type FilterState,
@@ -25,6 +26,7 @@ export interface CatalogueViewState {
   groupByModel: boolean;
   page: number;
   pageSize: PageSize;
+  compare: string[];
 }
 
 const VALID_RELEASE_TYPES = new Set<string>(RELEASE_TYPES);
@@ -70,6 +72,7 @@ export function createDefaultViewState(): CatalogueViewState {
     groupByModel: false,
     page: 1,
     pageSize: 18,
+    compare: [],
   };
 }
 
@@ -193,6 +196,7 @@ export function parseUrlState(search: string): CatalogueViewState {
 
   const page = parsePositiveInt(params.get("page")) ?? DEFAULT_VIEW_STATE.page;
   const pageSize = parsePageSize(params.get("perPage"));
+  const compare = readRawList(params, "compare").slice(0, MAX_COMPARE_CORES);
 
   return {
     filters: {
@@ -219,6 +223,7 @@ export function parseUrlState(search: string): CatalogueViewState {
     groupByModel,
     page,
     pageSize,
+    compare,
   };
 }
 
@@ -318,6 +323,13 @@ export function serializeUrlState(state: CatalogueViewState): string {
     (state.pageSize === 18 || state.pageSize === 36 || state.pageSize === "all")
   ) {
     params.set("perPage", String(state.pageSize));
+  }
+
+  const cleanCompare = dedupe(
+    state.compare.map((v) => v.trim()).filter((v) => v.length > 0),
+  ).slice(0, MAX_COMPARE_CORES);
+  if (cleanCompare.length > 0) {
+    params.set("compare", cleanCompare.join(","));
   }
 
   const serialized = params.toString().replace(/%2C/gi, ",");

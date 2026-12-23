@@ -7,6 +7,7 @@
     formatTimestamp,
     formatTokens,
     formatTps,
+    lockBodyScroll,
   } from "../lib/format.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import {
@@ -19,9 +20,18 @@
   interface Props {
     core: NormalizedCore | null;
     onClose: () => void;
+    compared?: boolean;
+    compareDisabled?: boolean;
+    onToggleCompare?: (core: NormalizedCore) => void;
   }
 
-  let { core, onClose }: Props = $props();
+  let {
+    core,
+    onClose,
+    compared = false,
+    compareDisabled = false,
+    onToggleCompare,
+  }: Props = $props();
 
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -80,8 +90,7 @@
 
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockBodyScroll();
 
     queueMicrotask(() => {
       closeButton?.focus();
@@ -98,7 +107,7 @@
 
     return () => {
       window.removeEventListener("keydown", onKeydown);
-      document.body.style.overflow = previousOverflow;
+      unlockScroll();
       if (copyTimer !== undefined) {
         clearTimeout(copyTimer);
         copyTimer = undefined;
@@ -107,7 +116,9 @@
         clearTimeout(cmdCopyTimer);
         cmdCopyTimer = undefined;
       }
-      previousFocus?.focus();
+      if (previousFocus?.isConnected) {
+        previousFocus.focus();
+      }
     };
   });
 
@@ -497,6 +508,22 @@
       </div>
 
       <footer class="drawer-footer">
+        {#if onToggleCompare}
+          <button
+            type="button"
+            class={["btn", compared && "btn-compare-active"]}
+            aria-pressed={compared}
+            disabled={!compared && compareDisabled}
+            title={compared
+              ? "Remove from comparison"
+              : compareDisabled
+                ? "Comparison limit reached (max 4 cores)"
+                : "Add to side-by-side diff"}
+            onclick={() => onToggleCompare(core)}
+          >
+            {compared ? "✓ In Diff" : "+ Add to Diff"}
+          </button>
+        {/if}
         <button
           type="button"
           class={copied ? "btn btn-copied" : "btn"}
