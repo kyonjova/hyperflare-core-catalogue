@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import CompareModal from "./CompareModal.svelte";
   import CoreCard from "./CoreCard.svelte";
   import CoreTable from "./CoreTable.svelte";
   import DetailDrawer from "./DetailDrawer.svelte";
   import FilterSidebar from "./FilterSidebar.svelte";
   import ModelCard from "./ModelCard.svelte";
+  import { getCoreDisplayName, MAX_COMPARE_CORES } from "../lib/compare.js";
   import {
     computeFacetCounts,
     filterCores,
@@ -12,7 +14,7 @@
     type FilterState,
     type SortMode,
   } from "../lib/filter.js";
-  import { formatHostLabel, formatTimestamp } from "../lib/format.js";
+  import { formatHostLabel, formatTimestamp, lockBodyScroll } from "../lib/format.js";
   import type { CatalogueData, NormalizedCore } from "../lib/types.js";
   import {
     createDefaultFilterState,
@@ -48,6 +50,7 @@
 
   let viewState = $state<CatalogueViewState>(createDefaultViewState());
   let selectedCore = $state<NormalizedCore | null>(null);
+  let compareModalOpen = $state(false);
   let mobileFiltersOpen = $state(false);
   let mobileCloseBtn = $state<HTMLButtonElement | undefined>(undefined);
 
@@ -72,10 +75,28 @@
   }
 
   onMount(() => {
-    viewState = parseUrlState(window.location.search);
+    const applyParsedUrl = (openModalIfCompare: boolean) => {
+      const parsed = parseUrlState(window.location.search);
+      const validCompare = parsed.compare.filter((id) => coreById.has(id));
+      const sanitized: CatalogueViewState =
+        validCompare.length === parsed.compare.length
+          ? parsed
+          : { ...parsed, compare: validCompare };
+      viewState = sanitized;
+      if (sanitized !== parsed) {
+        syncUrl(sanitized, "replace");
+      }
+      if (validCompare.length < 2) {
+        compareModalOpen = false;
+      } else if (openModalIfCompare) {
+        compareModalOpen = true;
+      }
+    };
+
+    applyParsedUrl(true);
 
     function handlePopState() {
-      viewState = parseUrlState(window.location.search);
+      applyParsedUrl(false);
     }
 
     window.addEventListener("popstate", handlePopState);
@@ -91,15 +112,14 @@
 
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const unlockScroll = lockBodyScroll();
 
     queueMicrotask(() => {
       mobileCloseBtn?.focus();
     });
 
     function onKeydown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !selectedCore) {
+      if (event.key === "Escape" && !selectedCore && !compareModalOpen) {
         event.preventDefault();
         mobileFiltersOpen = false;
       }
@@ -108,10 +128,73 @@
     window.addEventListener("keydown", onKeydown);
     return () => {
       window.removeEventListener("keydown", onKeydown);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
+      unlockScroll();
+      if (previousFocus?.isConnected) {
+        previousFocus.focus();
+      }
     };
   });
+
+  const coreById = $derived.by(() => {
+    const map = new Map<string, NormalizedCore>();
+    for (const core of catalogue.cores) {
+      map.set(core.id, core);
+    }
+    return map;
+  });
+
+  const comparedCores = $derived.by<NormalizedCore[]>(() => {
+    const out: NormalizedCore[] = [];
+    for (const id of viewState.compare) {
+      const found = coreById.get(id);
+      if (found) out.push(found);
+    }
+    return out;
+  });
+
+  const comparedIds = $derived(new Set<string>(comparedCores.map((c) => c.id)));
+  const compareLimitReached = $derived(comparedCores.length >= MAX_COMPARE_CORES);
+
+  function handleToggleCompare(core: NormalizedCore): void {
+    const currentValid = comparedCores.map((c) => c.id);
+    let nextCompare: string[];
+    if (comparedIds.has(core.id)) {
+      nextCompare = currentValid.filter((id) => id !== core.id);
+    } else {
+      if (currentValid.length >= MAX_COMPARE_CORES) return;
+      nextCompare = [...currentValid, core.id];
+    }
+    if (nextCompare.length < 2) {
+      compareModalOpen = false;
+    }
+    updateViewState({ ...viewState, compare: nextCompare }, "replace");
+  }
+
+  function handleRemoveCompare(coreId: string): void {
+    const nextCompare = comparedCores.map((c) => c.id).filter((id) => id !== coreId);
+    if (nextCompare.length < 2) {
+      compareModalOpen = false;
+    }
+    updateViewState({ ...viewState, compare: nextCompare }, "replace");
+  }
+
+  function handleClearCompare(): void {
+    compareModalOpen = false;
+    updateViewState({ ...viewState, compare: [] }, "replace");
+  }
+
+  function handleOpenCompareModal(): void {
+    if (comparedCores.length < 2) return;
+    selectedCore = null;
+    compareModalOpen = true;
+  }
+
+  function handleCompareAllVisible(): void {
+    if (sorted.length < 2 || sorted.length > MAX_COMPARE_CORES) return;
+    selectedCore = null;
+    updateViewState({ ...viewState, compare: sorted.map((c) => c.id) }, "replace");
+    compareModalOpen = true;
+  }
 
   // Lookup maps for human-readable active filter chip labels
   const releaseNameById = $derived.by(() => {
@@ -1009,6 +1092,15 @@
           <span class="badge model-card-count">
             {sorted.length} {sorted.length === 1 ? "core" : "cores"}
           </span>
+          {#if sorted.length >= 2 && sorted.length <= MAX_COMPARE_CORES}
+            <button
+              type="button"
+              class="btn btn-sm btn-compare-quick"
+              onclick={handleCompareAllVisible}
+            >
+              Diff all {sorted.length}
+            </button>
+          {/if}
         </div>
       </div>
     {/if}
@@ -1080,7 +1172,13 @@
               </header>
               <div class="core-grid cards-grid">
                 {#each group.cores as core (core.id)}
-                  <CoreCard {core} onSelect={(c) => (selectedCore = c)} />
+                  <CoreCard
+                    {core}
+                    onSelect={(c) => (selectedCore = c)}
+                    compared={comparedIds.has(core.id)}
+                    compareDisabled={compareLimitReached}
+                    onToggleCompare={handleToggleCompare}
+                  />
                 {/each}
               </div>
             </section>
@@ -1089,12 +1187,24 @@
       {:else}
         <div class="core-grid cards-grid">
           {#each pagedCores as core (core.id)}
-            <CoreCard {core} onSelect={(c) => (selectedCore = c)} />
+            <CoreCard
+              {core}
+              onSelect={(c) => (selectedCore = c)}
+              compared={comparedIds.has(core.id)}
+              compareDisabled={compareLimitReached}
+              onToggleCompare={handleToggleCompare}
+            />
           {/each}
         </div>
       {/if}
     {:else}
-      <CoreTable cores={pagedCores} onSelect={(c) => (selectedCore = c)} />
+      <CoreTable
+        cores={pagedCores}
+        onSelect={(c) => (selectedCore = c)}
+        {comparedIds}
+        {compareLimitReached}
+        onToggleCompare={handleToggleCompare}
+      />
     {/if}
 
     <!-- Bottom pagination -->
@@ -1148,10 +1258,88 @@
 {/if}
 
 <!-- Core detail slide-over drawer -->
-<DetailDrawer core={selectedCore} onClose={() => (selectedCore = null)} />
+<DetailDrawer
+  core={selectedCore}
+  onClose={() => (selectedCore = null)}
+  compared={selectedCore ? comparedIds.has(selectedCore.id) : false}
+  compareDisabled={compareLimitReached}
+  onToggleCompare={handleToggleCompare}
+/>
+
+<!-- Floating Compare Tray -->
+{#if comparedCores.length > 0 && !compareModalOpen && !selectedCore && !mobileFiltersOpen}
+  <div class="compare-tray" role="region" aria-label="Selected cores for comparison">
+    <div class="compare-tray-inner">
+      <div class="compare-tray-left">
+        <span class="compare-tray-count">
+          Diff ({comparedCores.length}/{MAX_COMPARE_CORES})
+        </span>
+        <div class="compare-tray-chips">
+          {#each comparedCores as core (core.id)}
+            <span class="compare-tray-chip">
+              <span class="compare-tray-chip-name">{getCoreDisplayName(core)}</span>
+              <span class="compare-tray-chip-hw mono">{core.hardwareDisplay}</span>
+              {#if core.build}
+                <span class="compare-tray-chip-hw mono">· {core.build}</span>
+              {/if}
+              <button
+                type="button"
+                class="filter-chip-remove"
+                aria-label={`Remove ${getCoreDisplayName(core)} (${core.hardwareDisplay}) from comparison`}
+                onclick={() => handleRemoveCompare(core.id)}
+              >
+                ×
+              </button>
+            </span>
+          {/each}
+        </div>
+      </div>
+
+      <div class="compare-tray-actions">
+        <button type="button" class="btn btn-sm btn-ghost" onclick={handleClearCompare}>
+          Clear
+        </button>
+        <button
+          type="button"
+          class="btn btn-sm btn-primary"
+          disabled={comparedCores.length < 2}
+          onclick={handleOpenCompareModal}
+        >
+          {#if comparedCores.length < 2}
+            Pick 1 more core
+          {:else}
+            Compare deltas ({comparedCores.length}) →
+          {/if}
+        </button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- Side-by-side Core Diff Modal -->
+<CompareModal
+  open={compareModalOpen}
+  cores={comparedCores}
+  onClose={() => (compareModalOpen = false)}
+  onRemoveCore={handleRemoveCompare}
+  onClearAll={handleClearCompare}
+  onOpenDetails={(core) => {
+    compareModalOpen = false;
+    selectedCore = core;
+  }}
+/>
 
 <!-- Catalogue footer -->
-<footer class="site-footer catalogue-footer">
+<footer
+  class={[
+    "site-footer catalogue-footer",
+    comparedCores.length > 0 &&
+      !compareModalOpen &&
+      !selectedCore &&
+      !mobileFiltersOpen &&
+      "has-compare-tray",
+  ]}
+>
   <div class="site-footer-inner">
     <div class="footer-meta">
       <span><strong>{catalogue.cores.length}</strong> indexed cores</span>

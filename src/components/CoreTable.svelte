@@ -15,9 +15,18 @@
   interface Props {
     cores: readonly NormalizedCore[];
     onSelect: (core: NormalizedCore) => void;
+    comparedIds?: ReadonlySet<string>;
+    compareLimitReached?: boolean;
+    onToggleCompare?: (core: NormalizedCore) => void;
   }
 
-  let { cores, onSelect }: Props = $props();
+  let {
+    cores,
+    onSelect,
+    comparedIds,
+    compareLimitReached = false,
+    onToggleCompare,
+  }: Props = $props();
 
   let copiedId = $state<string | null>(null);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -90,6 +99,9 @@
   <table class="core-table">
     <thead>
       <tr>
+        {#if onToggleCompare}
+          <th scope="col" class="table-compare-col">Diff</th>
+        {/if}
         <th scope="col">Model / Variant</th>
         <th scope="col">Repository</th>
         <th scope="col">Hardware</th>
@@ -110,7 +122,32 @@
     </thead>
     <tbody>
       {#each rows as { core, healthBadge, flareDownloadCmd, metricsSourceLabel } (core.id)}
-        <tr onclick={() => onSelect(core)}>
+        {@const isCompared = comparedIds?.has(core.id) ?? false}
+        <tr class={isCompared ? "is-compared" : undefined} onclick={() => onSelect(core)}>
+          {#if onToggleCompare}
+            <td class="table-compare-col" onclick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                class={["compare-toggle-btn compare-toggle-icon", isCompared && "is-active"]}
+                aria-pressed={isCompared}
+                disabled={!isCompared && compareLimitReached}
+                title={isCompared
+                  ? "Remove from comparison"
+                  : compareLimitReached
+                    ? "Comparison limit reached (max 4 cores)"
+                    : "Add to side-by-side diff"}
+                aria-label={isCompared
+                  ? `Remove ${core.isDerivative && core.variantName ? core.variantName : core.releaseName} (${core.hardwareDisplay}) from comparison`
+                  : `Compare ${core.isDerivative && core.variantName ? core.variantName : core.releaseName} (${core.hardwareDisplay})`}
+                onclick={(e) => {
+                  e.stopPropagation();
+                  onToggleCompare(core);
+                }}
+              >
+                {isCompared ? "✓" : "+"}
+              </button>
+            </td>
+          {/if}
           <td>
             <div class="table-model-cell">
               <span class="table-model-name">

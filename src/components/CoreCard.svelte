@@ -16,9 +16,18 @@
   interface Props {
     core: NormalizedCore;
     onSelect: (core: NormalizedCore) => void;
+    compared?: boolean;
+    compareDisabled?: boolean;
+    onToggleCompare?: (core: NormalizedCore) => void;
   }
 
-  let { core, onSelect }: Props = $props();
+  let {
+    core,
+    onSelect,
+    compared = false,
+    compareDisabled = false,
+    onToggleCompare,
+  }: Props = $props();
 
   let copied = $state(false);
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -143,35 +152,58 @@
     }, 1800);
   }
 
-  function handleBodyKeydown(event: KeyboardEvent) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onSelect(core);
-    }
-  }
 </script>
 
-<article class="core-card">
-  <div
-    class="core-card-body"
-    role="button"
-    tabindex="0"
-    aria-label={`View details for ${core.isDerivative && core.variantName ? `${core.variantName} (base: ${core.releaseName})` : core.releaseName}`}
-    onclick={() => onSelect(core)}
-    onkeydown={handleBodyKeydown}
-  >
+<article class={["core-card", compared && "is-compared"]}>
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="core-card-body" onclick={() => onSelect(core)}>
     <div class="core-card-top">
       <div class="core-card-heading">
         <h3 class="core-card-title">
-          {core.isDerivative && core.variantName ? core.variantName : core.releaseName}
+          <button
+            type="button"
+            class="core-card-title-btn"
+            onclick={(e) => {
+              e.stopPropagation();
+              onSelect(core);
+            }}
+          >
+            {core.isDerivative && core.variantName ? core.variantName : core.releaseName}
+          </button>
         </h3>
         <div class="core-card-repo">{core.repoFullName}</div>
       </div>
-      {#if healthBadge}
-        <span class={`badge ${healthBadge.className}`} title={healthBadge.title}>
-          {healthBadge.label}
-        </span>
-      {/if}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="core-card-top-right" onclick={(e) => e.stopPropagation()}>
+        {#if healthBadge}
+          <span class={`badge ${healthBadge.className}`} title={healthBadge.title}>
+            {healthBadge.label}
+          </span>
+        {/if}
+        {#if onToggleCompare}
+          <button
+            type="button"
+            class={["compare-toggle-btn", compared && "is-active"]}
+            aria-pressed={compared}
+            disabled={!compared && compareDisabled}
+            title={compared
+              ? "Remove from comparison"
+              : compareDisabled
+                ? "Comparison limit reached (max 4 cores)"
+                : "Add to side-by-side diff"}
+            aria-label={compared
+              ? `Remove ${core.isDerivative && core.variantName ? core.variantName : core.releaseName} (${core.hardwareDisplay}) from comparison`
+              : `Compare ${core.isDerivative && core.variantName ? core.variantName : core.releaseName} (${core.hardwareDisplay})`}
+            onclick={(e) => {
+              e.stopPropagation();
+              onToggleCompare(core);
+            }}
+          >
+            <span aria-hidden="true">{compared ? "✓" : "+"}</span>
+            <span>Diff</span>
+          </button>
+        {/if}
+      </div>
     </div>
 
     <div class="core-card-badges">

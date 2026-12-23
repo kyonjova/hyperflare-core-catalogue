@@ -68,7 +68,8 @@ enhancements. See [architecture.md](architecture.md) for full design rationale.
 ### Other Later Enhancements
 
 - [ ] **ModelScope (`modelscope.cn`) host support**: Add `modelscope.cn` to allowed hosts, URL parser, and metadata/link-health fetcher (schema `host` field is already extensible).
-- [ ] **Per-release detail pages** and side-by-side **core comparison view**.
+- [x] **Side-by-side core comparison / diff view** (`Diff` selection on cards/table/drawer, floating Compare Tray, `Differences only` default modal with Key Deltas summary, aligned component precision matrix, metric best-in-row highlights, and shareable `?compare=...` URLs).
+- [ ] **Per-release detail pages**.
 - [ ] **Saved filter views** in `localStorage` and **hardware-specific preset landing pages**.
 - [ ] **Component-precision filter facet** (if recorded `quant.components` data shows strong user demand).
 - [ ] **Extra facets**: capabilities (`vision`, `multimodal`), speculative decoding, and licenses.

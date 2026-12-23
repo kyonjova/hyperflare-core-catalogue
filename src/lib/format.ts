@@ -147,3 +147,29 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     return false;
   }
 }
+
+let bodyScrollLocks = 0;
+let savedBodyOverflow: string | null = null;
+
+/**
+ * Reference-counted document.body scroll lock so transitioning directly between
+ * overlays (e.g. CompareModal -> DetailDrawer) never clobbers or freezes scroll.
+ */
+export function lockBodyScroll(): () => void {
+  if (typeof document === "undefined") return () => {};
+  if (bodyScrollLocks === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  bodyScrollLocks += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    bodyScrollLocks = Math.max(0, bodyScrollLocks - 1);
+    if (bodyScrollLocks === 0 && typeof document !== "undefined") {
+      document.body.style.overflow = savedBodyOverflow ?? "";
+      savedBodyOverflow = null;
+    }
+  };
+}

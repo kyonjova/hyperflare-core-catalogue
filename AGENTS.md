@@ -15,12 +15,13 @@ src/lib/
   schema.ts                     # Per-file and cross-file validation rules (explicit key allowlists)
   loader.ts                     # YAML 1.2 loader (schema: "core", uniqueKeys: true) & CatalogueData compiler
   filter.ts                     # Disjunctive faceting, tokenized AND search, BPW range, 5 sort modes
-  url-state.ts                  # Shareable URL query-string state (view=models|cards|table, group=1)
+  compare.ts                    # Pure side-by-side core diff engine (aligned components, metrics best/delta, key deltas)
+  url-state.ts                  # Shareable URL query-string state (view=models|cards|table, group=1, compare=...)
   format.ts                     # Shared display formatters, clipboard helper, safe buildFlareDownloadCommand
   astrolabe.ts                  # Pure parser for Astrolabe Discord (y) summaries & AstrolabeReport JSON
   submission.ts                 # Submission validation, yaml v2 parseDocument AST merger, GitHub Issue codec
   hub.ts                        # Unauthenticated HF API metadata + /refs link-health fetcher & fallback cache
-src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard, CoreCard, CoreTable, DetailDrawer, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm)
+src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm)
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
   index.astro                   # Main catalogue page
