@@ -1,5 +1,13 @@
 import { fetchHfCoreManifest, fetchHfTreeRefStats } from "./flare-manifest.js";
-import type { HubMetadataFile, HubRefMetadata, HubRepoMetadata, NormalizedCore } from "./types.js";
+import type {
+  HubBaseModelMetadata,
+  HubMetadataFile,
+  HubRefMetadata,
+  HubRepoMetadata,
+  NormalizedCore,
+  NormalizedRelease,
+} from "./types.js";
+import { parseBaseModelUrl } from "./url.js";
 
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
@@ -115,35 +123,185 @@ async function fetchWithTimeout(
   }
 }
 
+export async function fetchLiveFallbackFile(
+  url: string,
+  fetchImpl: FetchLike = fetch,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<{
+  repos: Record<string, HubRepoMetadata>;
+  baseModels: Record<string, HubBaseModelMetadata>;
+}> {
+  try {
+    const res = await fetchWithTimeout(fetchImpl, url, timeoutMs);
+    if (!res.ok) return { repos: {}, baseModels: {} };
+    const parsed = (await res.json()) as Partial<HubMetadataFile>;
+    const repos =
+      parsed && typeof parsed.repos === "object" && parsed.repos !== null && !Array.isArray(parsed.repos)
+        ? parsed.repos
+        : {};
+    const baseModels =
+      parsed &&
+      typeof parsed.baseModels === "object" &&
+      parsed.baseModels !== null &&
+      !Array.isArray(parsed.baseModels)
+        ? parsed.baseModels
+        : {};
+    return { repos, baseModels };
+  } catch {
+    return { repos: {}, baseModels: {} };
+  }
+}
+
 export async function fetchLiveFallbackMetadata(
   url: string,
   fetchImpl: FetchLike = fetch,
   timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<Record<string, HubRepoMetadata>> {
-  try {
-    const res = await fetchWithTimeout(fetchImpl, url, timeoutMs);
-    if (!res.ok) return {};
-    const parsed = (await res.json()) as Partial<HubMetadataFile>;
-    if (parsed && typeof parsed.repos === "object" && parsed.repos !== null) {
-      return parsed.repos;
-    }
-    return {};
-  } catch {
-    return {};
-  }
+  const { repos } = await fetchLiveFallbackFile(url, fetchImpl, timeoutMs);
+  return repos;
 }
 
 interface HfModelApiResponse {
   downloads?: number;
   likes?: number;
+  createdAt?: string;
   lastModified?: string;
   gated?: boolean | string;
   pipeline_tag?: string;
   tags?: string[];
+  safetensors?: {
+    total?: number;
+    parameters?: Record<string, number>;
+  };
+  config?: {
+    model_type?: string;
+    architectures?: string[];
+    quantization_config?: unknown;
+  };
   cardData?: {
     license?: string;
     license_name?: string;
     pipeline_tag?: string;
+  };
+}
+
+const ARXIV_TAG_RE = /^arxiv:(\d{4}\.\d{4,5}(?:v\d+)?)$/i;
+const SAFE_SHORT_TOKEN_RE = /^[A-Za-z0-9._-]{1,80}$/;
+const PACKED_STORAGE_DTYPES = new Set(["U8", "UINT8", "I32", "INT32", "U32", "UINT32"]);
+
+function normalizeIsoTimestamp(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  const ms = Date.parse(trimmed);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined;
+}
+
+export function extractHubBaseModelMetadata(
+  raw: HfModelApiResponse,
+  checkedAt: string,
+): HubBaseModelMetadata {
+  const license = extractHubLicense(raw);
+  const rawPipelineCandidate =
+    (typeof raw.pipeline_tag === "string" && raw.pipeline_tag.trim().toLowerCase()) ||
+    (typeof raw.cardData?.pipeline_tag === "string" &&
+      raw.cardData.pipeline_tag.trim().toLowerCase()) ||
+    "";
+  const rawPipeline = SAFE_SHORT_TOKEN_RE.test(rawPipelineCandidate)
+    ? rawPipelineCandidate
+    : undefined;
+
+  const rawTotal =
+    typeof raw.safetensors?.total === "number" &&
+    Number.isFinite(raw.safetensors.total) &&
+    raw.safetensors.total > 0
+      ? Math.round(raw.safetensors.total)
+      : undefined;
+
+  let bestDtype: string | undefined;
+  let bestCount = 0;
+  let packedCount = 0;
+  const rawParams = raw.safetensors?.parameters;
+  if (rawParams && typeof rawParams === "object" && !Array.isArray(rawParams)) {
+    for (const [dtype, count] of Object.entries(rawParams)) {
+      if (
+        typeof count === "number" &&
+        Number.isFinite(count) &&
+        count > 0 &&
+        SAFE_SHORT_TOKEN_RE.test(dtype.trim())
+      ) {
+        const upper = dtype.trim().toUpperCase();
+        if (PACKED_STORAGE_DTYPES.has(upper)) {
+          packedCount += count;
+        }
+        if (count > bestCount) {
+          bestCount = count;
+          bestDtype = upper;
+        }
+      }
+    }
+  }
+
+  // Packed sub-byte/CSF checkpoints (e.g. NVFP4 stored as U8 bytes or INT4 packed in I32)
+  // report raw storage elements in HF safetensors.total rather than true parameter counts.
+  // Omit parameterCount & nativeDtype rather than reporting misleading half-size / U8 figures.
+  const hasPackedWeights =
+    (bestDtype !== undefined && PACKED_STORAGE_DTYPES.has(bestDtype)) ||
+    (rawTotal !== undefined && packedCount >= rawTotal * 0.1) ||
+    (raw.config?.quantization_config !== undefined &&
+      raw.config.quantization_config !== null &&
+      packedCount > 0);
+
+  const parameterCount = hasPackedWeights ? undefined : rawTotal;
+  const nativeDtype = hasPackedWeights ? undefined : bestDtype;
+
+  const rawModelType =
+    typeof raw.config?.model_type === "string" ? raw.config.model_type.trim() : "";
+  const modelType = SAFE_SHORT_TOKEN_RE.test(rawModelType) ? rawModelType : undefined;
+
+  const rawArchClass =
+    Array.isArray(raw.config?.architectures) && typeof raw.config.architectures[0] === "string"
+      ? raw.config.architectures[0].trim()
+      : "";
+  const architectureClass = SAFE_SHORT_TOKEN_RE.test(rawArchClass) ? rawArchClass : undefined;
+
+  let arxivId: string | undefined;
+  if (Array.isArray(raw.tags)) {
+    for (const tag of raw.tags) {
+      if (typeof tag !== "string") continue;
+      const m = tag.trim().match(ARXIV_TAG_RE);
+      if (m?.[1]) {
+        arxivId = m[1];
+        break;
+      }
+    }
+  }
+
+  const createdAt = normalizeIsoTimestamp(raw.createdAt);
+  const lastModified = normalizeIsoTimestamp(raw.lastModified);
+  const downloads =
+    typeof raw.downloads === "number" && Number.isFinite(raw.downloads) && raw.downloads >= 0
+      ? Math.round(raw.downloads)
+      : undefined;
+  const likes =
+    typeof raw.likes === "number" && Number.isFinite(raw.likes) && raw.likes >= 0
+      ? Math.round(raw.likes)
+      : undefined;
+
+  return {
+    ...(downloads !== undefined ? { downloads } : {}),
+    ...(likes !== undefined ? { likes } : {}),
+    ...(createdAt ? { createdAt } : {}),
+    ...(lastModified ? { lastModified } : {}),
+    ...(license ? { license } : {}),
+    ...(rawPipeline ? { pipelineTag: rawPipeline } : {}),
+    ...(parameterCount !== undefined ? { parameterCount } : {}),
+    ...(nativeDtype ? { nativeDtype } : {}),
+    ...(modelType ? { modelType } : {}),
+    ...(architectureClass ? { architectureClass } : {}),
+    ...(arxivId ? { arxivId } : {}),
+    ...(raw.gated !== undefined ? { gated: Boolean(raw.gated) } : {}),
+    checkedAt,
   };
 }
 
@@ -456,10 +614,116 @@ export interface FetchRepoTarget {
 export interface FetchHubOptions {
   fetchImpl?: FetchLike;
   fallbackRepos?: Record<string, HubRepoMetadata>;
+  fallbackBaseModels?: Record<string, HubBaseModelMetadata>;
+  releases?: readonly NormalizedRelease[];
   timeoutMs?: number;
   concurrency?: number;
   now?: string;
   includeManifests?: boolean;
+}
+
+function parseOwnerRepoPair(repoFullName: string): [string, string] | null {
+  const parts = repoFullName.split("/");
+  if (parts.length !== 2) return null;
+  const [owner, repo] = parts;
+  if (
+    !owner ||
+    !repo ||
+    owner === "." ||
+    owner === ".." ||
+    repo === "." ||
+    repo === ".." ||
+    owner.includes("..") ||
+    repo.includes("..") ||
+    !SAFE_SHORT_TOKEN_RE.test(owner) ||
+    !SAFE_SHORT_TOKEN_RE.test(repo)
+  ) {
+    return null;
+  }
+  return [owner, repo];
+}
+
+export async function fetchBaseModelMetadata(
+  host: string,
+  repoFullName: string,
+  options: {
+    fetchImpl?: FetchLike;
+    timeoutMs?: number;
+    now?: string;
+    prev?: HubBaseModelMetadata;
+  } = {},
+): Promise<HubBaseModelMetadata | null> {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const now = options.now ?? new Date().toISOString();
+  const prev = options.prev;
+
+  const pair = parseOwnerRepoPair(repoFullName);
+  if (!pair) return null;
+  const [owner, repo] = pair;
+  const encodedPath = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+
+  if (host === "huggingface") {
+    try {
+      const res = await fetchWithTimeout(
+        fetchImpl,
+        `https://huggingface.co/api/models/${encodedPath}`,
+        timeoutMs,
+      );
+      if (res.status === 404) return null;
+      if (res.status === 401 || res.status === 403) {
+        return { gated: true, checkedAt: now };
+      }
+      if (!res.ok) return prev ?? null;
+      const data = (await res.json()) as HfModelApiResponse;
+      return extractHubBaseModelMetadata(data, now);
+    } catch {
+      return prev ?? null;
+    }
+  }
+
+  if (host === "modelscope") {
+    try {
+      const res = await fetchWithTimeout(
+        fetchImpl,
+        `https://modelscope.cn/api/v1/models/${encodedPath}`,
+        timeoutMs,
+      );
+      if (res.status === 404) return null;
+      if (res.status === 401 || res.status === 403) {
+        return { gated: true, checkedAt: now };
+      }
+      if (!res.ok) return prev ?? null;
+      const envelope = (await res.json()) as ModelScopeApiResponse;
+      if (envelope?.Code === 10010203001) return null;
+      if (envelope?.Code !== 200 || !envelope.Data) return prev ?? null;
+      const d = envelope.Data;
+      const lastModified = parseModelScopeTimestamp(d.LastUpdatedTime);
+      const license =
+        typeof d.License === "string" && d.License.trim().length > 0
+          ? normalizeLicenseSlug(d.License)
+          : undefined;
+      const downloads =
+        typeof d.Downloads === "number" && Number.isFinite(d.Downloads) && d.Downloads >= 0
+          ? Math.round(d.Downloads)
+          : undefined;
+      const likes =
+        typeof d.Stars === "number" && Number.isFinite(d.Stars) && d.Stars >= 0
+          ? Math.round(d.Stars)
+          : undefined;
+      return {
+        ...(downloads !== undefined ? { downloads } : {}),
+        ...(likes !== undefined ? { likes } : {}),
+        ...(lastModified ? { lastModified } : {}),
+        ...(license ? { license } : {}),
+        checkedAt: now,
+      };
+    } catch {
+      return prev ?? null;
+    }
+  }
+
+  return prev ?? null;
 }
 
 export async function fetchRepoMetadata(
@@ -707,8 +971,56 @@ export async function fetchAllHubMetadata(
 
   await Promise.all(Array.from({ length: Math.min(concurrency, targets.length) }, () => worker()));
 
+  let baseModels: Record<string, HubBaseModelMetadata> | undefined;
+  if (options.releases && options.releases.length > 0) {
+    const baseTargetsByKey = new Map<string, { repoKey: string; host: string; repoFullName: string }>();
+    for (const rel of options.releases) {
+      const parsed = parseBaseModelUrl(rel.baseModel);
+      if (!parsed.ok) continue;
+      if (!baseTargetsByKey.has(parsed.repoKey)) {
+        baseTargetsByKey.set(parsed.repoKey, {
+          repoKey: parsed.repoKey,
+          host: parsed.host,
+          repoFullName: `${parsed.publisher}/${parsed.repo}`,
+        });
+      }
+    }
+    const baseTargets = [...baseTargetsByKey.values()];
+    const collected: Record<string, HubBaseModelMetadata> = {};
+    let bmIndex = 0;
+
+    async function baseModelWorker() {
+      while (bmIndex < baseTargets.length) {
+        const idx = bmIndex++;
+        const t = baseTargets[idx];
+        if (!t) break;
+        const prevBase =
+          options.fallbackBaseModels && Object.hasOwn(options.fallbackBaseModels, t.repoKey)
+            ? options.fallbackBaseModels[t.repoKey]
+            : undefined;
+        const meta = await fetchBaseModelMetadata(t.host, t.repoFullName, {
+          fetchImpl: options.fetchImpl,
+          timeoutMs: options.timeoutMs,
+          now,
+          prev: prevBase,
+        });
+        if (meta) {
+          collected[t.repoKey] = meta;
+        }
+      }
+    }
+
+    await Promise.all(
+      Array.from({ length: Math.min(concurrency, baseTargets.length) }, () => baseModelWorker()),
+    );
+    if (Object.keys(collected).length > 0) {
+      baseModels = collected;
+    }
+  }
+
   return {
     refreshedAt: now,
     repos,
+    ...(baseModels ? { baseModels } : {}),
   };
 }

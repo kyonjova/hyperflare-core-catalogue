@@ -3,15 +3,24 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  extractHubBaseModelMetadata,
   extractHubCapabilities,
   extractHubLicense,
   fetchAllHubMetadata,
+  fetchBaseModelMetadata,
+  fetchLiveFallbackFile,
   fetchLiveFallbackMetadata,
   matchesAnyRef,
   type FetchLike,
 } from "../src/lib/hub.js";
 import { loadCatalogue } from "../src/lib/loader.js";
-import type { HubMetadataFile, HubRepoMetadata, NormalizedCore } from "../src/lib/types.js";
+import type {
+  HubBaseModelMetadata,
+  HubMetadataFile,
+  HubRepoMetadata,
+  NormalizedCore,
+  NormalizedRelease,
+} from "../src/lib/types.js";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -499,5 +508,153 @@ cores:
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it("extracts and merges upstream parent base-model metadata (params, dtype, license, arxivId)", async () => {
+    const extracted = extractHubBaseModelMetadata(
+      {
+        downloads: 2_199_321,
+        likes: 536,
+        createdAt: "2026-02-28T23:56:16.000Z",
+        lastModified: "2026-03-02T11:26:29.000Z",
+        pipeline_tag: "image-text-to-text",
+        tags: ["transformers", "arxiv:2602.12345", "arxiv:bad/id"],
+        safetensors: {
+          total: 2_274_069_824,
+          parameters: { F32: 2592, BF16: 2_274_067_232 },
+        },
+        config: {
+          model_type: "qwen3_5",
+          architectures: ["Qwen3_5ForConditionalGeneration"],
+        },
+        cardData: { license: "apache-2.0" },
+        gated: false,
+      },
+      "2026-12-23T00:00:00.000Z",
+    );
+
+    expect(extracted).toEqual({
+      downloads: 2_199_321,
+      likes: 536,
+      createdAt: "2026-02-28T23:56:16.000Z",
+      lastModified: "2026-03-02T11:26:29.000Z",
+      license: "apache-2.0",
+      pipelineTag: "image-text-to-text",
+      parameterCount: 2_274_069_824,
+      nativeDtype: "BF16",
+      modelType: "qwen3_5",
+      architectureClass: "Qwen3_5ForConditionalGeneration",
+      arxivId: "2602.12345",
+      gated: false,
+      checkedAt: "2026-12-23T00:00:00.000Z",
+    });
+
+    const release: NormalizedRelease = {
+      releaseId: "qwen3-5-2b",
+      name: "Qwen3.5 2B",
+      company: "Qwen",
+      companySlug: "qwen",
+      family: "Qwen",
+      type: "llm",
+      baseModel: "https://huggingface.co/Qwen/Qwen3.5-2B",
+      variants: {},
+      filePath: "cores/qwen/qwen3-5-2b.yml",
+      coreCount: 0,
+    };
+
+    const fakeFetch: FetchLike = async (input) => {
+      if (String(input) === "https://huggingface.co/api/models/Qwen/Qwen3.5-2B") {
+        return jsonResponse({
+          downloads: 500_000,
+          likes: 200,
+          pipeline_tag: "image-text-to-text",
+          safetensors: { total: 2_274_069_824, parameters: { BF16: 2_274_069_824 } },
+          cardData: { license: "apache-2.0" },
+        });
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const hubFile = await fetchAllHubMetadata([], {
+      releases: [release],
+      fetchImpl: fakeFetch,
+      now: "2026-12-23T00:00:00.000Z",
+    });
+    expect(hubFile.baseModels?.["huggingface:qwen/qwen3.5-2b"]?.parameterCount).toBe(2_274_069_824);
+
+    // Fallback file loader returns both repos and baseModels
+    const fb = await fetchLiveFallbackFile(
+      "https://example.com/hub-metadata.json",
+      async () => jsonResponse(hubFile),
+    );
+    expect(fb.baseModels["huggingface:qwen/qwen3.5-2b"]?.nativeDtype).toBe("BF16");
+
+    // loadCatalogue attaches baseModelHub onto NormalizedRelease
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hf-basemodel-hub-"));
+    try {
+      fs.mkdirSync(path.join(tmpDir, "qwen"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpDir, "qwen", "qwen3-5-2b.yml"),
+        `name: Qwen3.5 2B
+company: Qwen
+family: Qwen
+type: llm
+base_model: https://huggingface.co/Qwen/Qwen3.5-2B
+cores: []
+`,
+      );
+      const baseMap: Record<string, HubBaseModelMetadata> = hubFile.baseModels ?? {};
+      const { catalogue, issues } = loadCatalogue(tmpDir, {}, "2026-12-23T00:00:00Z", baseMap);
+      expect(issues).toEqual([]);
+      expect(catalogue.releases[0]?.baseModelHub?.parameterCount).toBe(2_274_069_824);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+
+    // Packed sub-byte/CSF checkpoints (U8/I32) must omit misleading parameterCount & nativeDtype
+    const packedNvfp4 = extractHubBaseModelMetadata(
+      {
+        safetensors: {
+          total: 15_000_000_000,
+          parameters: { U8: 14_500_000_000, BF16: 500_000_000 },
+        },
+        cardData: { license: "apache-2.0" },
+      },
+      "2026-12-23T00:00:00.000Z",
+    );
+    expect(packedNvfp4.parameterCount).toBeUndefined();
+    expect(packedNvfp4.nativeDtype).toBeUndefined();
+    expect(packedNvfp4.license).toBe("apache-2.0");
+
+    // fetchBaseModelMetadata evicts on 404, marks gated on 403, preserves prev on 503, rejects path traversal
+    const prevBase: HubBaseModelMetadata = {
+      downloads: 100,
+      checkedAt: "2026-12-22T00:00:00.000Z",
+    };
+    expect(
+      await fetchBaseModelMetadata("huggingface", "../evil", {
+        fetchImpl: async () => jsonResponse({}),
+        prev: prevBase,
+      }),
+    ).toBeNull();
+    expect(
+      await fetchBaseModelMetadata("huggingface", "org/deleted", {
+        fetchImpl: async () => new Response("not found", { status: 404 }),
+        prev: prevBase,
+      }),
+    ).toBeNull();
+    expect(
+      await fetchBaseModelMetadata("huggingface", "org/gated", {
+        fetchImpl: async () => new Response("forbidden", { status: 403 }),
+        now: "2026-12-23T00:00:00.000Z",
+        prev: prevBase,
+      }),
+    ).toEqual({ gated: true, checkedAt: "2026-12-23T00:00:00.000Z" });
+    expect(
+      await fetchBaseModelMetadata("huggingface", "org/transient", {
+        fetchImpl: async () => new Response("unavailable", { status: 503 }),
+        prev: prevBase,
+      }),
+    ).toEqual(prevBase);
   });
 });

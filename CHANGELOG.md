@@ -2,6 +2,20 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [10.2.0] — 2026-12-23
+
+### Added
+- **Upstream parent model metadata on per-release pages (`/models/<releaseId>/`)**:
+  - Extended `src/lib/hub.ts`, `scripts/fetch-hub-metadata.ts`, and `src/lib/loader.ts` to fetch structured upstream parent model metadata (`baseModels` in `hub-metadata.json`, attached to `NormalizedRelease.baseModelHub`) from the Hugging Face and ModelScope APIs without scraping READMEs: total parameter count (`safetensors.total`), dominant native weight dtype, license, `pipeline_tag`, `config.model_type`, upstream downloads/likes, last-updated date, gated status, and validated `arxiv:<id>` paper links.
+  - Added `formatParameterCount` and `formatPipelineTag` formatters in `src/lib/format.ts`.
+  - Updated `src/pages/models/[releaseId].astro` so the top hero showcases parent upstream model details + direct **Model card & benchmarks ↗** and `arXiv` links, while the **Compiled Flare Cores** summary strip (`Max Context`, `VRAM / GPU Range`, `Fastest Decode C1`, `Lowest KLD`, `Max KV Cache`, `Capabilities`) sits directly above the Pareto chart and core list.
+- **Pareto chart point hover tooltips (`ParetoChart.svelte`)**:
+  - Added auto-flipping floating tooltips anchored right beside hovered or focused scatter-plot points showing core name, Frontier/Knee badge, exact X & Y values, hardware/TP/quant/BPW, and VRAM/offload status.
+
+### Fixed
+- Fixed `.release-header-flat` inheriting `flex-direction: column` from `.page-header-flat`, which caused `flex: 1 1 420px` to insert a 420px vertical gap above the action buttons on `/models/<releaseId>/`.
+- Widened `ParetoChart.svelte` left padding (`PAD_L: 72 → 104`) so rotated Y-axis titles never overlap Y-axis tick values.
+
 ## [10.0.0] — 2026-12-23
 
 ### Added

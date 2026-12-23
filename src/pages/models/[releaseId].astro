@@ -1,18 +1,17 @@
 ---
 import ReleaseCoresView from "../../components/ReleaseCoresView.svelte";
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getCoreCapabilities } from "../../lib/filter.js";
 import {
-  formatGiB,
-  formatKld,
+  formatCompactNumber,
+  formatHostLabel,
   formatLicenseLabel,
-  formatTokens,
-  formatTps,
+  formatParameterCount,
+  formatPipelineTag,
 } from "../../lib/format.js";
 import { loadProjectCatalogue } from "../../lib/loader.js";
 import type { NormalizedCore, NormalizedRelease } from "../../lib/types.js";
+import { parseBaseModelUrl } from "../../lib/url.js";
 import {
-  CAPABILITY_LABELS,
   HARDWARE_LIST,
   PRECISION_LABELS,
   RELEASE_TYPE_LABELS,
@@ -94,6 +93,8 @@ const ogDescription =
     ? `${coreCountLabel} for ${release.name} (${release.company} · ${typeLabel})${summaryParts.length > 0 ? ` across ${summaryParts.join(" · ")}` : ""}.`
     : `${release.name} (${release.company} · ${typeLabel}) — ready for its first compiled Hyperflare core submission.`;
 
+const baseModelParsed = parseBaseModelUrl(release.baseModel);
+const baseModelHostLabel = baseModelParsed.ok ? formatHostLabel(baseModelParsed.host) : "Upstream";
 const baseModelShort = release.baseModel
   .replace(/^https?:\/\/huggingface\.co\//, "")
   .replace(/^https?:\/\/(?:www\.)?modelscope\.cn\/models\//, "")
@@ -101,55 +102,44 @@ const baseModelShort = release.baseModel
 const fullCatalogueUrl = `${base}?release=${encodeURIComponent(release.releaseId)}&view=cards`;
 const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.releaseId)}`;
 
-// Aggregate verified release-level snapshot stats from cores + manifest/Hub metadata
-const fastestDecodeCore = cores
-  .filter((c) => c.metrics?.decode_c1_tps !== undefined)
-  .sort((a, b) => b.metrics!.decode_c1_tps! - a.metrics!.decode_c1_tps!)[0] ?? null;
+const parentHub = release.baseModelHub;
+const rawParamLabel = formatParameterCount(parentHub?.parameterCount);
+const parentParamLabel = rawParamLabel !== "—" ? rawParamLabel : null;
+const parentPipelineLabel = formatPipelineTag(parentHub?.pipelineTag) || null;
+const parentUpdatedDate = parentHub?.lastModified
+  ? parentHub.lastModified.slice(0, 10)
+  : parentHub?.createdAt
+    ? parentHub.createdAt.slice(0, 10)
+    : null;
+const parentArxivUrl =
+  parentHub?.arxivId && /^\d{4}\.\d{4,5}(?:v\d+)?$/i.test(parentHub.arxivId)
+    ? `https://arxiv.org/abs/${encodeURIComponent(parentHub.arxivId)}`
+    : null;
 
-const lowestKldCore = cores
-  .filter((c) => c.metrics?.kld !== undefined)
-  .sort((a, b) => a.metrics!.kld! - b.metrics!.kld!)[0] ?? null;
-
-const largestKvCore = cores
-  .filter((c) => c.metrics?.kv_cache_tokens !== undefined)
-  .sort((a, b) => b.metrics!.kv_cache_tokens! - a.metrics!.kv_cache_tokens!)[0] ?? null;
-
-const vramValues = cores
-  .map((c) => c.hub?.staticVramBytes)
-  .filter((v): v is number => typeof v === "number" && v > 0);
-const minVramBytes = vramValues.length > 0 ? Math.min(...vramValues) : null;
-const maxVramBytes = vramValues.length > 0 ? Math.max(...vramValues) : null;
-
-const contextValues = cores
-  .map((c) => c.hub?.maxSequenceTokens ?? c.metrics?.context_tokens)
-  .filter((v): v is number => typeof v === "number" && v > 0);
-const maxContextTokens = contextValues.length > 0 ? Math.max(...contextValues) : null;
-
-const licenses = Array.from(
+// Only fall back to core license when non-derivative base cores unanimously agree on one license
+const baseCoreLicenses = Array.from(
   new Set(
     cores
+      .filter((c) => !c.isDerivative)
       .map((c) => c.hub?.license)
       .filter((l): l is string => typeof l === "string" && l.length > 0),
   ),
 );
-const primaryLicense = licenses[0] ? formatLicenseLabel(licenses[0]) : null;
+const effectiveLicense = parentHub?.license
+  ? formatLicenseLabel(parentHub.license)
+  : baseCoreLicenses.length === 1
+    ? formatLicenseLabel(baseCoreLicenses[0]!)
+    : null;
 
-const capabilityLabels = Array.from(
-  new Set([
-    ...cores.flatMap((c) => getCoreCapabilities(c).map((cap) => CAPABILITY_LABELS[cap])),
-    ...(cores.some((c) => c.hub?.tools) ? ["Tools"] : []),
-    ...(cores.some((c) => c.hub?.reasoning) ? ["Reasoning"] : []),
-  ]),
-);
-
-const hasSnapshotStats = Boolean(
-  fastestDecodeCore ||
-    lowestKldCore ||
-    largestKvCore ||
-    minVramBytes !== null ||
-    maxContextTokens !== null ||
-    primaryLicense ||
-    capabilityLabels.length > 0,
+const hasParentMetaStrip = Boolean(
+  parentParamLabel ||
+    effectiveLicense ||
+    parentPipelineLabel ||
+    parentHub?.modelType ||
+    parentHub?.downloads !== undefined ||
+    parentHub?.likes !== undefined ||
+    parentUpdatedDate ||
+    parentHub?.gated,
 );
 ---
 
@@ -195,19 +185,27 @@ const hasSnapshotStats = Boolean(
           <h1 class="page-title-flat">{release.name}</h1>
 
           <div class="release-header-meta-line">
-            <span>Upstream model:</span>
+            <span>Parent model ({baseModelHostLabel}):</span>
             <a
               class="mono release-hero-link"
               href={release.baseModel}
               target="_blank"
               rel="noopener noreferrer"
+              title="Open parent model card and upstream benchmarks"
             >
               {baseModelShort} <span aria-hidden="true">↗</span>
             </a>
-            {summaryParts.length > 0 && (
+            {parentArxivUrl && parentHub?.arxivId && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>{summaryParts.join(" · ")}</span>
+                <a
+                  class="mono release-hero-link"
+                  href={parentArxivUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  arXiv:{parentHub.arxivId} <span aria-hidden="true">↗</span>
+                </a>
               </>
             )}
           </div>
@@ -215,23 +213,25 @@ const hasSnapshotStats = Boolean(
           {variantList.length > 0 && (
             <div class="release-header-meta-line">
               <span>Variants:</span>
-              {variantList.map((v, idx) => (
-                <>
-                  {idx > 0 && <span aria-hidden="true">, </span>}
-                  {v.baseModel ? (
-                    <a
-                      class="release-hero-link"
-                      href={v.baseModel}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {v.name} <span aria-hidden="true">↗</span>
-                    </a>
-                  ) : (
-                    <span>{v.name}</span>
-                  )}
-                </>
-              ))}
+              <span class="release-variants-list">
+                {variantList.map((v, idx) => (
+                  <>
+                    {idx > 0 ? ", " : ""}
+                    {v.baseModel ? (
+                      <a
+                        class="release-hero-link"
+                        href={v.baseModel}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {v.name} <span aria-hidden="true">↗</span>
+                      </a>
+                    ) : (
+                      <span>{v.name}</span>
+                    )}
+                  </>
+                ))}
+              </span>
             </div>
           )}
         </div>
@@ -248,60 +248,56 @@ const hasSnapshotStats = Boolean(
         </div>
       </div>
 
-      {hasSnapshotStats && (
-        <dl class="flat-stat-strip release-snapshot-strip" aria-label="Release summary metrics">
-          {primaryLicense && (
+      {hasParentMetaStrip && (
+        <dl class="flat-stat-strip release-parent-strip" aria-label="Parent upstream model metadata">
+          {parentParamLabel && (
             <div class="flat-stat">
-              <dt>License</dt>
-              <dd>{primaryLicense}</dd>
-            </div>
-          )}
-          {maxContextTokens !== null && (
-            <div class="flat-stat">
-              <dt>Max Context</dt>
-              <dd class="mono">{formatTokens(maxContextTokens)}</dd>
-            </div>
-          )}
-          {minVramBytes !== null && maxVramBytes !== null && (
-            <div class="flat-stat">
-              <dt>VRAM / GPU Range</dt>
+              <dt>Parameters</dt>
               <dd class="mono">
-                {formatGiB(minVramBytes) === formatGiB(maxVramBytes)
-                  ? formatGiB(minVramBytes)
-                  : `${formatGiB(minVramBytes)} – ${formatGiB(maxVramBytes)}`}
-              </dd>
-            </div>
-          )}
-          {fastestDecodeCore && (
-            <div class="flat-stat">
-              <dt>Fastest Decode C1</dt>
-              <dd class="mono">
-                {formatTps(fastestDecodeCore.metrics!.decode_c1_tps!)}
-                <span class="flat-stat-sub"> · {fastestDecodeCore.hardwareDisplay}</span>
-              </dd>
-            </div>
-          )}
-          {lowestKldCore && (
-            <div class="flat-stat">
-              <dt>Lowest KLD</dt>
-              <dd class="mono">
-                {formatKld(lowestKldCore.metrics!.kld!)}
-                {lowestKldCore.metrics!.kld_origin === "upstream" && (
-                  <span class="flat-stat-sub"> upstream</span>
+                {parentParamLabel}
+                {parentHub?.nativeDtype && (
+                  <span class="flat-stat-sub"> · {parentHub.nativeDtype}</span>
                 )}
               </dd>
             </div>
           )}
-          {largestKvCore && (
+          {effectiveLicense && (
             <div class="flat-stat">
-              <dt>Max KV Cache</dt>
-              <dd class="mono">{formatTokens(largestKvCore.metrics!.kv_cache_tokens!)}</dd>
+              <dt>License</dt>
+              <dd>{effectiveLicense}</dd>
             </div>
           )}
-          {capabilityLabels.length > 0 && (
+          {(parentPipelineLabel || parentHub?.modelType) && (
             <div class="flat-stat">
-              <dt>Capabilities</dt>
-              <dd>{capabilityLabels.join(" · ")}</dd>
+              <dt>Task / Architecture</dt>
+              <dd>
+                {parentPipelineLabel ?? typeLabel}
+                {parentHub?.modelType && (
+                  <span class="flat-stat-sub mono"> · {parentHub.modelType}</span>
+                )}
+              </dd>
+            </div>
+          )}
+          {(parentHub?.downloads !== undefined || parentHub?.likes !== undefined) && (
+            <div class="flat-stat">
+              <dt>Upstream Popularity</dt>
+              <dd class="mono">
+                {parentHub.downloads !== undefined && `↓ ${formatCompactNumber(parentHub.downloads)}`}
+                {parentHub.downloads !== undefined && parentHub.likes !== undefined && " · "}
+                {parentHub.likes !== undefined && `♡ ${formatCompactNumber(parentHub.likes)}`}
+              </dd>
+            </div>
+          )}
+          {parentUpdatedDate && (
+            <div class="flat-stat">
+              <dt>Upstream Updated</dt>
+              <dd class="mono">{parentUpdatedDate}</dd>
+            </div>
+          )}
+          {parentHub?.gated && (
+            <div class="flat-stat">
+              <dt>Access</dt>
+              <dd>Gated on {baseModelHostLabel}</dd>
             </div>
           )}
         </dl>
@@ -360,14 +356,15 @@ const hasSnapshotStats = Boolean(
     flex: 1 1 420px;
   }
 
-  .release-snapshot-strip {
-    margin-top: 0.15rem;
+  .release-parent-strip {
+    margin-top: 0.1rem;
     padding-top: 0.85rem;
     border-top: 1px solid var(--border-subtle);
   }
 
-  .release-snapshot-strip dd {
+  .release-parent-strip dd {
     font-size: 0.94rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .flat-stat-sub {

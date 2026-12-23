@@ -4,9 +4,18 @@
   import DetailDrawer from "./DetailDrawer.svelte";
   import ParetoChart from "./ParetoChart.svelte";
   import { getCoreDisplayName, MAX_COMPARE_CORES } from "../lib/compare.js";
+  import { getCoreCapabilities } from "../lib/filter.js";
+  import { formatGiB, formatKld, formatTokens, formatTps } from "../lib/format.js";
   import { pickBestDefaultPreset } from "../lib/pareto.js";
   import type { NormalizedCore } from "../lib/types.js";
-  import { HARDWARE_LIST, type HardwareId } from "../lib/vocab.js";
+  import {
+    CAPABILITY_LABELS,
+    HARDWARE_LIST,
+    HARDWARE_MAP,
+    PRECISION_LABELS,
+    type HardwareId,
+    type PrecisionMethod,
+  } from "../lib/vocab.js";
 
   interface Props {
     releaseName: string;
@@ -83,6 +92,83 @@
     comparedCores.length > 0 && !compareModalOpen && !selectedCore,
   );
   const canShowPareto = $derived(pickBestDefaultPreset(filteredCores).plottedCount >= 2);
+  const normalizedBase = $derived(basePath.endsWith("/") ? basePath : `${basePath}/`);
+  const activeReleaseId = $derived(cores[0]?.releaseId ?? "");
+  const activeVariantLabel = $derived(
+    selectedVariant === "all"
+      ? null
+      : (variantOptions.find((v) => v.id === selectedVariant)?.label ?? selectedVariant),
+  );
+
+  // Reactive compiled-cores summary scoped to currently selected hardware & variant pills
+  const filteredSummary = $derived.by(() => {
+    const list = filteredCores;
+    const tpSet = new Set<number>();
+    const quantSet = new Set<PrecisionMethod>();
+    for (const c of list) {
+      for (const t of c.tp) tpSet.add(t);
+      quantSet.add(c.quant.method);
+    }
+    const sortedTps = Array.from(tpSet).sort((a, b) => a - b);
+    const tpRange =
+      sortedTps.length === 0
+        ? null
+        : sortedTps.length === 1
+          ? `TP${sortedTps[0]}`
+          : `TP${sortedTps[0]}–${sortedTps[sortedTps.length - 1]}`;
+    const quantLabels = Array.from(quantSet).map((m) => PRECISION_LABELS[m]);
+
+    const fastestDecode =
+      list
+        .filter((c) => c.metrics?.decode_c1_tps !== undefined)
+        .sort((a, b) => b.metrics!.decode_c1_tps! - a.metrics!.decode_c1_tps!)[0] ?? null;
+
+    const lowestKld =
+      list
+        .filter((c) => c.metrics?.kld !== undefined)
+        .sort((a, b) => a.metrics!.kld! - b.metrics!.kld!)[0] ?? null;
+
+    const largestKv =
+      list
+        .filter((c) => c.metrics?.kv_cache_tokens !== undefined)
+        .sort((a, b) => b.metrics!.kv_cache_tokens! - a.metrics!.kv_cache_tokens!)[0] ?? null;
+
+    const vramValues = list
+      .map((c) => c.hub?.staticVramBytes)
+      .filter((v): v is number => typeof v === "number" && v > 0);
+    const minVram = vramValues.length > 0 ? Math.min(...vramValues) : null;
+    const maxVram = vramValues.length > 0 ? Math.max(...vramValues) : null;
+
+    const contextValues = list
+      .map((c) => c.hub?.maxSequenceTokens ?? c.metrics?.context_tokens)
+      .filter((v): v is number => typeof v === "number" && v > 0);
+    const maxContext = contextValues.length > 0 ? Math.max(...contextValues) : null;
+
+    const capabilities = Array.from(
+      new Set([
+        ...list.flatMap((c) => getCoreCapabilities(c).map((cap) => CAPABILITY_LABELS[cap])),
+        ...(list.some((c) => c.hub?.tools) ? ["Tools"] : []),
+        ...(list.some((c) => c.hub?.reasoning) ? ["Reasoning"] : []),
+      ]),
+    );
+
+    const hasAnyMetric = Boolean(
+      fastestDecode || lowestKld || largestKv || minVram !== null || maxContext !== null || capabilities.length > 0,
+    );
+
+    return {
+      tpRange,
+      quantLabels,
+      fastestDecode,
+      lowestKld,
+      largestKv,
+      minVram,
+      maxVram,
+      maxContext,
+      capabilities,
+      hasAnyMetric,
+    };
+  });
 </script>
 
 <section
@@ -149,6 +235,16 @@
           >
             {showPareto ? "Hide Pareto chart" : "Show Pareto chart"}
           </button>
+        {:else if filteredCores.length >= 2}
+          <span class="release-chart-unavailable">
+            No benchmarked pairs to chart yet ·
+            <a
+              class="card-text-action is-link"
+              href={`${normalizedBase}submit/?mode=update_metrics${activeReleaseId ? `&release=${encodeURIComponent(activeReleaseId)}` : ""}`}
+            >
+              Add metrics →
+            </a>
+          </span>
         {/if}
         {#if filteredCores.length >= 2 && filteredCores.length <= MAX_COMPARE_CORES}
           <button
@@ -161,6 +257,86 @@
         {/if}
       </div>
     </div>
+  {/if}
+
+  {#if filteredCores.length > 0}
+    <section class="release-cores-summary" aria-label="Compiled Flare cores summary">
+      <div class="release-cores-summary-head">
+        <h2 class="release-cores-summary-title">
+          Compiled Cores
+          {#if selectedHw !== "all"}
+            · {HARDWARE_MAP[selectedHw].display}
+          {/if}
+          {#if activeVariantLabel}
+            · {activeVariantLabel}
+          {/if}
+        </h2>
+        <span class="release-cores-summary-sub">
+          {filteredCores.length} {filteredCores.length === 1 ? "core" : "cores"}
+          {#if filteredSummary.tpRange}
+            · {filteredSummary.tpRange}
+          {/if}
+          {#if filteredSummary.quantLabels.length > 0}
+            · {filteredSummary.quantLabels.join(", ")}
+          {/if}
+        </span>
+      </div>
+
+      {#if filteredSummary.hasAnyMetric}
+        <dl class="flat-stat-strip release-snapshot-strip">
+          {#if filteredSummary.maxContext !== null}
+            <div class="flat-stat">
+              <dt>Max Context</dt>
+              <dd class="mono">{formatTokens(filteredSummary.maxContext)}</dd>
+            </div>
+          {/if}
+          {#if filteredSummary.minVram !== null && filteredSummary.maxVram !== null}
+            <div class="flat-stat">
+              <dt>VRAM / GPU Range</dt>
+              <dd class="mono">
+                {formatGiB(filteredSummary.minVram) === formatGiB(filteredSummary.maxVram)
+                  ? formatGiB(filteredSummary.minVram)
+                  : `${formatGiB(filteredSummary.minVram)} – ${formatGiB(filteredSummary.maxVram)}`}
+              </dd>
+            </div>
+          {/if}
+          {#if filteredSummary.fastestDecode}
+            <div class="flat-stat">
+              <dt>Fastest Decode C1</dt>
+              <dd class="mono">
+                {formatTps(filteredSummary.fastestDecode.metrics!.decode_c1_tps!)}
+                {#if selectedHw === "all"}
+                  <span class="flat-stat-sub"> · {filteredSummary.fastestDecode.hardwareDisplay}</span>
+                {/if}
+              </dd>
+            </div>
+          {/if}
+          {#if filteredSummary.lowestKld}
+            <div class="flat-stat">
+              <dt>Lowest KLD</dt>
+              <dd class="mono">
+                {formatKld(filteredSummary.lowestKld.metrics!.kld!)}
+                {#if filteredSummary.lowestKld.metrics!.kld_origin === "upstream"}
+                  <span class="flat-stat-sub"> upstream</span>
+                {/if}
+              </dd>
+            </div>
+          {/if}
+          {#if filteredSummary.largestKv}
+            <div class="flat-stat">
+              <dt>Max KV Cache</dt>
+              <dd class="mono">{formatTokens(filteredSummary.largestKv.metrics!.kv_cache_tokens!)}</dd>
+            </div>
+          {/if}
+          {#if filteredSummary.capabilities.length > 0}
+            <div class="flat-stat">
+              <dt>Capabilities</dt>
+              <dd>{filteredSummary.capabilities.join(" · ")}</dd>
+            </div>
+          {/if}
+        </dl>
+      {/if}
+    </section>
   {/if}
 
   {#if canShowPareto && showPareto}
@@ -316,5 +492,56 @@
     display: inline-flex;
     align-items: center;
     gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .release-chart-unavailable {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+  }
+
+  .release-cores-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .release-cores-summary-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem 0.85rem;
+  }
+
+  .release-cores-summary-title {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .release-cores-summary-sub {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .release-snapshot-strip {
+    margin-top: 0;
+  }
+
+  .release-snapshot-strip dd {
+    font-size: 0.94rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .flat-stat-sub {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text-muted);
   }
 </style>

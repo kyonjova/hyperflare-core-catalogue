@@ -127,9 +127,27 @@ export interface HubRepoMetadata {
   hasCatalogueJson?: boolean;
 }
 
+export interface HubBaseModelMetadata {
+  downloads?: number;
+  likes?: number;
+  createdAt?: string;
+  lastModified?: string;
+  license?: string;
+  pipelineTag?: string;
+  parameterCount?: number;
+  nativeDtype?: string;
+  modelType?: string;
+  architectureClass?: string;
+  arxivId?: string;
+  gated?: boolean;
+  checkedAt: string;
+}
+
 export interface HubMetadataFile {
   refreshedAt: string;
   repos: Record<string, HubRepoMetadata>;
+  /** Upstream parent model metadata keyed by canonical base-model repoKey (e.g. "huggingface:org/model") */
+  baseModels?: Record<string, HubBaseModelMetadata>;
 }
 
 export interface NormalizedCore {
@@ -178,6 +196,7 @@ export interface NormalizedRelease {
   variants: Record<string, VariantEntry>;
   filePath: string;
   coreCount: number;
+  baseModelHub?: HubBaseModelMetadata;
 }
 
 export interface CatalogueData {
