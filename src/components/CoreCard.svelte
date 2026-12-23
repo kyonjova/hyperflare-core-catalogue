@@ -4,6 +4,7 @@
     copyToClipboard,
     formatBpw,
     formatCompactNumber,
+    formatGiB,
     formatHostShortLabel,
     formatKld,
     formatMetricsSource,
@@ -12,7 +13,11 @@
     getAlertHealth,
   } from "../lib/format.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
-  import { PRECISION_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
+  import {
+    PRECISION_HINTS,
+    PRECISION_LABELS,
+    TECHNIQUE_LABELS,
+  } from "../lib/vocab.js";
 
   interface Props {
     core: NormalizedCore;
@@ -116,11 +121,12 @@
 
     if (m.kld !== undefined) {
       const formatted = formatKld(m.kld);
+      const isUpstream = m.kld_origin === "upstream";
       out.push({
         key: "kld",
-        label: "KLD",
+        label: isUpstream ? "KLD (up)" : "KLD",
         value: formatted,
-        title: `KL divergence: ${formatted} · ${sourceLabel}`,
+        title: `KL divergence: ${formatted}${isUpstream ? " (upstream quant KLD — not measured on Flare)" : ""} · ${sourceLabel}`,
       });
     }
 
@@ -231,7 +237,7 @@
     <div class="core-card-spec-row">
       <span
         class={["core-spec-quant", core.quant.bpw !== undefined && "is-accent"]}
-        title={core.quant.details ?? undefined}
+        title={core.quant.details ?? PRECISION_HINTS[core.quant.method]}
       >
         {quantDisplay}
       </span>
@@ -243,6 +249,18 @@
       </span>
       <span class="core-spec-sep" aria-hidden="true">·</span>
       <span class="core-spec-meta">{tpDisplay}</span>
+      {#if core.hub?.staticVramBytes}
+        <span class="core-spec-sep" aria-hidden="true">·</span>
+        <span
+          class="core-spec-meta mono"
+          title={`Static resident VRAM per GPU: ${formatGiB(core.hub.staticVramBytes)}${core.hub.hasDevicePool ? " (RAM offload)" : ""}`}
+        >
+          {formatGiB(core.hub.staticVramBytes)}{#if core.hub.hasDevicePool} + RAM{/if}
+        </span>
+      {:else if core.hub?.hasDevicePool}
+        <span class="core-spec-sep" aria-hidden="true">·</span>
+        <span class="core-spec-meta" title="Uses host-RAM expert/KV offloading">RAM offload</span>
+      {/if}
       {#if techDisplay}
         <span class="core-spec-sep" aria-hidden="true">·</span>
         <span class="core-spec-meta">{techDisplay}</span>

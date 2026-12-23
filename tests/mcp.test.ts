@@ -184,6 +184,7 @@ describe("MCP JSON-RPC 2.0 server", () => {
       "parse_astrolabe",
       "validate_submission",
       "submit_core",
+      "inspect_hf_repo",
     ]);
   });
 
@@ -606,5 +607,126 @@ describe("MCP JSON-RPC 2.0 server", () => {
     expect(liveData.issueNumber).toBe(99);
     // Token must never appear in returned tool output
     expect(liveTool.content[0]!.text).not.toContain("ghp_test_secret_123");
+  });
+
+  it("supports inspect_hf_repo with strict HF URL enforcement and sidecar/tree digestion", async () => {
+    // Reject non-HF or arbitrary URLs (SSRF guard)
+    const badHostRes = asSingle(
+      await handleMcpMessage(
+        {
+          jsonrpc: "2.0",
+          id: 50,
+          method: "tools/call",
+          params: {
+            name: "inspect_hf_repo",
+            arguments: { url: "https://modelscope.cn/models/org/repo" },
+          },
+        },
+        makeCtx(),
+      ),
+    );
+    expect((badHostRes.result as McpToolResult).isError).toBe(true);
+
+    const ssrfRes = asSingle(
+      await handleMcpMessage(
+        {
+          jsonrpc: "2.0",
+          id: 51,
+          method: "tools/call",
+          params: {
+            name: "inspect_hf_repo",
+            arguments: { url: "http://127.0.0.1:8080/internal" },
+          },
+        },
+        makeCtx(),
+      ),
+    );
+    expect((ssrfRes.result as McpToolResult).isError).toBe(true);
+
+    const mockFetch: McpContext["fetchImpl"] = async (input) => {
+      const url = String(input);
+      if (url === "https://huggingface.co/api/models/local-inference-lab/Demo-FLARE") {
+        return new Response(
+          JSON.stringify({
+            tags: ["flare", "nvfp4", "qad"],
+            cardData: { base_model: "deepseek-ai/DeepSeek-V4.1-Flash-1214" },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url === "https://huggingface.co/api/models/local-inference-lab/Demo-FLARE/refs") {
+        return new Response(
+          JSON.stringify({ branches: [{ name: "main" }, { name: "gb202" }] }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (
+        url ===
+        "https://huggingface.co/api/models/local-inference-lab/Demo-FLARE/tree/gb202/deployments"
+      ) {
+        return new Response(
+          JSON.stringify([{ path: "deployments/gb202-tp2", type: "directory" }]),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (
+        url ===
+        "https://huggingface.co/local-inference-lab/Demo-FLARE/raw/gb202/flare-catalogue.json"
+      ) {
+        return new Response(
+          JSON.stringify({
+            schema_version: 1,
+            quant: { method: "trellismx", bpw: 2.35 },
+            metrics: { decode_c1_tps: 325, kld: 0.085, kld_origin: "upstream" },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (
+        url ===
+        "https://huggingface.co/api/models/local-inference-lab/Demo-FLARE/tree/gb202?recursive=true"
+      ) {
+        return new Response(
+          JSON.stringify([
+            { path: "model.safetensors", type: "file", size: 15_000_000 },
+            { path: "weights/layer-0.safetensors", type: "file", size: 100_000_000 },
+            { path: "flare-catalogue.json", type: "file", size: 256 },
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const okRes = asSingle(
+      await handleMcpMessage(
+        {
+          jsonrpc: "2.0",
+          id: 52,
+          method: "tools/call",
+          params: {
+            name: "inspect_hf_repo",
+            arguments: {
+              url: "https://huggingface.co/local-inference-lab/Demo-FLARE/tree/gb202",
+            },
+          },
+        },
+        makeCtx({ fetchImpl: mockFetch }),
+      ),
+    );
+    const toolRes = okRes.result as McpToolResult;
+    expect(toolRes.isError).toBeUndefined();
+    const data = parseToolJson(toolRes);
+    expect(data.ok).toBe(true);
+    expect(data.ref).toBe("gb202");
+    const hints = data.hints as Record<string, unknown>;
+    expect(hints.quantMethod).toBe("trellismx");
+    expect(hints.bpw).toBe(2.35);
+    expect(hints.sidecarsDetected).toEqual(["flare-catalogue.json"]);
+    const treeStats = data.treeStats as Record<string, unknown>;
+    expect(treeStats.packageBytes).toBe(115_000_256);
+    expect(treeStats.hasCatalogueJson).toBe(true);
+    const matched = data.matchedRelease as Record<string, unknown>;
+    expect(matched.releaseId).toBe("deepseek-v4-1-flash-1214");
   });
 });

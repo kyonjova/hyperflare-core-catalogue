@@ -432,4 +432,72 @@ describe("ModelScope metadata fetching", () => {
     expect(result.repos["modelscope:qwen/missing-core"]?.health).toBe("missing");
     expect(result.repos["modelscope:qwen/private-core"]?.health).toBe("restricted");
   });
+
+  it("resolves per-ref manifest & package size metadata cleanly onto multi-branch cores", () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hf-byref-merge-"));
+    try {
+      fs.mkdirSync(path.join(tmpDir, "org"), { recursive: true });
+      fs.writeFileSync(
+        path.join(tmpDir, "org", "multi.yml"),
+        `name: Multi Branch
+company: Org
+family: Multi
+type: llm
+base_model: https://huggingface.co/org/base
+cores:
+  - url: https://huggingface.co/org/repo/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+  - url: https://huggingface.co/org/repo/tree/gb202
+    hardware: gb202
+    tp: [3]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+`,
+      );
+
+      const GiB = 1024 ** 3;
+      const hubMap: Record<string, HubRepoMetadata> = {
+        "huggingface:org/repo": {
+          downloads: 50,
+          likes: 5,
+          health: "ok",
+          errorCount: 0,
+          checkedAt: "2026-12-23T00:00:00Z",
+          refs: ["main", "gb10", "gb202"],
+          byRef: {
+            gb10: {
+              packageBytes: 200 * GiB,
+              staticVramBytes: 100 * GiB,
+              hasDevicePool: false,
+            },
+            gb202: {
+              packageBytes: 300 * GiB,
+              staticVramBytes: 85 * GiB,
+              hasDevicePool: true,
+              vision: true,
+            },
+          },
+        },
+      };
+
+      const { catalogue, issues } = loadCatalogue(tmpDir, hubMap, "2026-12-23T00:00:00Z");
+      expect(issues).toEqual([]);
+      const gb10 = catalogue.cores.find((c) => c.hardware === "gb10");
+      const gb202 = catalogue.cores.find((c) => c.hardware === "gb202");
+      expect(gb10?.hub?.packageBytes).toBe(200 * GiB);
+      expect(gb10?.hub?.staticVramBytes).toBe(100 * GiB);
+      expect(gb10?.hub?.hasDevicePool).toBe(false);
+      expect(gb202?.hub?.packageBytes).toBe(300 * GiB);
+      expect(gb202?.hub?.staticVramBytes).toBe(85 * GiB);
+      expect(gb202?.hub?.hasDevicePool).toBe(true);
+      expect(gb202?.hub?.vision).toBe(true);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

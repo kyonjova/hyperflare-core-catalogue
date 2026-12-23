@@ -286,7 +286,10 @@ function buildMetricsUpdatePrMetadata(
     metricLines.push(`- **Peak decode:** ${m.decode_peak_tps} tok/s${conc}`);
   }
   if (m.prefill_tps !== undefined) metricLines.push(`- **Cold prefill:** ${m.prefill_tps} tok/s`);
-  if (m.kld !== undefined) metricLines.push(`- **KLD:** ${m.kld}`);
+  if (m.kld !== undefined) {
+    const origin = m.kld_origin ? ` (\`${sanitizeCodeSpan(m.kld_origin)}\`)` : "";
+    metricLines.push(`- **KLD:** ${m.kld}${origin}`);
+  }
   if (m.context_tokens !== undefined) {
     metricLines.push(`- **Max context:** ${m.context_tokens.toLocaleString("en-US")} tokens`);
   }

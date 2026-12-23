@@ -5,7 +5,7 @@ A community-maintained, searchable catalogue of compiled [Hyperflare](https://gi
 - **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/> · [About (`/about/`)](https://kyonjova.github.io/hyperflare-core-catalogue/about/)
 - **Submit a Core / Metrics:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit/>
 - **RSS Feed:** [Preview & Subscribe (`/rss/`)](https://kyonjova.github.io/hyperflare-core-catalogue/rss/) · [`feed.xml`](https://kyonjova.github.io/hyperflare-core-catalogue/feed.xml)
-- **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json)
+- **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json) · [`export-metadata.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/export-metadata.schema.json)
 - **Docs & History:** [CONTRIBUTING.md](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md) · [Backlog](docs/TODO.md)
 
 ## Related Repositories
@@ -37,8 +37,8 @@ A community-maintained, searchable catalogue of compiled [Hyperflare](https://gi
 
 ## Submitting a Core
 
-1. **Web Submission Form (recommended):** Open <https://kyonjova.github.io/hyperflare-core-catalogue/submit>, select an existing release (or add a new one), enter one or more hardware targets/builds on Hugging Face (`huggingface.co`) or ModelScope (`modelscope.cn/models/...`) (with optional **Fetch hints from HF** and Astrolabe benchmark parsing), and click **Submit via GitHub Issue**. The `submission.yml` workflow validates the payload and opens a clean pull request for maintainer review. You can also use **Update benchmarks / metrics** mode on `/submit` to attach metrics to an existing core.
-2. **Local stdio MCP Server (for AI coding agents):** Run `npm run --silent mcp` to expose `search_cores`, `list_releases`, `parse_astrolabe`, `validate_submission`, and `submit_core` over JSON-RPC 2.0 stdio with zero hosted infrastructure (authenticates `submit_core` via `GITHUB_TOKEN`, `GH_TOKEN`, or `gh auth token`).
+1. **Web Submission Form (recommended):** Open <https://kyonjova.github.io/hyperflare-core-catalogue/submit>, select an existing release (or add a new one), enter one or more hardware targets/builds on Hugging Face (`huggingface.co`) or ModelScope (`modelscope.cn/models/...`) (with optional **Fetch hints from HF**, `flare inspect --json` paste, optional `flare-catalogue.json`/`astrolabe.json` sidecar auto-fill, and Astrolabe benchmark parsing), and click **Submit via GitHub Issue**. The `submission.yml` workflow validates the payload and opens a clean pull request for maintainer review. You can also use **Update benchmarks / metrics** mode on `/submit` to attach metrics to an existing core.
+2. **Local stdio MCP Server (for AI coding agents):** Run `npm run --silent mcp` to expose `search_cores`, `list_releases`, `parse_astrolabe`, `inspect_hf_repo`, `validate_submission`, and `submit_core` over JSON-RPC 2.0 stdio with zero hosted infrastructure (authenticates `submit_core` via `GITHUB_TOKEN`, `GH_TOKEN`, or `gh auth token`).
 3. **Direct Pull Request:** Edit or add a YAML file under `cores/` following [CONTRIBUTING.md](CONTRIBUTING.md) and open a pull request against `main`.
 
 ### Connecting an MCP Client (Claude Code, Cursor, etc.)
@@ -81,9 +81,9 @@ Requires Node.js `>=22.0.0`.
 
 ```bash
 npm install
-npm run validate    # Validate cores/**/*.yml, recipe-suggestions.json, and trusted-publishers.json
+npm run validate    # Validate cores/**/*.yml, recipe-suggestions.json, trusted-publishers.json, and recommendations.json
 npm test            # Run unit & integration tests (Vitest)
-npm run fetch:hub   # Refresh Hugging Face & ModelScope Hub metadata cache (dist/hub-metadata.json)
+npm run fetch:hub   # Refresh Hugging Face & ModelScope Hub metadata + model.safetensors manifest stats (dist/hub-metadata.json)
 npm run discover    # Check trusted publishers for new cores & detect drift on existing repos
 npm run --silent mcp # Start local stdio MCP server (JSON-RPC 2.0)
 npm run dev         # Start local Astro development server

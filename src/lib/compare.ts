@@ -1,6 +1,7 @@
 import {
   formatBpw,
   formatCompactNumber,
+  formatGiB,
   formatHostLabel,
   formatKld,
   formatMetricsSource,
@@ -72,6 +73,7 @@ export interface CompareCell {
   readonly isBest?: boolean;
   readonly isMissing?: boolean;
   readonly isMono?: boolean;
+  readonly barRatio?: number;
   readonly title?: string;
 }
 
@@ -164,11 +166,13 @@ function buildNumericMetricRow(options: {
   const isDifferent = !allEqual(keys);
 
   let bestValue: number | undefined;
-  if (better !== "none" && present.length >= 2) {
-    const min = Math.min(...present);
-    const max = Math.max(...present);
-    if (min !== max) {
-      bestValue = better === "higher" ? max : min;
+  let minVal = 0;
+  let maxVal = 0;
+  if (present.length >= 2) {
+    minVal = Math.min(...present);
+    maxVal = Math.max(...present);
+    if (better !== "none" && minVal !== maxVal) {
+      bestValue = better === "higher" ? maxVal : minVal;
     }
   }
 
@@ -181,12 +185,26 @@ function buildNumericMetricRow(options: {
     }
     const subtext =
       showTwoCoreDelta && idx === 1 ? formatPercentDelta(values[0]!, v) : undefined;
+    let barRatio: number | undefined;
+    if (present.length >= 2 && maxVal > 0) {
+      if (better === "lower") {
+        // Invert so lowest (best) value gets the fullest bar
+        if (maxVal === minVal) {
+          barRatio = 1;
+        } else {
+          barRatio = 0.15 + 0.85 * ((maxVal - v) / (maxVal - minVal));
+        }
+      } else {
+        barRatio = Math.max(0.08, Math.min(1, v / maxVal));
+      }
+    }
     return {
       text: formatValue(v, idx),
       subtext,
       isDeltaSubtext: subtext !== undefined,
       isBest: bestValue !== undefined && v === bestValue,
       isMono: true,
+      ...(barRatio !== undefined ? { barRatio } : {}),
       title: formatTitle ? formatTitle(v, idx) : undefined,
     };
   });
@@ -486,6 +504,46 @@ export function compareCores(cores: readonly NormalizedCore[]): CoreComparison {
     });
   }
 
+  push(
+    buildNumericMetricRow({
+      id: "hub_static_vram",
+      category: "hardware",
+      label: "Static VRAM / GPU",
+      values: cores.map((c) => c.hub?.staticVramBytes),
+      formatValue: (v) => formatGiB(v),
+      formatTitle: (v) => `${formatGiB(v)} fixed resident VRAM per GPU (from model.safetensors)`,
+      better: "lower",
+    }),
+  );
+
+  push(
+    buildNumericMetricRow({
+      id: "hub_package_size",
+      category: "hardware",
+      label: "Package Size",
+      values: cores.map((c) => c.hub?.packageBytes),
+      formatValue: (v) => formatGiB(v),
+      formatTitle: (v) => `${formatGiB(v)} repository footprint`,
+      better: "lower",
+    }),
+  );
+
+  push(
+    buildTextRow({
+      id: "hub_memory_mode",
+      category: "hardware",
+      label: "Memory Mode",
+      values: cores.map((c) =>
+        c.hub?.hasDevicePool === true
+          ? "Host RAM Offload"
+          : c.hub?.staticVramBytes !== undefined
+            ? "Pure VRAM"
+            : undefined,
+      ),
+      omitWhenAllEmpty: true,
+    }),
+  );
+
   // --- Performance & Quality Metrics ---
   push(
     buildNumericMetricRow({
@@ -539,8 +597,18 @@ export function compareCores(cores: readonly NormalizedCore[]): CoreComparison {
       category: "metrics",
       label: "KL Divergence (KLD)",
       values: cores.map((c) => c.metrics?.kld),
-      formatValue: (v) => formatKld(v),
-      formatTitle: (v) => `KLD: ${v} (lower is closer to reference)`,
+      compareKey: (v, idx) =>
+        v === undefined ? "" : `${v}:${cores[idx]?.metrics?.kld_origin ?? "measured"}`,
+      formatValue: (v, idx) => {
+        const origin = cores[idx]?.metrics?.kld_origin;
+        return origin === "upstream" ? `${formatKld(v)} (upstream)` : formatKld(v);
+      },
+      formatTitle: (v, idx) => {
+        const origin = cores[idx]?.metrics?.kld_origin;
+        return origin === "upstream"
+          ? `KLD: ${v} (reported by upstream quantized checkpoint; lower is closer to reference)`
+          : `KLD: ${v} (lower is closer to reference)`;
+      },
       better: "lower",
     }),
   );

@@ -10,7 +10,9 @@ import {
   type LineageFilter,
   type SortMode,
 } from "./filter.js";
+import { fetchHfCoreManifest, fetchHfTreeRefStats } from "./flare-manifest.js";
 import { buildFlareDownloadCommand } from "./format.js";
+import { fetchHuggingFaceCoreHints, matchReleaseByBaseModels } from "./hf-hints.js";
 import {
   buildPrefilledIssueUrl,
   isMetricsUpdatePayload,
@@ -21,6 +23,7 @@ import {
   type AnySubmissionPayload,
 } from "./submission.js";
 import type { CatalogueData, NormalizedCore, ValidationIssue } from "./types.js";
+import { parseCoreUrl } from "./url.js";
 import { createDefaultFilterState } from "./url-state.js";
 import {
   ALLOWED_HOSTS,
@@ -36,7 +39,7 @@ import {
 } from "./vocab.js";
 
 export const MCP_SERVER_NAME = "hyperflare-core-catalogue";
-export const MCP_SERVER_VERSION = "9.0.0";
+export const MCP_SERVER_VERSION = "10.0.0";
 export const DEFAULT_GITHUB_REPO = "kyonjova/hyperflare-core-catalogue";
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"] as const;
 
@@ -237,6 +240,24 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
       },
     },
   },
+  {
+    name: "inspect_hf_repo",
+    description:
+      "Read-only helper that inspects a validated Hugging Face core repository or branch URL: fetches public HF metadata, optional empirical sidecars (flare-catalogue.json / astrolabe.json), /tree/{ref} package size, and bounded model.safetensors flare.manifest metadata (static VRAM/GPU, RAM offload, max sequence, capabilities) without downloading weights or scraping shell commands.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["url"],
+      properties: {
+        url: {
+          type: "string",
+          minLength: 1,
+          description:
+            "Strict HTTPS Hugging Face repository or branch URL (e.g. https://huggingface.co/owner/repo or .../tree/gb202).",
+        },
+      },
+    },
+  },
 ];
 
 const TOOL_ALLOWED_KEYS = new Map<string, ReadonlySet<string>>(
@@ -393,6 +414,13 @@ function summarizeCore(core: NormalizedCore) {
             license: core.hub.license,
             health: core.hub.health,
             lastModified: core.hub.lastModified,
+            ...(core.hub.packageBytes !== undefined ? { packageBytes: core.hub.packageBytes } : {}),
+            ...(core.hub.staticVramBytes !== undefined
+              ? { staticVramBytes: core.hub.staticVramBytes }
+              : {}),
+            ...(core.hub.hasDevicePool !== undefined
+              ? { hasDevicePool: core.hub.hasDevicePool }
+              : {}),
           },
         }
       : {}),
@@ -903,6 +931,70 @@ async function handleToolCall(
         issueNumber: typeof created.number === "number" ? created.number : null,
         issueUrl: typeof created.html_url === "string" ? created.html_url : null,
         title,
+      });
+    }
+
+    case "inspect_hf_repo": {
+      if (typeof args.url !== "string" || args.url.trim().length === 0) {
+        return makeTextResult({ ok: false, error: "`url` must be a non-empty string" }, true);
+      }
+      const parsedUrl = parseCoreUrl(args.url.trim());
+      if (!parsedUrl.ok) {
+        return makeTextResult({ ok: false, error: parsedUrl.error }, true);
+      }
+      if (parsedUrl.host !== "huggingface") {
+        return makeTextResult(
+          {
+            ok: false,
+            error: `inspect_hf_repo only supports Hugging Face URLs (got host "${parsedUrl.host}")`,
+          },
+          true,
+        );
+      }
+
+      const fetchImpl = (ctx.fetchImpl ?? fetch) as typeof fetch;
+      const hints = await fetchHuggingFaceCoreHints(args.url.trim(), fetchImpl);
+      const ref = hints.inspectedBranch ?? null;
+
+      let treeStats = null;
+      let manifest = null;
+      if (ref && (hints.status === "ok" || hints.status === "restricted")) {
+        [treeStats, manifest] = await Promise.all([
+          fetchHfTreeRefStats(parsedUrl.publisher, parsedUrl.repo, ref, fetchImpl).catch(
+            () => null,
+          ),
+          fetchHfCoreManifest(parsedUrl.publisher, parsedUrl.repo, ref, fetchImpl).catch(
+            () => null,
+          ),
+        ]);
+      }
+
+      const catalogue = await ctx.getCatalogue();
+      const candidateBaseModels = Array.from(
+        new Set([
+          ...hints.baseModels,
+          ...(manifest?.checkpointRepository ? [manifest.checkpointRepository] : []),
+        ]),
+      );
+      const matched = matchReleaseByBaseModels(candidateBaseModels, catalogue.releases);
+
+      return makeTextResult({
+        ok: hints.status === "ok" || hints.status === "restricted",
+        url: args.url.trim(),
+        repoFullName: `${parsedUrl.publisher}/${parsedUrl.repo}`,
+        ref,
+        hints,
+        treeStats,
+        manifest,
+        matchedRelease: matched
+          ? {
+              releaseId: matched.release.releaseId,
+              name: matched.release.name,
+              company: matched.release.company,
+              filePath: matched.release.filePath,
+              variantId: matched.variantId,
+            }
+          : null,
       });
     }
 

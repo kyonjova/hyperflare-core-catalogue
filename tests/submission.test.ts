@@ -1372,16 +1372,25 @@ describe("update_metrics submission mode", () => {
     });
     expect(parsed.cores[0]?.notes).toBe("Primary core");
 
-    // Re-updating replaces the existing metrics block cleanly
+    // Re-updating replaces the existing metrics block cleanly and preserves kld_origin
     const secondYaml = applyMetricsUpdateToYaml(updatedYaml, {
       ...updatePayload,
-      metrics: { decode_c1_tps: 48.9, source: "publisher" },
+      metrics: { decode_c1_tps: 48.9, kld: 0.042, kld_origin: "upstream", source: "publisher" },
     });
     const parsedSecond = parse(secondYaml, { schema: "core" }) as {
-      cores: Array<{ metrics?: { decode_c1_tps?: number; prefill_tps?: number; source?: string } }>;
+      cores: Array<{
+        metrics?: {
+          decode_c1_tps?: number;
+          kld?: number;
+          kld_origin?: string;
+          source?: string;
+        };
+      }>;
     };
     expect(parsedSecond.cores[0]?.metrics).toEqual({
       decode_c1_tps: 48.9,
+      kld: 0.042,
+      kld_origin: "upstream",
       source: "publisher",
     });
   });

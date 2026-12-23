@@ -8,39 +8,46 @@ Concise orientation for coding agents working in or submitting to `hyperflare-co
 cores/{company}/{release}.yml   # Source of truth (YAML 1.2); cores: [] allowed for barebones recipe skeletons
 data/recipe-suggestions.json    # Curated model suggestions seeded from hyperflare-recipes & diffusion-recipes
 data/trusted-publishers.json    # Extensible HF trusted-publisher watchlist + ignore rules for auto-discovery
+data/recommendations.json       # Git-reviewed Good / Better / Best curated rig/release picks for Guided Mode
 src/lib/
-  vocab.ts                      # Single source of truth for release types, hardware dies, precisions, component scopes, techniques, capabilities, hosts
-  types.ts                      # Raw YAML and normalized catalogue types (incl. CoreMetrics & HubRepoMetadata)
+  vocab.ts                      # Single source of truth for release types, hardware dies, precisions, component scopes, techniques, capabilities, kld_origin, hosts, and plain-English glossary hints
+  types.ts                      # Raw YAML and normalized catalogue types (incl. CoreMetrics & HubRepoMetadata/HubRefMetadata)
   slug.ts                       # Slug validation & deterministic slugify (max 100 chars, dots -> hyphens)
   url.ts                        # Strict HTTPS Hugging Face & ModelScope URL parsing & duplicate identity keys
   schema.ts                     # Per-file and cross-file validation rules (explicit key allowlists)
   loader.ts                     # YAML 1.2 loader (schema: "core", uniqueKeys: true) & CatalogueData compiler
   filter.ts                     # Disjunctive faceting (incl. component precision, capabilities & license), tokenized AND search, BPW range, 5 sort modes
-  compare.ts                    # Pure side-by-side core diff engine (aligned components, metrics best/delta, key deltas)
-  url-state.ts                  # Shareable URL query-string state (view=models|cards|table, group=1, compare=..., components, capabilities, license)
+  compare.ts                    # Pure side-by-side core diff engine (aligned components, metrics best/delta/barRatio, VRAM/disk/offload rows)
+  pareto.ts                     # Pure Pareto frontier & utopia-knee engine (4 presets, auto-log scale, upstream KLD toggle)
+  recommend.ts                  # Pure Guided Mode engine (VRAM-fit presets, Layer A deterministic trade-off picks, Layer B recommendations.json matcher & validator)
+  url-state.ts                  # Shareable URL query-string state (mode=explorer|guided, view=models|cards|table|chart, group=1, compare=..., components, capabilities, license)
   presets.ts                    # Quick hardware/rig presets & localStorage-backed saved filter views
   feed.ts                       # Pure RSS 2.0 XML builder & feed item selector shared by /feed.xml and /rss/
-  hf-hints.ts                   # Non-destructive public HF metadata hint fetcher & parser for /submit (no command scraping)
-  format.ts                     # Shared display formatters (incl. license & host labels), clipboard helper, safe buildFlareDownloadCommand
+  flare-manifest.ts             # Zero-dependency bounded HTTP Range reader for model.safetensors flare.manifest Protobuf & /tree/{ref} package sizes
+  flare-inspect.ts              # Pure parser for `flare inspect --unverified --memory-map --frontend --json` paste in /submit
+  export-metadata.ts            # Strict parser for optional `flare-catalogue.json` empirical sidecars (no shell commands)
+  hf-hints.ts                   # Non-destructive public HF metadata + sidecar (`flare-catalogue.json`, `astrolabe.json`) hint fetcher for /submit
+  format.ts                     # Shared display formatters (incl. license, host, GiB labels), clipboard helper, safe buildFlareDownloadCommand
   astrolabe.ts                  # Pure parser for Astrolabe Discord (y) summaries & AstrolabeReport JSON
   submission.ts                 # Submission validation, yaml v2 parseDocument AST merger, GitHub Issue codec
-  hub.ts                        # Unauthenticated HF & ModelScope API metadata (downloads, likes, license, vision/speculative) + link-health fetcher
-  discover.ts                   # Trusted-publisher new-repo discovery & all-repo structural drift detector
-  mcp.ts                        # Pure JSON-RPC 2.0 local stdio MCP engine (search_cores, list_releases, parse_astrolabe, validate_submission, submit_core)
-src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm, ReleaseCoresView, RssPreview)
+  hub.ts                        # Unauthenticated HF & ModelScope API metadata + per-ref manifest/tree stats + link-health fetcher
+  discover.ts                   # Trusted-publisher new-repo discovery (incl. sidecar detection) & all-repo structural drift detector
+  mcp.ts                        # Pure JSON-RPC 2.0 local stdio MCP engine (search_cores, list_releases, parse_astrolabe, validate_submission, submit_core, inspect_hf_repo)
+src/components/                 # Svelte 5 rune islands (CatalogueApp, GuidedView, ParetoChart, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm, ReleaseCoresView, RssPreview)
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
   index.astro                   # Main catalogue page
   about.astro                   # Dedicated About Hyperflare & repositories page (/about/)
   submit.astro                  # Schema-driven web submission & metrics update form (/submit)
   rss.astro                     # Styled RSS feed preview page with Copy Feed URL & Copy XML (/rss/)
-  models/[releaseId].astro      # Static per-release detail pages with OpenGraph embeds (/models/<releaseId>/)
+  models/[releaseId].astro      # Static per-release detail pages with OpenGraph embeds & Pareto chart (/models/<releaseId>/)
   catalogue.json.ts             # Static JSON API (/catalogue.json)
   feed.xml.ts                   # Static RSS 2.0 feed of newly added cores (/feed.xml)
   llms.txt.ts                   # Agent/API discovery guide (/llms.txt)
-  schema/submission.schema.json.ts # Draft 2020-12 JSON Schema (/schema/submission.schema.json)
+  schema/submission.schema.json.ts      # Draft 2020-12 JSON Schema (/schema/submission.schema.json)
+  schema/export-metadata.schema.json.ts # Draft 2020-12 optional sidecar JSON Schema (/schema/export-metadata.schema.json)
 scripts/
-  validate.ts                   # Validates cores/**/*.yml, data/recipe-suggestions.json, and data/trusted-publishers.json
+  validate.ts                   # Validates cores/**/*.yml, data/recipe-suggestions.json, data/trusted-publishers.json, and data/recommendations.json
   build-data.ts                 # Emits dist/catalogue.json (merging public/hub-metadata.json if present)
   fetch-hub-metadata.ts         # Unified Hugging Face & ModelScope metadata + link-health CLI (writes public/ or dist/hub-metadata.json)
   discover.ts                   # CLI for trusted-publisher discovery & drift check (npm run discover)
@@ -64,7 +71,8 @@ CHANGELOG.md                    # Chronological release history
    - Use `parseDocument()` from `yaml` when editing existing release files so comments and formatting are preserved.
 3. **Data & curation integrity**:
    - Never guess `hardware`, `quant.method`, `bpw`, or `metrics` from repository/branch names; derive from verified model cards or use `unknown`.
-   - `metrics.kld` is strictly disallowed on unquantized precisions (`bf16`, `fp16`, `fp32`).
+   - `metrics.kld` is strictly disallowed on unquantized precisions (`bf16`, `fp16`, `fp32`), and `metrics.kld_origin` (`measured` | `upstream`) requires `metrics.kld`.
+   - Never fabricate composite "overall scores" or equate BPW across unrelated quant families; `data/recommendations.json` is validated by `npm run validate` so stale `core_id` references fail CI.
    - Duplicate identity is `(host, publisher, repo, hardware, build ?? "")`. Multiple distinct builds for the same `(host, publisher, repo, hardware)` require distinct non-empty `build` slugs on every entry in that group.
 4. **Security**:
    - **Never scrape shell commands from Hugging Face READMEs.** `flare download` commands are synthesized strictly from validated `repoFullName` and verified branch names in `src/lib/format.ts`.
@@ -87,4 +95,4 @@ npm run --silent mcp                                  # Start local stdio MCP se
 
 ## Submitting Cores Programmatically
 
-Agents submitting new cores to `kyonjova/hyperflare-core-catalogue` can either connect to the local stdio MCP server (`npm run --silent mcp`, exposing `search_cores`, `list_releases`, `parse_astrolabe`, `validate_submission`, and `submit_core` using `GITHUB_TOKEN`/`gh auth token`), or read `/llms.txt` and `/schema/submission.schema.json` and open a GitHub Issue via `gh issue create`, GitHub REST API, or GitHub MCP with the JSON payload wrapped in `<!-- hyperflare-submission-start -->` / `<!-- hyperflare-submission-end -->` markers. `.github/workflows/submission.yml` validates the payload, opens a PR automatically, and runs CI.
+Agents submitting new cores to `kyonjova/hyperflare-core-catalogue` can either connect to the local stdio MCP server (`npm run --silent mcp`, exposing `search_cores`, `list_releases`, `parse_astrolabe`, `inspect_hf_repo`, `validate_submission`, and `submit_core` using `GITHUB_TOKEN`/`gh auth token`), or read `/llms.txt` and `/schema/submission.schema.json` and open a GitHub Issue via `gh issue create`, GitHub REST API, or GitHub MCP with the JSON payload wrapped in `<!-- hyperflare-submission-start -->` / `<!-- hyperflare-submission-end -->` markers. `.github/workflows/submission.yml` validates the payload, opens a PR automatically, and runs CI.

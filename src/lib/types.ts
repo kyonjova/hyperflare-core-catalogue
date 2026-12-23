@@ -1,13 +1,14 @@
 import type {
   ComponentScope,
   HardwareId,
+  KldOrigin,
   MetricsSource,
   PrecisionMethod,
   ReleaseType,
   TechniqueId,
 } from "./vocab.js";
 
-export type { MetricsSource };
+export type { KldOrigin, MetricsSource };
 
 export interface VariantEntry {
   name: string;
@@ -33,6 +34,7 @@ export interface CoreMetrics {
   decode_peak_concurrency?: number;
   prefill_tps?: number;
   kld?: number;
+  kld_origin?: KldOrigin;
   context_tokens?: number;
   kv_cache_tokens?: number;
   source?: MetricsSource;
@@ -64,6 +66,36 @@ export interface ReleaseFile {
 
 export type LinkHealthStatus = "ok" | "missing" | "restricted" | "error";
 
+export interface HubRefDeployment {
+  id: string;
+  tp?: number;
+  architecture?: string;
+  staticVramBytes?: number;
+  staticHostBytes?: number;
+  hasDevicePool?: boolean;
+  maxSequenceTokens?: number;
+  maxActive?: number;
+  roce?: boolean;
+}
+
+export interface HubRefMetadata {
+  packageBytes?: number;
+  staticVramBytes?: number;
+  staticHostBytes?: number;
+  hasDevicePool?: boolean;
+  maxSequenceTokens?: number;
+  maxActive?: number;
+  vision?: boolean;
+  speculative?: boolean;
+  tools?: boolean;
+  reasoning?: boolean;
+  recipe?: string;
+  checkpointRepository?: string;
+  deployments?: HubRefDeployment[];
+  hasAstrolabeJson?: boolean;
+  hasCatalogueJson?: boolean;
+}
+
 export interface HubRepoMetadata {
   downloads?: number;
   likes?: number;
@@ -77,6 +109,22 @@ export interface HubRepoMetadata {
   errorCount: number;
   checkedAt: string;
   refs?: string[];
+  /** Per-branch / revision structural metadata extracted from model.safetensors & /tree/{ref} */
+  byRef?: Record<string, HubRefMetadata>;
+  /** Resolved per-core fields merged from byRef[ref] by resolveCoreHubMetadata */
+  packageBytes?: number;
+  staticVramBytes?: number;
+  staticHostBytes?: number;
+  hasDevicePool?: boolean;
+  maxSequenceTokens?: number;
+  maxActive?: number;
+  tools?: boolean;
+  reasoning?: boolean;
+  recipe?: string;
+  checkpointRepository?: string;
+  deployments?: HubRefDeployment[];
+  hasAstrolabeJson?: boolean;
+  hasCatalogueJson?: boolean;
 }
 
 export interface HubMetadataFile {

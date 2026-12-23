@@ -32,6 +32,8 @@ export const GET: APIRoute = ({ site }) => {
   \`${root}hub-metadata.json\`
 - Submission JSON Schema (Draft 2020-12, includes current release IDs & vocabularies):
   \`${root}schema/submission.schema.json\`
+- Optional empirical sidecar JSON Schema (\`flare-catalogue.json\`, Draft 2020-12):
+  \`${root}schema/export-metadata.schema.json\`
 - RSS 2.0 feed of newly added cores (raw XML & human preview):
   \`${root}feed.xml\` and \`${root}rss/\`
 - Per-release pages (with OpenGraph embeds):
@@ -78,6 +80,7 @@ Exposed tools:
 - \`search_cores\` — search/filter cores by query, type, hardware, TP, quant, \`components\` (\`scope:method\`), techniques, capabilities, license, host, BPW range, or publisher, returning synthesized \`flare download\` commands
 - \`list_releases\` — list releases (including barebones recipe skeletons with \`coreCount: 0\`)
 - \`parse_astrolabe\` — parse Astrolabe Discord (\`y\`) summaries or JSON reports into catalogue metrics
+- \`inspect_hf_repo\` — read-only inspection of a Hugging Face core repo/branch URL (HF metadata, optional \`flare-catalogue.json\` / \`astrolabe.json\` sidecars, \`/tree/{ref}\` package size, and bounded \`model.safetensors\` \`flare.manifest\` decoding without downloading weights or scraping shell commands)
 - \`validate_submission\` — dry-run validate \`add_cores\` or \`update_metrics\` payloads against the current catalogue
 - \`submit_core\` — validate and open a GitHub Issue on \`kyonjova/hyperflare-core-catalogue\` (supports \`dryRun: true\`)
 
@@ -111,6 +114,7 @@ ${SUBMISSION_START_MARKER}
         "decode_peak_concurrency": 16,
         "prefill_tps": 4520,
         "kld": 0.0082,
+        "kld_origin": "measured",
         "context_tokens": 1048576,
         "kv_cache_tokens": 131072,
         "source": "astrolabe",
@@ -176,7 +180,8 @@ ${Object.entries(ALLOWED_HOSTS)
 
 - Fetch \`${root}catalogue.json\` first to check existing \`releases[].releaseId\` values (including barebones skeletons with \`coreCount: 0\`) and avoid duplicate \`(host, publisher, repo, hardware, build)\` entries.
 - Supported hosts: \`https://huggingface.co/<publisher>/<repo>[/tree/<ref>|/blob/<ref>/<file>]\` and \`https://modelscope.cn/models/<publisher>/<repo>[/summary|/files|/tree/<ref>|/blob/<ref>/<file>|/file/view/<ref>/<file>]\` (\`www.modelscope.cn\` also accepted; HTTPS only, without query strings, fragments, empty path segments, or credentials).
-- \`metrics\` is optional. \`metrics.kld\` is rejected on unquantized precisions (\`bf16\`, \`fp16\`, \`fp32\`).
+- \`metrics\` is optional. \`metrics.kld\` is rejected on unquantized precisions (\`bf16\`, \`fp16\`, \`fp32\`). \`metrics.kld_origin\` (\`"measured"\` or \`"upstream"\`, optional) requires \`metrics.kld\` and distinguishes live Flare KLD from upstream-checkpoint KLD.
+- Optional empirical sidecars: publishers can place \`astrolabe.json\` and/or a slim \`flare-catalogue.json\` (schema at \`${root}schema/export-metadata.schema.json\`) on the target HF branch to share benchmarks and pre-quantizer metadata without duplicating structural metadata already baked into \`model.safetensors\`.
 - Benchmarks can be captured with Astrolabe (\`https://github.com/original-el8/astrolabe\`).
 `;
 

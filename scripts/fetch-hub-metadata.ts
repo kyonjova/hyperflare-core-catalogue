@@ -21,6 +21,7 @@ async function main() {
   const fallbackUrl =
     getArg("--fallback-url") ?? process.env.HUB_FALLBACK_URL ?? DEFAULT_FALLBACK_URL;
   const skipFallback = process.argv.includes("--no-fallback");
+  const skipManifests = process.argv.includes("--no-manifests");
 
   const { catalogue, issues } = loadCatalogue(coresDir);
   if (issues.length > 0) {
@@ -40,7 +41,10 @@ async function main() {
     }
   }
 
-  const metadata = await fetchAllHubMetadata(catalogue.cores, { fallbackRepos });
+  const metadata = await fetchAllHubMetadata(catalogue.cores, {
+    fallbackRepos,
+    includeManifests: !skipManifests,
+  });
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, `${JSON.stringify(metadata, null, 2)}\n`);
 

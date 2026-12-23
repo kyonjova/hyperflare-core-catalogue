@@ -14,8 +14,9 @@ cores across NVIDIA GPU targets:
 - **Static site**: Astro shell with Svelte 5 rune islands deployed to GitHub
   Pages from `main`.
 - **Machine-readable API**: Static JSON and text endpoints (`/catalogue.json`,
-  `/hub-metadata.json`, `/schema/submission.schema.json`, `/llms.txt`) emitted
-  during the static build.
+  `/hub-metadata.json`, `/schema/submission.schema.json`,
+  `/schema/export-metadata.schema.json`, `/llms.txt`) emitted during the static
+  build.
 - **Submissions**: Browser-validated `/submit` form or programmatic GitHub Issue
   payload converted into a pull request by `.github/workflows/submission.yml`.
   Maintainer merge to `main` is the sole publication gate.
@@ -95,7 +96,9 @@ All vocabularies live in `src/lib/vocab.ts` (and are mirrored in
   `scope: other`, and rejects `metrics.kld` on unquantized precisions
   (`bf16`, `fp16`, `fp32`).
 - `scripts/validate.ts` validates all `cores/**/*.yml`,
-  `data/recipe-suggestions.json`, and `data/trusted-publishers.json`.
+  `data/recipe-suggestions.json`, `data/trusted-publishers.json`, and
+  `data/recommendations.json` (verifying every curated `core_id` and
+  `release_id` resolves cleanly).
 
 ## Static Site & Interactive UI
 
@@ -143,27 +146,50 @@ dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
 - **Sort modes**: `newest` (`added` desc, tie-broken by downloads), `updated`
   (Hub `lastModified` desc), `downloads`, `likes`, and `name`.
 
-### Views, Core Diff, and URL State
+### Views, Guided Mode, Pareto Explorer, Core Diff, and URL State
 
-- **View modes (`CatalogueApp.svelte`)**:
-  - **By Model (`view=models`, default)**: Aggregates filtered cores into
-    `ModelCard` summaries; clicking drills into that release's cores with a
-    `"← Back to all models"` bar.
-  - **All Cores (`view=cards`)**: Responsive `minmax(300px, 1fr)` `CoreCard`
-    grid with optional `"Group by model"` section headings (`group=1`).
-  - **Table (`view=table`)**: Compact sortable tabular view (`CoreTable`) with
-    optional Decode C1 and KLD columns when visible rows carry metrics.
+- **Dual-mode shell (`CatalogueApp.svelte`)**:
+  - **Explorer (`mode=explorer`, default)**: Full 14-facet catalogue with four
+    views:
+    - **By Model (`view=models`, default)**: Aggregates filtered cores into
+      `ModelCard` summaries; clicking drills into that release's cores with a
+      `"← Back to all models"` bar.
+    - **All Cores (`view=cards`)**: Responsive `minmax(300px, 1fr)` `CoreCard`
+      grid with optional `"Group by model"` section headings (`group=1`).
+    - **Table (`view=table`)**: Compact sortable tabular view (`CoreTable`) with
+      Artificial Analysis-style proportional inline metric bars under Decode C1,
+      inverted KLD (`KLD ↓` with `up` upstream-origin tags), and Downloads.
+    - **Pareto Chart (`view=chart`, `src/lib/pareto.ts`, `ParetoChart.svelte`)**:
+      Zero-dependency responsive inline SVG scatter plot with 4 axis presets
+      (Speed vs. Footprint/VRAM/BPW, Speed vs. Quality/KLD, Speed vs. Hardware
+      Cost/TP, Speed vs. KV Capacity), Pareto frontier polyline + utopia-knee
+      highlight, auto-log scale toggle, hollow rings + toggle for
+      `kld_origin: "upstream"`, keyboard-focusable points, and an honest
+      sparsity coverage banner. Also embedded directly on every per-release
+      page (`/models/<releaseId>/` in `ReleaseCoresView.svelte`).
+  - **Guided Picker (`mode=guided`, `src/lib/recommend.ts`, `GuidedView.svelte`)**:
+    Focused 2-step hardware-and-task picker that separates VRAM-sensitive rigs
+    (e.g., 32 GB RTX 5090 vs. 96 GB RTX PRO 6000) using manifest-extracted
+    `staticVramBytes` / `hasDevicePool`, displays Git-reviewed Good / Better /
+    Best tiers from `data/recommendations.json` alongside deterministic Layer A
+    objective trade-off callouts (Fastest, Highest Fidelity, Largest Context /
+    KV, Most Adopted) with honest sparsity fallback, and links straight into
+    Explorer mode without losing rig filters.
 - **Detail Drawer (`DetailDrawer.svelte`)**: Slide-over inspector displaying
   synthesized `$ flare download ORG/NAME[@REVISION]` command, `Copy repo ID`,
-  `quant.details`, `quant.components`, performance/KLD/KV cache metrics,
+  `quant.details`, `quant.components`, performance/KLD (with `kld_origin`
+  provenance)/KV cache metrics, manifest-derived Static VRAM/GPU, Package Size,
+  and RAM offload status, plain-English glossary tooltips from `src/lib/vocab.ts`,
   lineage `base_model` links, Hub stats, and link-health status.
 - **Side-by-Side Core Diff (`src/lib/compare.ts`, `CompareModal.svelte`)**:
   Compare 2–4 cores via `+ Diff` toggles, floating Compare Tray, or
   `Diff all N` on a model group. Defaults to `Differences only` with Key Deltas
-  pills, aligned component precision rows, best-in-row metric highlights,
-  2-core percentage deltas, and shareable `?compare=...` URLs.
-- **URL query sync (`src/lib/url-state.ts`)**: Encodes active filters, sort,
-  view, grouping, page, and compared core IDs in the query string with browser
+  pills, aligned component precision rows, proportional inline metric bars,
+  VRAM/package/memory-mode rows, best-in-row metric highlights, 2-core
+  percentage deltas, and shareable `?compare=...` URLs.
+- **URL query sync (`src/lib/url-state.ts`)**: Encodes active mode (`guided` |
+  `explorer`), filters, sort, view (`models` | `cards` | `table` | `chart`),
+  grouping, page, and compared core IDs in the query string with browser
   history support.
 - **Quick Hardware Presets & Saved Views (`src/lib/presets.ts`)**: Provides
   one-click rig presets (`1×/2×/4× RTX 5090 / PRO 6000`, `1×/2×/4× DGX Spark`,
@@ -176,15 +202,28 @@ dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
 
 ## Hub Metadata, Link Health & Auto-Discovery
 
-### Hub Metadata & Link Health (`src/lib/hub.ts`, `scripts/fetch-hub-metadata.ts`)
+### Hub Metadata, Manifest Extraction & Link Health (`src/lib/hub.ts`, `src/lib/flare-manifest.ts`, `scripts/fetch-hub-metadata.ts`)
 
 - Queries Hugging Face (`GET https://huggingface.co/api/models/{owner}/{repo}`,
-  plus `/refs` only when a core URL specifies an explicit revision path) and
+  plus `/refs` when a core URL specifies an explicit revision path) and
   ModelScope (`GET https://modelscope.cn/api/v1/models/{owner}/{repo}`, plus
   `/revisions` when an explicit revision path is present) unauthenticated,
   capturing downloads, likes/stars, `lastModified`, canonicalized `license`,
   `vision`, and `speculative` flags (plus `pipelineTag` on Hugging Face)
   alongside link health.
+- On Hugging Face cores (`includeManifests: true`, default in `fetch:hub`),
+  performs zero-weight-download inspection per target ref (`byRef[ref]`):
+  - Queries `/api/models/{owner}/{repo}/tree/{ref}?recursive=true` to sum exact
+    `packageBytes` and detect optional `astrolabe.json` / `flare-catalogue.json`
+    sidecars.
+  - Issues two bounded HTTP `Range` requests against `model.safetensors`
+    (Safetensors header <= 1 MiB, `flare.manifest` <= 24 MiB, zstd external
+    bodies <= 4 MiB / 24 MiB decoded) and decodes `ProtectedCore` / legacy
+    `ProtectedIndex` Protobuf fields in pure TypeScript to extract per-GPU
+    `staticVramBytes`, `staticHostBytes`, authoritative `hasDevicePool` (RAM
+    offload), `maxSequenceTokens`, `maxActive`, `deployments`, `recipe`,
+    `checkpointRepository`, and authoritative `vision` / `speculative` /
+    `tools` / `reasoning` flags.
 - Fetches the previously deployed `hub-metadata.json` from GitHub Pages as a
   fallback cache on transient errors.
 - Status policy:
@@ -222,16 +261,20 @@ job summary without modifying the rolling issue.
 1. **Human submission (`/submit`, `SubmissionForm.svelte`)**: Validates against
    the shared schema (`src/lib/submission.ts`), supports multi-hardware/build
    entries, recipe autocomplete (`data/recipe-suggestions.json`), non-destructive
-   Hugging Face metadata hints (`src/lib/hf-hints.ts`), opt-in Astrolabe
-   summary/JSON paste parsing (`src/lib/astrolabe.ts`), live YAML preview, Copy
-   YAML fallback, and prefilled GitHub Issue creation.
+   Hugging Face metadata + sidecar (`flare-catalogue.json`, `astrolabe.json`)
+   hints (`src/lib/hf-hints.ts`, `src/lib/export-metadata.ts`),
+   `flare inspect --json` paste parsing (`src/lib/flare-inspect.ts`), opt-in
+   Astrolabe summary/JSON paste parsing (`src/lib/astrolabe.ts`), optional
+   `kld_origin` attribution, live YAML preview, Copy YAML fallback, and
+   prefilled GitHub Issue creation.
 2. **Agent / API & Local MCP submission**:
    - **Local stdio MCP server (`src/lib/mcp.ts`, `scripts/mcp-server.ts`)**:
      Zero-dependency JSON-RPC 2.0 MCP server (`npm run --silent mcp`) exposing
-     `search_cores`, `list_releases`, `parse_astrolabe`, `validate_submission`,
-     and `submit_core` (with `dryRun` support and contributor-owned
-     `GITHUB_TOKEN`/`GH_TOKEN`/`gh auth token` authentication). Loads local
-     `cores/` when inside a checkout or fetches `/catalogue.json` remotely.
+     `search_cores`, `list_releases`, `parse_astrolabe`, `inspect_hf_repo`,
+     `validate_submission`, and `submit_core` (with `dryRun` support and
+     contributor-owned `GITHUB_TOKEN`/`GH_TOKEN`/`gh auth token`
+     authentication). Loads local `cores/` when inside a checkout or fetches
+     `/catalogue.json` remotely.
    - **Direct GitHub API**: Agents read `/llms.txt` and
      `/schema/submission.schema.json` and open a GitHub Issue containing the
      JSON payload between `<!-- hyperflare-submission-start -->` and

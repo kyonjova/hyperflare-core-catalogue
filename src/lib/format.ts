@@ -161,6 +161,22 @@ export function formatKld(kld: number): string {
     .replace(/\.0+$/, "");
 }
 
+const GIB = 1024 ** 3;
+
+export function bytesToGiB(bytes: number): number {
+  return bytes / GIB;
+}
+
+export function formatGiB(bytes: number): string {
+  const gib = bytes / GIB;
+  if (gib >= 100) return `${Math.round(gib)} GiB`;
+  if (gib >= 10) return `${gib.toFixed(1).replace(/\.0$/, "")} GiB`;
+  if (gib >= 0.1) return `${gib.toFixed(2).replace(/\.?0+$/, "")} GiB`;
+  const mib = bytes / (1024 ** 2);
+  if (mib >= 1) return `${Math.round(mib)} MiB`;
+  return "<1 MiB";
+}
+
 export function getAlertHealth(hub: HubRepoMetadata | undefined): AlertHealthStatus | null {
   if (!hub) return null;
   if (hub.health === "missing") return "missing";

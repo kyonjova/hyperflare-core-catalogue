@@ -8,6 +8,7 @@ import {
   type LineageFilter,
   type SortMode,
 } from "./filter.js";
+import { GUIDED_RIG_PRESET_IDS } from "./recommend.js";
 import {
   ALLOWED_HOSTS,
   HARDWARE_MAP,
@@ -20,10 +21,14 @@ import {
   type TechniqueId,
 } from "./vocab.js";
 
-export type ViewMode = "models" | "cards" | "table";
+export type CatalogMode = "explorer" | "guided";
+export type ViewMode = "models" | "cards" | "table" | "chart";
 export type PageSize = 18 | 36 | "all";
 
 export interface CatalogueViewState {
+  mode: CatalogMode;
+  /** Optional Guided Mode rig preset ID (e.g. "1x-rtx5090", "1x-pro6000") or "custom" */
+  rig?: string | null;
   filters: FilterState;
   sort: SortMode;
   view: ViewMode;
@@ -47,7 +52,13 @@ const VALID_SORT_MODES = new Set<string>([
   "likes",
   "name",
 ] satisfies readonly SortMode[]);
-const VALID_VIEW_MODES = new Set<string>(["models", "cards", "table"] satisfies readonly ViewMode[]);
+const VALID_CATALOG_MODES = new Set<string>(["explorer", "guided"] satisfies readonly CatalogMode[]);
+const VALID_VIEW_MODES = new Set<string>([
+  "models",
+  "cards",
+  "table",
+  "chart",
+] satisfies readonly ViewMode[]);
 
 const POSITIVE_INT_RE = /^\d+$/;
 const POSITIVE_DECIMAL_RE = /^(?:\d+\.?\d*|\.\d+)$/;
@@ -75,6 +86,7 @@ export function createDefaultFilterState(): FilterState {
 
 export function createDefaultViewState(): CatalogueViewState {
   return {
+    mode: "explorer",
     filters: createDefaultFilterState(),
     sort: "newest",
     view: "models",
@@ -197,6 +209,16 @@ export function parseUrlState(search: string): CatalogueViewState {
       .filter((item) => VALID_HOSTS.has(item)),
   );
 
+  const rawMode = params.get("mode");
+  const mode: CatalogMode =
+    rawMode !== null && VALID_CATALOG_MODES.has(rawMode)
+      ? (rawMode as CatalogMode)
+      : DEFAULT_VIEW_STATE.mode;
+
+  const rawRig = params.get("rig")?.trim() ?? "";
+  const rig: string | undefined =
+    rawRig === "custom" || GUIDED_RIG_PRESET_IDS.has(rawRig) ? rawRig : undefined;
+
   const rawSort = params.get("sort");
   const sort: SortMode =
     rawSort !== null && VALID_SORT_MODES.has(rawSort)
@@ -219,6 +241,8 @@ export function parseUrlState(search: string): CatalogueViewState {
   const compare = readRawList(params, "compare").slice(0, MAX_COMPARE_CORES);
 
   return {
+    mode,
+    ...(rig !== undefined ? { rig } : {}),
     filters: {
       query,
       type,
@@ -260,6 +284,16 @@ function setListParam(params: URLSearchParams, key: string, values: readonly str
 export function serializeUrlState(state: CatalogueViewState): string {
   const params = new URLSearchParams();
   const { filters } = state;
+
+  if (state.mode !== DEFAULT_VIEW_STATE.mode && VALID_CATALOG_MODES.has(state.mode)) {
+    params.set("mode", state.mode);
+  }
+  if (
+    state.rig &&
+    (state.rig === "custom" || GUIDED_RIG_PRESET_IDS.has(state.rig))
+  ) {
+    params.set("rig", state.rig);
+  }
 
   const query = filters.query.trim();
   if (query.length > 0) {

@@ -13,6 +13,7 @@ import {
   ALLOWED_HOSTS,
   COMPONENT_SCOPE_IDS,
   HARDWARE_LIST,
+  KLD_ORIGINS,
   METRICS_SOURCES,
   PRECISION_METHODS,
   RELEASE_TYPES,
@@ -35,6 +36,12 @@ export const GET: APIRoute = ({ site }) => {
       decode_peak_concurrency: { type: "integer", minimum: 1 },
       prefill_tps: { type: "number", exclusiveMinimum: 0 },
       kld: { type: "number", minimum: 0 },
+      kld_origin: {
+        type: "string",
+        enum: [...KLD_ORIGINS],
+        description:
+          'Provenance of `kld`: "measured" (measured directly on the Flare core) or "upstream" (inherited from the source quantized checkpoint). Requires `kld`.',
+      },
       context_tokens: { type: "integer", minimum: 1 },
       kv_cache_tokens: { type: "integer", minimum: 1 },
       source: { type: "string", enum: [...METRICS_SOURCES] },
@@ -55,6 +62,7 @@ export const GET: APIRoute = ({ site }) => {
     ],
     dependentRequired: {
       decode_peak_concurrency: ["decode_peak_tps"],
+      kld_origin: ["kld"],
     },
   };
 

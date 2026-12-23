@@ -5,7 +5,9 @@
   import CoreTable from "./CoreTable.svelte";
   import DetailDrawer from "./DetailDrawer.svelte";
   import FilterSidebar from "./FilterSidebar.svelte";
+  import GuidedView from "./GuidedView.svelte";
   import ModelCard from "./ModelCard.svelte";
+  import ParetoChart from "./ParetoChart.svelte";
   import { getCoreDisplayName, MAX_COMPARE_CORES } from "../lib/compare.js";
   import {
     CAPABILITY_LABELS,
@@ -36,12 +38,17 @@
     type HardwarePreset,
     type SavedFilterView,
   } from "../lib/presets.js";
+  import {
+    type CuratedRecommendationPick,
+    type GuidedTaskId,
+  } from "../lib/recommend.js";
   import type { CatalogueData, NormalizedCore } from "../lib/types.js";
   import {
     createDefaultFilterState,
     createDefaultViewState,
     parseUrlState,
     serializeUrlState,
+    type CatalogMode,
     type CatalogueViewState,
     type PageSize,
     type ViewMode,
@@ -51,11 +58,13 @@
     PRECISION_LABELS,
     RELEASE_TYPE_LABELS,
     TECHNIQUE_LABELS,
+    type HardwareId,
     type ReleaseType,
   } from "../lib/vocab.js";
 
   interface Props {
     catalogue: CatalogueData;
+    curatedPicks?: readonly CuratedRecommendationPick[];
     basePath: string;
     contributingUrl?: string;
   }
@@ -65,6 +74,7 @@
 
   let {
     catalogue,
+    curatedPicks = [],
     basePath,
     contributingUrl = DEFAULT_CONTRIBUTING_URL,
   }: Props = $props();
@@ -572,9 +582,105 @@
     );
   }
 
+  function handleModeChange(nextMode: CatalogMode): void {
+    if (viewState.mode === nextMode) return;
+    mobileFiltersOpen = false;
+    updateViewState({ ...viewState, mode: nextMode, page: 1 }, "push");
+  }
+
+  const guidedTask = $derived.by<GuidedTaskId>(() => {
+    if (viewState.filters.capabilities.includes("vision")) return "vision";
+    if (viewState.filters.type !== "all") return viewState.filters.type;
+    return "all";
+  });
+
+  function handleGuidedSelection(patch: {
+    rig?: string | null;
+    hardware?: HardwareId | null;
+    tp?: number | null;
+    task?: GuidedTaskId;
+    releaseId?: string | null;
+    resetAll?: boolean;
+  }): void {
+    // Build from a clean guided filter slice so stale Explorer-only filters never linger hidden in URL
+    const base = createDefaultFilterState();
+    const nextFilters: FilterState = patch.resetAll
+      ? base
+      : {
+          ...base,
+          hardware: viewState.filters.hardware.slice(0, 1),
+          tp: viewState.filters.tp.slice(0, 1),
+          type: viewState.filters.type,
+          capabilities: viewState.filters.capabilities.includes("vision") ? ["vision"] : [],
+          release: viewState.filters.release.slice(0, 1),
+        };
+    if (patch.hardware !== undefined) {
+      nextFilters.hardware = patch.hardware ? [patch.hardware] : [];
+    }
+    if (patch.tp !== undefined) {
+      nextFilters.tp = patch.tp !== null ? [patch.tp] : [];
+    }
+    if (patch.task !== undefined) {
+      if (patch.task === "vision") {
+        nextFilters.type = "all";
+        nextFilters.capabilities = ["vision"];
+      } else if (patch.task === "all") {
+        nextFilters.type = "all";
+        nextFilters.capabilities = [];
+      } else {
+        nextFilters.type = patch.task;
+        nextFilters.capabilities = [];
+      }
+    }
+    if (patch.releaseId !== undefined) {
+      nextFilters.release = patch.releaseId ? [patch.releaseId] : [];
+      nextFilters.variant = [];
+    }
+    const nextRig = patch.resetAll
+      ? undefined
+      : patch.rig !== undefined
+        ? patch.rig || undefined
+        : viewState.rig;
+    updateViewState(
+      {
+        ...viewState,
+        ...(nextRig ? { rig: nextRig } : { rig: undefined }),
+        filters: nextFilters,
+        page: 1,
+      },
+      "push",
+    );
+  }
+
+  function handleExploreAllFromGuided(): void {
+    // Carry only the active Guided filters into Explorer so result counts match cleanly
+    const guidedFilters: FilterState = {
+      ...createDefaultFilterState(),
+      hardware: viewState.filters.hardware.slice(0, 1),
+      tp: viewState.filters.tp.slice(0, 1),
+      type: viewState.filters.type,
+      capabilities: viewState.filters.capabilities.includes("vision") ? ["vision"] : [],
+      release: viewState.filters.release.slice(0, 1),
+    };
+    updateViewState(
+      {
+        ...viewState,
+        mode: "explorer",
+        filters: guidedFilters,
+        view: guidedFilters.release.length > 0 ? "cards" : "models",
+        page: 1,
+      },
+      "push",
+    );
+  }
+
   function handleViewChange(nextView: ViewMode): void {
     if (viewState.view === nextView) return;
-    const resetPage = viewState.view === "models" || nextView === "models";
+    const resetPage =
+      viewState.view === "models" ||
+      nextView === "models" ||
+      viewState.view === "chart" ||
+      nextView === "chart";
     updateViewState(
       {
         ...viewState,
@@ -956,6 +1062,46 @@
   {/if}
 {/snippet}
 
+<!-- Top Mode Switcher (Guided vs Explorer) -->
+<div class="catalog-mode-bar" role="group" aria-label="Catalogue experience mode">
+  <button
+    type="button"
+    aria-pressed={viewState.mode === "explorer"}
+    class={["catalog-mode-tab", viewState.mode === "explorer" && "is-active"]}
+    onclick={() => handleModeChange("explorer")}
+  >
+    <span>Explorer</span>
+    <span class="catalog-mode-sub">Full filters, diff &amp; charts</span>
+  </button>
+  <button
+    type="button"
+    aria-pressed={viewState.mode === "guided"}
+    class={["catalog-mode-tab", viewState.mode === "guided" && "is-active"]}
+    onclick={() => handleModeChange("guided")}
+  >
+    <span>Guided Picker</span>
+    <span class="catalog-mode-sub">Rig + task recommendations</span>
+  </button>
+</div>
+
+{#if viewState.mode === "guided"}
+  <h1 class="sr-only">Hyperflare Core Catalogue — Guided Picker</h1>
+  <GuidedView
+    cores={catalogue.cores}
+    {curatedPicks}
+    selectedRigId={viewState.rig ?? null}
+    selectedHardware={viewState.filters.hardware[0] ?? null}
+    selectedTp={viewState.filters.tp[0] ?? null}
+    selectedTask={guidedTask}
+    selectedReleaseId={viewState.filters.release[0] ?? null}
+    {comparedIds}
+    {compareLimitReached}
+    onUpdateSelection={handleGuidedSelection}
+    onSelectCore={(c) => (selectedCore = c)}
+    onToggleCompare={handleToggleCompare}
+    onExploreAll={handleExploreAllFromGuided}
+  />
+{:else}
 <div class="catalogue-layout">
   <!-- Sticky desktop sidebar -->
   <div class="sidebar-column">
@@ -1259,12 +1405,22 @@
           >
             <span>Table</span>
           </button>
+          <button
+            type="button"
+            class={["view-toggle-btn", viewState.view === "chart" && "is-active"]}
+            aria-pressed={viewState.view === "chart"}
+            onclick={() => handleViewChange("chart")}
+          >
+            <span>Chart</span>
+          </button>
         </div>
       </div>
     </div>
 
     <!-- Top pagination -->
-    {@render paginationBar("top")}
+    {#if viewState.view !== "chart"}
+      {@render paginationBar("top")}
+    {/if}
 
     <!-- Results grid, table, or empty state -->
     {#if sorted.length === 0}
@@ -1357,6 +1513,16 @@
           {/each}
         </div>
       {/if}
+    {:else if viewState.view === "chart"}
+      <ParetoChart
+        cores={sorted}
+        onSelectCore={(c) => (selectedCore = c)}
+        {comparedIds}
+        {compareLimitReached}
+        onToggleCompare={handleToggleCompare}
+        basePath={normalizedBasePath}
+        singleReleaseContext={viewState.filters.release.length === 1}
+      />
     {:else}
       <CoreTable
         cores={pagedCores}
@@ -1368,9 +1534,12 @@
     {/if}
 
     <!-- Bottom pagination -->
-    {@render paginationBar("bottom")}
+    {#if viewState.view !== "chart"}
+      {@render paginationBar("bottom")}
+    {/if}
   </section>
 </div>
+{/if}
 
 <!-- Mobile filter slide-over drawer -->
 {#if mobileFiltersOpen}

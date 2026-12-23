@@ -3,6 +3,7 @@
   import {
     buildFlareDownloadCommand,
     copyToClipboard,
+    formatGiB,
     formatHostLabel,
     formatKld,
     formatLicenseLabel,
@@ -15,8 +16,12 @@
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import {
     COMPONENT_SCOPE_LABELS,
+    KLD_ORIGIN_LABELS,
+    METRIC_HINTS,
+    PRECISION_HINTS,
     PRECISION_LABELS,
     RELEASE_TYPE_LABELS,
+    TECHNIQUE_HINTS,
     TECHNIQUE_LABELS,
   } from "../lib/vocab.js";
 
@@ -280,6 +285,27 @@
               </div>
             {/if}
 
+            {#if core.hub?.staticVramBytes !== undefined}
+              <div class="drawer-kv" title={METRIC_HINTS.static_vram}>
+                <span class="drawer-kv-label">Static VRAM / GPU</span>
+                <span class="drawer-kv-value mono">
+                  {formatGiB(core.hub.staticVramBytes)}{#if core.hub.hasDevicePool} · RAM offload{/if}
+                </span>
+              </div>
+            {:else if core.hub?.hasDevicePool}
+              <div class="drawer-kv">
+                <span class="drawer-kv-label">Memory Mode</span>
+                <span class="drawer-kv-value">Host RAM Offload</span>
+              </div>
+            {/if}
+
+            {#if core.hub?.packageBytes !== undefined}
+              <div class="drawer-kv" title={METRIC_HINTS.package_size}>
+                <span class="drawer-kv-label">Package Disk Size</span>
+                <span class="drawer-kv-value mono">{formatGiB(core.hub.packageBytes)}</span>
+              </div>
+            {/if}
+
             {#if core.hub?.license}
               <div class="drawer-kv">
                 <span class="drawer-kv-label">License</span>
@@ -300,11 +326,14 @@
             <div class="drawer-kv">
               <span class="drawer-kv-label">Primary Method</span>
               <div class="drawer-kv-value">
-                <span class="badge badge-quant">{PRECISION_LABELS[core.quant.method]}</span>
+                <span class="badge badge-quant" title={PRECISION_HINTS[core.quant.method]}>
+                  {PRECISION_LABELS[core.quant.method]}
+                </span>
               </div>
+              <span class="drawer-footnote">{PRECISION_HINTS[core.quant.method]}</span>
             </div>
 
-            <div class="drawer-kv">
+            <div class="drawer-kv" title={METRIC_HINTS.bpw}>
               <span class="drawer-kv-label">Bits per Weight (BPW)</span>
               <span class="drawer-kv-value mono">
                 {#if core.quant.bpw !== undefined}
@@ -322,7 +351,9 @@
               <div class="drawer-kv-value">
                 <div class="table-badge-row">
                   {#each core.techniques as tech (tech)}
-                    <span class="badge badge-technique">{TECHNIQUE_LABELS[tech]}</span>
+                    <span class="badge badge-technique" title={TECHNIQUE_HINTS[tech]}>
+                      {TECHNIQUE_LABELS[tech]}
+                    </span>
                   {/each}
                 </div>
               </div>
@@ -397,10 +428,15 @@
                 {/if}
 
                 {#if core.metrics.kld !== undefined}
-                  <div class="drawer-kv">
+                  <div class="drawer-kv" title={METRIC_HINTS.kld}>
                     <span class="drawer-kv-label">KLD</span>
                     <span class="drawer-kv-value mono">
                       {formatKld(core.metrics.kld)}
+                      {#if core.metrics.kld_origin}
+                        <span class="kld-origin-tag" title={KLD_ORIGIN_LABELS[core.metrics.kld_origin]}>
+                          {core.metrics.kld_origin}
+                        </span>
+                      {/if}
                     </span>
                   </div>
                 {/if}

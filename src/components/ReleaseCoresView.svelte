@@ -2,7 +2,9 @@
   import CompareModal from "./CompareModal.svelte";
   import CoreCard from "./CoreCard.svelte";
   import DetailDrawer from "./DetailDrawer.svelte";
+  import ParetoChart from "./ParetoChart.svelte";
   import { getCoreDisplayName, MAX_COMPARE_CORES } from "../lib/compare.js";
+  import { pickBestDefaultPreset } from "../lib/pareto.js";
   import type { NormalizedCore } from "../lib/types.js";
   import { HARDWARE_LIST, type HardwareId } from "../lib/vocab.js";
 
@@ -19,6 +21,7 @@
   let selectedCore = $state<NormalizedCore | null>(null);
   let compareIds = $state<string[]>([]);
   let compareModalOpen = $state(false);
+  let showPareto = $state(true);
 
   const hardwareOptions = $derived.by(() => {
     const present = new Set(cores.map((c) => c.hardware));
@@ -79,6 +82,7 @@
   const showCompareTray = $derived(
     comparedCores.length > 0 && !compareModalOpen && !selectedCore,
   );
+  const canShowPareto = $derived(pickBestDefaultPreset(filteredCores).plottedCount >= 2);
 </script>
 
 <section
@@ -135,16 +139,40 @@
         {/if}
       </div>
 
-      {#if filteredCores.length >= 2 && filteredCores.length <= MAX_COMPARE_CORES}
-        <button
-          type="button"
-          class="btn btn-sm btn-compare-quick"
-          onclick={handleCompareAllVisible}
-        >
-          Diff all {filteredCores.length}
-        </button>
-      {/if}
+      <div class="release-right-controls">
+        {#if canShowPareto}
+          <button
+            type="button"
+            class={["card-text-action", showPareto && "is-strong"]}
+            aria-pressed={showPareto}
+            onclick={() => (showPareto = !showPareto)}
+          >
+            {showPareto ? "Hide Pareto chart" : "Show Pareto chart"}
+          </button>
+        {/if}
+        {#if filteredCores.length >= 2 && filteredCores.length <= MAX_COMPARE_CORES}
+          <button
+            type="button"
+            class="btn btn-sm btn-compare-quick"
+            onclick={handleCompareAllVisible}
+          >
+            Diff all {filteredCores.length}
+          </button>
+        {/if}
+      </div>
     </div>
+  {/if}
+
+  {#if canShowPareto && showPareto}
+    <ParetoChart
+      cores={filteredCores}
+      onSelectCore={(c) => (selectedCore = c)}
+      comparedIds={comparedIdSet}
+      {compareLimitReached}
+      onToggleCompare={handleToggleCompare}
+      {basePath}
+      singleReleaseContext={true}
+    />
   {/if}
 
   {#if filteredCores.length === 0}
@@ -282,5 +310,11 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
+  }
+
+  .release-right-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
   }
 </style>
