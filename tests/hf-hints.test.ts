@@ -110,7 +110,7 @@ flare run foo/bar --quant mxfp4 --qad --qat
     expect(matchReleaseByBaseModels(["unknown/model"], sampleReleases)).toBeNull();
   });
 
-  it("rejects non-Hugging Face URLs without issuing any network call", async () => {
+  it("rejects non-Hugging Face URLs (including ModelScope) without issuing any network call", async () => {
     let called = false;
     const mockFetch: typeof fetch = async () => {
       called = true;
@@ -120,6 +120,14 @@ flare run foo/bar --quant mxfp4 --qad --qat
     const result = await fetchHuggingFaceCoreHints("https://example.com/a/b", mockFetch);
     expect(called).toBe(false);
     expect(result.status).toBe("error");
+
+    const msResult = await fetchHuggingFaceCoreHints(
+      "https://modelscope.cn/models/Qwen/Qwen3-FLARE",
+      mockFetch,
+    );
+    expect(called).toBe(false);
+    expect(msResult.status).toBe("error");
+    expect(msResult.statusMessage).toContain("ModelScope");
   });
 
   it("fetches model metadata, refs, deployments, and README hints end-to-end", async () => {

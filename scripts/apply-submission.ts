@@ -246,7 +246,7 @@ function buildPrMetadata(
     ...coreLines,
     "",
     "### Maintainer Review",
-    "- Verify the Hugging Face link(s), target GPU die, TP sizes, quantization recipe, and `CONTRIBUTING.md` checklist before merging.",
+    "- Verify the core link(s), target GPU die, TP sizes, quantization recipe, and `CONTRIBUTING.md` checklist before merging.",
   ].join("\n");
 
   return { branchName, commitMessage, prTitle, prBody };

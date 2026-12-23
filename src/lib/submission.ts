@@ -1379,9 +1379,59 @@ function parseMetricsObjectShape(
   return { ok: true, value: parsedMetrics };
 }
 
+const ALLOWED_ADD_CORES_ROOT_KEYS = new Set([
+  "schemaVersion",
+  "mode",
+  "release",
+  "variant",
+  "cores",
+]);
+const ALLOWED_UPDATE_METRICS_ROOT_KEYS = new Set([
+  "schemaVersion",
+  "mode",
+  "releaseId",
+  "coreId",
+  "metrics",
+]);
+const ALLOWED_EXISTING_RELEASE_KEYS = new Set(["mode", "releaseId"]);
+const ALLOWED_NEW_RELEASE_KEYS = new Set([
+  "mode",
+  "name",
+  "company",
+  "family",
+  "type",
+  "base_model",
+]);
+const ALLOWED_BASE_VARIANT_KEYS = new Set(["mode"]);
+const ALLOWED_EXISTING_VARIANT_KEYS = new Set(["mode", "variantId"]);
+const ALLOWED_NEW_VARIANT_KEYS = new Set(["mode", "id", "name", "base_model"]);
+const ALLOWED_SUBMISSION_CORE_KEYS = new Set([
+  "url",
+  "hardware",
+  "build",
+  "tp",
+  "quant",
+  "techniques",
+  "metrics",
+  "notes",
+]);
+const ALLOWED_QUANT_KEYS = new Set(["method", "bpw", "components", "details"]);
+const ALLOWED_QUANT_COMPONENT_KEYS = new Set(["scope", "method", "bpw"]);
+
+function findUnknownKey(obj: Record<string, unknown>, allowed: ReadonlySet<string>): string | null {
+  for (const key of Object.keys(obj)) {
+    if (!allowed.has(key)) return key;
+  }
+  return null;
+}
+
 function parseCoreShape(raw: unknown, idx: number): { ok: true; value: SubmissionCoreInput } | { ok: false; error: string } {
   if (!isPlainRecord(raw)) {
     return { ok: false, error: `cores[${idx}] must be an object` };
+  }
+  const unknownCoreKey = findUnknownKey(raw, ALLOWED_SUBMISSION_CORE_KEYS);
+  if (unknownCoreKey !== null) {
+    return { ok: false, error: `cores[${idx}] contains unknown property "${unknownCoreKey}"` };
   }
   if (typeof raw.url !== "string") {
     return { ok: false, error: `cores[${idx}].url must be a string` };
@@ -1406,6 +1456,13 @@ function parseCoreShape(raw: unknown, idx: number): { ok: true; value: Submissio
   if (!isPlainRecord(raw.quant)) {
     return { ok: false, error: `cores[${idx}].quant must be an object` };
   }
+  const unknownQuantKey = findUnknownKey(raw.quant, ALLOWED_QUANT_KEYS);
+  if (unknownQuantKey !== null) {
+    return {
+      ok: false,
+      error: `cores[${idx}].quant contains unknown property "${unknownQuantKey}"`,
+    };
+  }
   if (typeof raw.quant.method !== "string") {
     return { ok: false, error: `cores[${idx}].quant.method must be a string` };
   }
@@ -1429,6 +1486,13 @@ function parseCoreShape(raw: unknown, idx: number): { ok: true; value: Submissio
       const comp = raw.quant.components[cIdx];
       if (!isPlainRecord(comp)) {
         return { ok: false, error: `cores[${idx}].quant.components[${cIdx}] must be an object` };
+      }
+      const unknownCompKey = findUnknownKey(comp, ALLOWED_QUANT_COMPONENT_KEYS);
+      if (unknownCompKey !== null) {
+        return {
+          ok: false,
+          error: `cores[${idx}].quant.components[${cIdx}] contains unknown property "${unknownCompKey}"`,
+        };
       }
       if (typeof comp.scope !== "string" || typeof comp.method !== "string") {
         return {
@@ -1505,6 +1569,168 @@ function parseCoreShape(raw: unknown, idx: number): { ok: true; value: Submissio
   };
 
   return { ok: true, value: core };
+}
+
+export function parseAnySubmissionPayloadObject(
+  parsed: unknown,
+): ExtractAnySubmissionResult {
+  if (hasForbiddenKeys(parsed)) {
+    return { ok: false, error: "Submission payload contains forbidden property names" };
+  }
+
+  if (!isPlainRecord(parsed)) {
+    return { ok: false, error: "Submission payload must be a JSON object" };
+  }
+
+  if (parsed.schemaVersion !== 1) {
+    return { ok: false, error: `Unsupported schemaVersion: ${String(parsed.schemaVersion)} (expected 1)` };
+  }
+
+  if (parsed.mode === "update_metrics") {
+    const unknownKey = findUnknownKey(parsed, ALLOWED_UPDATE_METRICS_ROOT_KEYS);
+    if (unknownKey !== null) {
+      return { ok: false, error: `Metrics update payload contains unknown property "${unknownKey}"` };
+    }
+    if (typeof parsed.releaseId !== "string" || !parsed.releaseId.trim()) {
+      return { ok: false, error: "`releaseId` must be a non-empty string" };
+    }
+    if (typeof parsed.coreId !== "string" || !parsed.coreId.trim()) {
+      return { ok: false, error: "`coreId` must be a non-empty string" };
+    }
+    const metricsRes = parseMetricsObjectShape(parsed.metrics, "metrics");
+    if (!metricsRes.ok) return metricsRes;
+    return {
+      ok: true,
+      payload: {
+        schemaVersion: 1,
+        mode: "update_metrics",
+        releaseId: parsed.releaseId.trim(),
+        coreId: parsed.coreId.trim().toLowerCase(),
+        metrics: metricsRes.value,
+      },
+    };
+  }
+
+  if (parsed.mode !== undefined && parsed.mode !== "add_cores") {
+    return { ok: false, error: `Unsupported submission mode: ${String(parsed.mode)}` };
+  }
+
+  const unknownRootKey = findUnknownKey(parsed, ALLOWED_ADD_CORES_ROOT_KEYS);
+  if (unknownRootKey !== null) {
+    return { ok: false, error: `Submission payload contains unknown property "${unknownRootKey}"` };
+  }
+
+  if (!isPlainRecord(parsed.release)) {
+    return { ok: false, error: "Submission `release` must be an object" };
+  }
+
+  let release: SubmissionReleaseInput;
+  if (parsed.release.mode === "existing") {
+    const unknownRelKey = findUnknownKey(parsed.release, ALLOWED_EXISTING_RELEASE_KEYS);
+    if (unknownRelKey !== null) {
+      return { ok: false, error: `\`release\` contains unknown property "${unknownRelKey}"` };
+    }
+    if (typeof parsed.release.releaseId !== "string") {
+      return { ok: false, error: "`release.releaseId` must be a string" };
+    }
+    release = { mode: "existing", releaseId: parsed.release.releaseId.trim() };
+  } else if (parsed.release.mode === "new") {
+    const unknownRelKey = findUnknownKey(parsed.release, ALLOWED_NEW_RELEASE_KEYS);
+    if (unknownRelKey !== null) {
+      return { ok: false, error: `\`release\` contains unknown property "${unknownRelKey}"` };
+    }
+    if (
+      typeof parsed.release.name !== "string" ||
+      typeof parsed.release.company !== "string" ||
+      typeof parsed.release.family !== "string" ||
+      typeof parsed.release.type !== "string" ||
+      typeof parsed.release.base_model !== "string"
+    ) {
+      return {
+        ok: false,
+        error: "New release requires string fields: name, company, family, type, base_model",
+      };
+    }
+    release = {
+      mode: "new",
+      name: parsed.release.name.trim(),
+      company: parsed.release.company.trim(),
+      family: parsed.release.family.trim(),
+      type: parsed.release.type as ReleaseType,
+      base_model: parsed.release.base_model.trim(),
+    };
+  } else {
+    return { ok: false, error: "`release.mode` must be 'existing' or 'new'" };
+  }
+
+  if (!isPlainRecord(parsed.variant)) {
+    return { ok: false, error: "Submission `variant` must be an object" };
+  }
+
+  let variant: SubmissionVariantInput;
+  if (parsed.variant.mode === "base") {
+    const unknownVarKey = findUnknownKey(parsed.variant, ALLOWED_BASE_VARIANT_KEYS);
+    if (unknownVarKey !== null) {
+      return { ok: false, error: `\`variant\` contains unknown property "${unknownVarKey}"` };
+    }
+    variant = { mode: "base" };
+  } else if (parsed.variant.mode === "existing") {
+    const unknownVarKey = findUnknownKey(parsed.variant, ALLOWED_EXISTING_VARIANT_KEYS);
+    if (unknownVarKey !== null) {
+      return { ok: false, error: `\`variant\` contains unknown property "${unknownVarKey}"` };
+    }
+    if (typeof parsed.variant.variantId !== "string") {
+      return { ok: false, error: "`variant.variantId` must be a string" };
+    }
+    variant = { mode: "existing", variantId: parsed.variant.variantId.trim() };
+  } else if (parsed.variant.mode === "new") {
+    const unknownVarKey = findUnknownKey(parsed.variant, ALLOWED_NEW_VARIANT_KEYS);
+    if (unknownVarKey !== null) {
+      return { ok: false, error: `\`variant\` contains unknown property "${unknownVarKey}"` };
+    }
+    if (typeof parsed.variant.id !== "string" || typeof parsed.variant.name !== "string") {
+      return { ok: false, error: "New variant requires string fields: id, name" };
+    }
+    if (parsed.variant.base_model !== undefined && typeof parsed.variant.base_model !== "string") {
+      return { ok: false, error: "`variant.base_model` must be a string when present" };
+    }
+    const baseModel = trimOptional(parsed.variant.base_model);
+    variant = {
+      mode: "new",
+      id: parsed.variant.id.trim(),
+      name: parsed.variant.name.trim(),
+      ...(baseModel !== undefined ? { base_model: baseModel } : {}),
+    };
+  } else {
+    return { ok: false, error: "`variant.mode` must be 'base', 'existing', or 'new'" };
+  }
+
+  if (!Array.isArray(parsed.cores) || parsed.cores.length === 0) {
+    return { ok: false, error: "Submission `cores` must be a non-empty array" };
+  }
+  if (parsed.cores.length > MAX_CORES_PER_SUBMISSION) {
+    return {
+      ok: false,
+      error: `Submission cannot exceed ${MAX_CORES_PER_SUBMISSION} core entries (got ${parsed.cores.length})`,
+    };
+  }
+
+  const cores: SubmissionCoreInput[] = [];
+  for (let i = 0; i < parsed.cores.length; i++) {
+    const coreRes = parseCoreShape(parsed.cores[i], i);
+    if (!coreRes.ok) return coreRes;
+    cores.push(coreRes.value);
+  }
+
+  return {
+    ok: true,
+    payload: {
+      schemaVersion: 1,
+      release,
+      variant,
+      cores,
+    },
+  };
 }
 
 export function extractAnySubmissionPayloadFromIssueBody(
@@ -1585,140 +1811,7 @@ export function extractAnySubmissionPayloadFromIssueBody(
     };
   }
 
-  if (hasForbiddenKeys(parsed)) {
-    return { ok: false, error: "Submission payload contains forbidden property names" };
-  }
-
-  if (!isPlainRecord(parsed)) {
-    return { ok: false, error: "Submission payload must be a JSON object" };
-  }
-
-  if (parsed.schemaVersion !== 1) {
-    return { ok: false, error: `Unsupported schemaVersion: ${String(parsed.schemaVersion)} (expected 1)` };
-  }
-
-  if (parsed.mode === "update_metrics") {
-    const allowedUpdateKeys = new Set(["schemaVersion", "mode", "releaseId", "coreId", "metrics"]);
-    for (const key of Object.keys(parsed)) {
-      if (!allowedUpdateKeys.has(key)) {
-        return { ok: false, error: `Metrics update payload contains unknown property "${key}"` };
-      }
-    }
-    if (typeof parsed.releaseId !== "string" || !parsed.releaseId.trim()) {
-      return { ok: false, error: "`releaseId` must be a non-empty string" };
-    }
-    if (typeof parsed.coreId !== "string" || !parsed.coreId.trim()) {
-      return { ok: false, error: "`coreId` must be a non-empty string" };
-    }
-    const metricsRes = parseMetricsObjectShape(parsed.metrics, "metrics");
-    if (!metricsRes.ok) return metricsRes;
-    return {
-      ok: true,
-      payload: {
-        schemaVersion: 1,
-        mode: "update_metrics",
-        releaseId: parsed.releaseId.trim(),
-        coreId: parsed.coreId.trim().toLowerCase(),
-        metrics: metricsRes.value,
-      },
-    };
-  }
-
-  if (parsed.mode !== undefined && parsed.mode !== "add_cores") {
-    return { ok: false, error: `Unsupported submission mode: ${String(parsed.mode)}` };
-  }
-
-  if (!isPlainRecord(parsed.release)) {
-    return { ok: false, error: "Submission `release` must be an object" };
-  }
-
-  let release: SubmissionReleaseInput;
-  if (parsed.release.mode === "existing") {
-    if (typeof parsed.release.releaseId !== "string") {
-      return { ok: false, error: "`release.releaseId` must be a string" };
-    }
-    release = { mode: "existing", releaseId: parsed.release.releaseId.trim() };
-  } else if (parsed.release.mode === "new") {
-    if (
-      typeof parsed.release.name !== "string" ||
-      typeof parsed.release.company !== "string" ||
-      typeof parsed.release.family !== "string" ||
-      typeof parsed.release.type !== "string" ||
-      typeof parsed.release.base_model !== "string"
-    ) {
-      return {
-        ok: false,
-        error: "New release requires string fields: name, company, family, type, base_model",
-      };
-    }
-    release = {
-      mode: "new",
-      name: parsed.release.name.trim(),
-      company: parsed.release.company.trim(),
-      family: parsed.release.family.trim(),
-      type: parsed.release.type as ReleaseType,
-      base_model: parsed.release.base_model.trim(),
-    };
-  } else {
-    return { ok: false, error: "`release.mode` must be 'existing' or 'new'" };
-  }
-
-  if (!isPlainRecord(parsed.variant)) {
-    return { ok: false, error: "Submission `variant` must be an object" };
-  }
-
-  let variant: SubmissionVariantInput;
-  if (parsed.variant.mode === "base") {
-    variant = { mode: "base" };
-  } else if (parsed.variant.mode === "existing") {
-    if (typeof parsed.variant.variantId !== "string") {
-      return { ok: false, error: "`variant.variantId` must be a string" };
-    }
-    variant = { mode: "existing", variantId: parsed.variant.variantId.trim() };
-  } else if (parsed.variant.mode === "new") {
-    if (typeof parsed.variant.id !== "string" || typeof parsed.variant.name !== "string") {
-      return { ok: false, error: "New variant requires string fields: id, name" };
-    }
-    if (parsed.variant.base_model !== undefined && typeof parsed.variant.base_model !== "string") {
-      return { ok: false, error: "`variant.base_model` must be a string when present" };
-    }
-    const baseModel = trimOptional(parsed.variant.base_model);
-    variant = {
-      mode: "new",
-      id: parsed.variant.id.trim(),
-      name: parsed.variant.name.trim(),
-      ...(baseModel !== undefined ? { base_model: baseModel } : {}),
-    };
-  } else {
-    return { ok: false, error: "`variant.mode` must be 'base', 'existing', or 'new'" };
-  }
-
-  if (!Array.isArray(parsed.cores) || parsed.cores.length === 0) {
-    return { ok: false, error: "Submission `cores` must be a non-empty array" };
-  }
-  if (parsed.cores.length > MAX_CORES_PER_SUBMISSION) {
-    return {
-      ok: false,
-      error: `Submission cannot exceed ${MAX_CORES_PER_SUBMISSION} core entries (got ${parsed.cores.length})`,
-    };
-  }
-
-  const cores: SubmissionCoreInput[] = [];
-  for (let i = 0; i < parsed.cores.length; i++) {
-    const coreRes = parseCoreShape(parsed.cores[i], i);
-    if (!coreRes.ok) return coreRes;
-    cores.push(coreRes.value);
-  }
-
-  return {
-    ok: true,
-    payload: {
-      schemaVersion: 1,
-      release,
-      variant,
-      cores,
-    },
-  };
+  return parseAnySubmissionPayloadObject(parsed);
 }
 
 export function extractSubmissionPayloadFromIssueBody(body: string): ExtractSubmissionResult {

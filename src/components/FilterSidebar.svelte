@@ -14,7 +14,9 @@
   import BpwSlider, { type BpwChangePayload } from "./BpwSlider.svelte";
   import {
     CAPABILITIES,
+    formatComponentPrecisionLabel,
     getCoreCapabilities,
+    getCoreComponentPrecisions,
     type CapabilityId,
     type LineageFilter,
   } from "../lib/filter.js";
@@ -310,6 +312,32 @@
       .filter((item) => !hideZero || item.checked || item.count > 0);
   });
 
+  // 7b. Component-level precision overrides (collapsed by default; sorted by frequency desc then label asc)
+  const componentItems = $derived.by(() => {
+    const totals = new Map<string, number>();
+    for (const core of cores) {
+      for (const comp of getCoreComponentPrecisions(core)) {
+        totals.set(comp, (totals.get(comp) ?? 0) + 1);
+      }
+    }
+    for (const comp of filters.components) {
+      if (!totals.has(comp)) totals.set(comp, 0);
+    }
+    return Array.from(totals.keys())
+      .sort(
+        (a, b) =>
+          (totals.get(b) ?? 0) - (totals.get(a) ?? 0) ||
+          formatComponentPrecisionLabel(a).localeCompare(formatComponentPrecisionLabel(b)),
+      )
+      .map((key) => ({
+        key,
+        label: formatComponentPrecisionLabel(key),
+        checked: filters.components.includes(key),
+        count: facetCounts.components[key] ?? 0,
+      }))
+      .filter((item) => !hideZero || item.checked || item.count > 0);
+  });
+
   // 8. Techniques
   const techniqueItems = $derived(
     TECHNIQUES.map((tech) => ({
@@ -439,7 +467,14 @@
       .sort((a, b) => a.label.localeCompare(b.label));
   });
 
-  // 11. Host (auto-hidden when uniqueHosts.length <= 1)
+  // 11. Host (auto-hidden while only one host exists and no host filter is active)
+  const uniqueHostCount = $derived.by(() => {
+    const hosts = new Set<string>();
+    for (const core of cores) hosts.add(core.host);
+    for (const host of filters.host) hosts.add(host);
+    return hosts.size;
+  });
+
   const hostItems = $derived.by(() => {
     const hosts = new Set<string>();
     for (const core of cores) hosts.add(core.host);
@@ -902,6 +937,49 @@
     </details>
   {/if}
 
+  <!-- 7b. Component Precision (collapsed by default; auto-hidden when none present) -->
+  {#if componentItems.length > 0}
+    <details class="filter-group">
+      <summary class="filter-summary">
+        <span>Component Precision</span>
+        <span class="filter-summary-right">
+          {#if filters.components.length > 0}
+            <span class="filter-active-dot" aria-hidden="true"></span>
+          {/if}
+          {@render chevron()}
+        </span>
+      </summary>
+      <div class="filter-group-body">
+        <div class="filter-scroll-list">
+          {#each componentItems as comp (comp.key)}
+            <label
+              class={[
+                "filter-option",
+                comp.count === 0 && !comp.checked && "is-disabled",
+              ]}
+            >
+              <span class="filter-option-main">
+                <input
+                  type="checkbox"
+                  class="filter-checkbox"
+                  checked={comp.checked}
+                  onchange={() =>
+                    onChange({
+                      components: toggleString(filters.components, comp.key),
+                    })}
+                />
+                <span class="filter-option-text">
+                  <span class="filter-option-label">{comp.label}</span>
+                </span>
+              </span>
+              <span class="filter-count">{comp.count}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
+    </details>
+  {/if}
+
   <!-- 8. Techniques -->
   {#if techniqueItems.length > 0}
     <details class="filter-group" open>
@@ -1130,8 +1208,8 @@
     </div>
   </details>
 
-  <!-- 11. Host (auto-hidden while uniqueHosts.length <= 1) -->
-  {#if hostItems.length > 1}
+  <!-- 11. Host (auto-hidden while uniqueHostCount <= 1 and no host filter is active) -->
+  {#if (uniqueHostCount > 1 || filters.host.length > 0) && hostItems.length > 0}
     <details class="filter-group" open>
       <summary class="filter-summary">
         <span>Host</span>

@@ -2,6 +2,20 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [9.0.0] — 2026-12-23
+
+### Added
+- **Local stdio MCP server (`src/lib/mcp.ts`, `scripts/mcp-server.ts`, `npm run --silent mcp`)**:
+  - Zero-dependency JSON-RPC 2.0 MCP server (`2025-03-26` & `2024-11-05`) requiring no hosted infrastructure.
+  - Exposes 5 tools: `search_cores` (returns synthesized `flare download` commands and supports all catalogue filters including component precision), `list_releases` (including barebones skeletons), `parse_astrolabe`, `validate_submission`, and `submit_core` (with `dryRun: true` preview mode and contributor-owned `GITHUB_TOKEN`/`GH_TOKEN`/`gh auth token` authentication).
+  - Loads local `cores/` directly when run inside a repository checkout, or fetches published `catalogue.json` remotely via `--catalogue-url` / `CATALOGUE_URL`.
+- **ModelScope (`modelscope.cn`) host support**:
+  - Added `modelscope.cn` (`modelscope`) to `ALLOWED_HOSTS` in `src/lib/vocab.ts`, strict `/models/<owner>/<repo>[/files|/tree/<ref>|/blob/<ref>/<file>|/file/view/<ref>/<file>]` parsing in `src/lib/url.ts`, and unauthenticated ModelScope Hub API metadata & link-health fetching (`downloads`, `stars`, `lastModified`, `license`, `vision`/`speculative`) in `src/lib/hub.ts`.
+  - Added host-aware labels (`formatHostLabel` / `formatHostShortLabel`) across `CoreCard`, `CoreTable`, `DetailDrawer`, `CompareModal`, `RssPreview`, `/feed.xml`, `/models/<releaseId>/`, `/submit`, `/llms.txt`, and `/schema/submission.schema.json`.
+  - Gated `fetchHuggingFaceCoreHints` so ModelScope URLs never trigger Hugging Face API calls.
+- **Component-precision filter facet (`quant.components`)**:
+  - Added disjunctive `components` filtering (`scope:method`, e.g. `kv_cache:fp8`, `lm_head:bf12`, `mtp_head:nvfp4`) across `src/lib/filter.ts`, `src/lib/url-state.ts`, `src/lib/presets.ts`, `src/lib/loader.ts` (search indexing), `FilterSidebar.svelte` (collapsible **Component Precision** section), and `CatalogueApp.svelte` (active filter chips).
+
 ## [8.0.0] — 2026-12-23
 
 ### Added

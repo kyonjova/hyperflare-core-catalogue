@@ -1,4 +1,10 @@
-import { formatBpw, formatKld, formatTokens, formatTps } from "./format.js";
+import {
+  formatBpw,
+  formatHostLabel,
+  formatKld,
+  formatTokens,
+  formatTps,
+} from "./format.js";
 import type { NormalizedCore } from "./types.js";
 import { PRECISION_LABELS, RELEASE_TYPE_LABELS, TECHNIQUE_LABELS } from "./vocab.js";
 
@@ -83,7 +89,7 @@ export function buildCoreFeedSummary(core: NormalizedCore): string {
   if (core.notes) {
     parts.push(core.notes);
   }
-  parts.push(`Hugging Face: ${core.url}`);
+  parts.push(`${formatHostLabel(core.host)}: ${core.url}`);
   return parts.join(" ");
 }
 

@@ -12,20 +12,21 @@ src/lib/
   vocab.ts                      # Single source of truth for release types, hardware dies, precisions, component scopes, techniques, capabilities, hosts
   types.ts                      # Raw YAML and normalized catalogue types (incl. CoreMetrics & HubRepoMetadata)
   slug.ts                       # Slug validation & deterministic slugify (max 100 chars, dots -> hyphens)
-  url.ts                        # Strict HTTPS Hugging Face URL parsing & duplicate identity keys
+  url.ts                        # Strict HTTPS Hugging Face & ModelScope URL parsing & duplicate identity keys
   schema.ts                     # Per-file and cross-file validation rules (explicit key allowlists)
   loader.ts                     # YAML 1.2 loader (schema: "core", uniqueKeys: true) & CatalogueData compiler
-  filter.ts                     # Disjunctive faceting (incl. capabilities & license), tokenized AND search, BPW range, 5 sort modes
+  filter.ts                     # Disjunctive faceting (incl. component precision, capabilities & license), tokenized AND search, BPW range, 5 sort modes
   compare.ts                    # Pure side-by-side core diff engine (aligned components, metrics best/delta, key deltas)
-  url-state.ts                  # Shareable URL query-string state (view=models|cards|table, group=1, compare=..., capabilities, license)
+  url-state.ts                  # Shareable URL query-string state (view=models|cards|table, group=1, compare=..., components, capabilities, license)
   presets.ts                    # Quick hardware/rig presets & localStorage-backed saved filter views
   feed.ts                       # Pure RSS 2.0 XML builder & feed item selector shared by /feed.xml and /rss/
   hf-hints.ts                   # Non-destructive public HF metadata hint fetcher & parser for /submit (no command scraping)
-  format.ts                     # Shared display formatters (incl. license labels), clipboard helper, safe buildFlareDownloadCommand
+  format.ts                     # Shared display formatters (incl. license & host labels), clipboard helper, safe buildFlareDownloadCommand
   astrolabe.ts                  # Pure parser for Astrolabe Discord (y) summaries & AstrolabeReport JSON
   submission.ts                 # Submission validation, yaml v2 parseDocument AST merger, GitHub Issue codec
-  hub.ts                        # Unauthenticated HF API metadata (downloads, likes, license, vision/speculative) + /refs link-health fetcher
+  hub.ts                        # Unauthenticated HF & ModelScope API metadata (downloads, likes, license, vision/speculative) + link-health fetcher
   discover.ts                   # Trusted-publisher new-repo discovery & all-repo structural drift detector
+  mcp.ts                        # Pure JSON-RPC 2.0 local stdio MCP engine (search_cores, list_releases, parse_astrolabe, validate_submission, submit_core)
 src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm, ReleaseCoresView, RssPreview)
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
@@ -41,10 +42,11 @@ src/pages/
 scripts/
   validate.ts                   # Validates cores/**/*.yml, data/recipe-suggestions.json, and data/trusted-publishers.json
   build-data.ts                 # Emits dist/catalogue.json (merging public/hub-metadata.json if present)
-  fetch-hub-metadata.ts         # Unified HF metadata + link-health CLI (writes public/ or dist/hub-metadata.json)
+  fetch-hub-metadata.ts         # Unified Hugging Face & ModelScope metadata + link-health CLI (writes public/ or dist/hub-metadata.json)
   discover.ts                   # CLI for trusted-publisher discovery & drift check (npm run discover)
   check-changed-links.ts        # PR advisory link-health checker for changed cores
   apply-submission.ts           # Applies issue payload via YAML AST edit with symlink/path-traversal guards
+  mcp-server.ts                 # Zero-dependency local stdio MCP server CLI (npm run --silent mcp)
 tests/                          # Vitest unit tests & valid/invalid YAML fixtures
 docs/{architecture,TODO}.md     # Present-state technical architecture & open backlog
 CHANGELOG.md                    # Chronological release history
@@ -56,7 +58,7 @@ CHANGELOG.md                    # Chronological release history
 ## Non-Negotiable Invariants
 
 1. **Single source of truth for vocabularies (`src/lib/vocab.ts`)**:
-   - Adding a new release type (`RELEASE_TYPES` + `RELEASE_TYPE_LABELS`), GPU die (`HARDWARE_LIST`), precision (`PRECISION_METHODS` + `PRECISION_LABELS`), component scope (`COMPONENT_SCOPES`), technique (`TECHNIQUES`), or capability (`CAPABILITIES`) happens in `src/lib/vocab.ts` (plus matching rows in `CONTRIBUTING.md`). Do not duplicate label maps in Svelte components.
+   - Adding a new release type (`RELEASE_TYPES` + `RELEASE_TYPE_LABELS`), GPU die (`HARDWARE_LIST`), precision (`PRECISION_METHODS` + `PRECISION_LABELS`), component scope (`COMPONENT_SCOPES`), technique (`TECHNIQUES`), capability (`CAPABILITIES`), or host (`ALLOWED_HOSTS`) happens in `src/lib/vocab.ts` (plus matching rows in `CONTRIBUTING.md`). Do not duplicate label maps in Svelte components.
 2. **YAML 1.2 strictness**:
    - Always load YAML with `yaml` v2 (`{ schema: "core", uniqueKeys: true }`) so unquoted ISO dates (`added: 2026-12-20`) stay strings instead of coercing to `Date` objects.
    - Use `parseDocument()` from `yaml` when editing existing release files so comments and formatting are preserved.
@@ -78,10 +80,11 @@ npm test            # Run full Vitest suite
 npm run validate    # Validate cores/**/*.yml + data/recipe-suggestions.json + data/trusted-publishers.json
 npm run build       # Build static Astro site + /catalogue.json + /llms.txt + /schema/submission.schema.json
 npm run dev         # Local dev server (http://localhost:4321/hyperflare-core-catalogue/)
-npm run fetch:hub -- --out public/hub-metadata.json  # Refresh live Hugging Face stats & link health
+npm run fetch:hub -- --out public/hub-metadata.json  # Refresh live Hugging Face & ModelScope stats & link health
 npm run discover                                      # Check trusted publishers for new cores + catalogued repo drift
+npm run --silent mcp                                  # Start local stdio MCP server (JSON-RPC 2.0)
 ```
 
 ## Submitting Cores Programmatically
 
-Agents submitting new cores to `kyonjova/hyperflare-core-catalogue` can read `/llms.txt` and `/schema/submission.schema.json` on the live site (or `src/pages/llms.txt.ts` locally), then open a GitHub Issue via `gh issue create`, GitHub REST API, or GitHub MCP with the JSON payload wrapped in `<!-- hyperflare-submission-start -->` / `<!-- hyperflare-submission-end -->` markers. `.github/workflows/submission.yml` validates the payload, opens a PR automatically, and runs CI.
+Agents submitting new cores to `kyonjova/hyperflare-core-catalogue` can either connect to the local stdio MCP server (`npm run --silent mcp`, exposing `search_cores`, `list_releases`, `parse_astrolabe`, `validate_submission`, and `submit_core` using `GITHUB_TOKEN`/`gh auth token`), or read `/llms.txt` and `/schema/submission.schema.json` and open a GitHub Issue via `gh issue create`, GitHub REST API, or GitHub MCP with the JSON payload wrapped in `<!-- hyperflare-submission-start -->` / `<!-- hyperflare-submission-end -->` markers. `.github/workflows/submission.yml` validates the payload, opens a PR automatically, and runs CI.

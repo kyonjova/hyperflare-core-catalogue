@@ -3,6 +3,9 @@ import {
   computeFacetCounts,
   DEFAULT_FILTER_STATE,
   filterCores,
+  formatComponentPrecisionLabel,
+  getCoreComponentPrecisions,
+  parseComponentPrecisionKey,
   sortCores,
   type FilterState,
 } from "../src/lib/filter.js";
@@ -393,5 +396,58 @@ describe("sortCores", () => {
     expect(counts.capabilities.speculative).toBe(2);
     expect(counts.license["apache-2.0"]).toBe(2);
     expect(counts.license.mit).toBe(1);
+  });
+
+  it("filters and computes disjunctive facet counts for component-level precision overrides", () => {
+    const coreA = makeCore({
+      id: "ca",
+      quant: {
+        method: "nvfp4",
+        components: [
+          { scope: "kv_cache", method: "fp8" },
+          { scope: "lm_head", method: "bf12" },
+          { scope: "kv_cache", method: "fp8" },
+        ],
+      },
+    });
+    const coreB = makeCore({
+      id: "cb",
+      quant: {
+        method: "mxfp4",
+        components: [{ scope: "mtp_head", method: "nvfp4" }],
+      },
+    });
+    const coreC = makeCore({ id: "cc", quant: { method: "fp8" } });
+
+    expect(parseComponentPrecisionKey("KV_CACHE:FP8")).toEqual({
+      scope: "kv_cache",
+      method: "fp8",
+    });
+    expect(parseComponentPrecisionKey("invalid:fp8")).toBeNull();
+    expect(parseComponentPrecisionKey("kv_cache:bogus")).toBeNull();
+    expect(parseComponentPrecisionKey("kv_cache")).toBeNull();
+    expect(formatComponentPrecisionLabel("kv_cache:fp8")).toBe("KV cache · FP8");
+    expect(getCoreComponentPrecisions(coreA)).toEqual(["kv_cache:fp8", "lm_head:bf12"]);
+
+    const list = [coreA, coreB, coreC];
+    expect(
+      filterCores(list, { ...DEFAULT_FILTER_STATE, components: ["kv_cache:fp8"] }).map((c) => c.id),
+    ).toEqual(["ca"]);
+    expect(
+      filterCores(list, {
+        ...DEFAULT_FILTER_STATE,
+        components: ["kv_cache:fp8", "mtp_head:nvfp4"],
+      }).map((c) => c.id),
+    ).toEqual(["ca", "cb"]);
+
+    const counts = computeFacetCounts(list, {
+      ...DEFAULT_FILTER_STATE,
+      components: ["kv_cache:fp8"],
+    });
+    expect(counts.components["kv_cache:fp8"]).toBe(1);
+    expect(counts.components["lm_head:bf12"]).toBe(1);
+    expect(counts.components["mtp_head:nvfp4"]).toBe(1);
+    expect(counts.components["constructor"]).toBeUndefined();
+    expect(Object.getPrototypeOf(counts.components)).toBeNull();
   });
 });

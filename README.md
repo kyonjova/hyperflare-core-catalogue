@@ -37,8 +37,25 @@ A community-maintained, searchable catalogue of compiled [Hyperflare](https://gi
 
 ## Submitting a Core
 
-1. **Web Submission Form (recommended):** Open <https://kyonjova.github.io/hyperflare-core-catalogue/submit>, select an existing release (or add a new one), enter one or more hardware targets/builds (with optional **Fetch hints from HF** and Astrolabe benchmark parsing), and click **Submit via GitHub Issue**. The `submission.yml` workflow validates the payload and opens a clean pull request for maintainer review. You can also use **Update benchmarks / metrics** mode on `/submit` to attach metrics to an existing core.
-2. **Direct Pull Request:** Edit or add a YAML file under `cores/` following [CONTRIBUTING.md](CONTRIBUTING.md) and open a pull request against `main`.
+1. **Web Submission Form (recommended):** Open <https://kyonjova.github.io/hyperflare-core-catalogue/submit>, select an existing release (or add a new one), enter one or more hardware targets/builds on Hugging Face (`huggingface.co`) or ModelScope (`modelscope.cn/models/...`) (with optional **Fetch hints from HF** and Astrolabe benchmark parsing), and click **Submit via GitHub Issue**. The `submission.yml` workflow validates the payload and opens a clean pull request for maintainer review. You can also use **Update benchmarks / metrics** mode on `/submit` to attach metrics to an existing core.
+2. **Local stdio MCP Server (for AI coding agents):** Run `npm run --silent mcp` to expose `search_cores`, `list_releases`, `parse_astrolabe`, `validate_submission`, and `submit_core` over JSON-RPC 2.0 stdio with zero hosted infrastructure (authenticates `submit_core` via `GITHUB_TOKEN`, `GH_TOKEN`, or `gh auth token`).
+3. **Direct Pull Request:** Edit or add a YAML file under `cores/` following [CONTRIBUTING.md](CONTRIBUTING.md) and open a pull request against `main`.
+
+### Connecting an MCP Client (Claude Code, Cursor, etc.)
+
+```json
+{
+  "mcpServers": {
+    "hyperflare-core-catalogue": {
+      "command": "npm",
+      "args": ["run", "--silent", "mcp"],
+      "cwd": "/path/to/hyperflare-core-catalogue"
+    }
+  }
+}
+```
+
+Pass `--catalogue-url` via `--` (`npm run --silent mcp -- --catalogue-url https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json`, or `"args": ["run", "--silent", "mcp", "--", "--catalogue-url", "..."]`, or set `CATALOGUE_URL`) to query the live published site instead of a local `cores/` checkout. Set `dryRun: true` on `submit_core` to preview the exact validated GitHub Issue payload without opening an issue.
 
 ## Data Layout
 
@@ -66,8 +83,9 @@ Requires Node.js `>=22.0.0`.
 npm install
 npm run validate    # Validate cores/**/*.yml, recipe-suggestions.json, and trusted-publishers.json
 npm test            # Run unit & integration tests (Vitest)
-npm run fetch:hub   # Refresh Hugging Face Hub metadata cache (dist/hub-metadata.json)
+npm run fetch:hub   # Refresh Hugging Face & ModelScope Hub metadata cache (dist/hub-metadata.json)
 npm run discover    # Check trusted publishers for new cores & detect drift on existing repos
+npm run --silent mcp # Start local stdio MCP server (JSON-RPC 2.0)
 npm run dev         # Start local Astro development server
 npm run build       # Build static catalogue site into dist/
 ```
@@ -89,4 +107,4 @@ To enable the full automated deployment and Issue-to-PR submission flow:
 
 ## License
 
-The catalogue site, scripts, and YAML metadata in this repository are licensed under the [MIT License](LICENSE). Each linked Hyperflare core and upstream model remains subject to its own license on Hugging Face.
+The catalogue site, scripts, and YAML metadata in this repository are licensed under the [MIT License](LICENSE). Each linked Hyperflare core and upstream model remains subject to its own license on Hugging Face or ModelScope.

@@ -87,6 +87,7 @@ const ogDescription =
 
 const baseModelShort = release.baseModel
   .replace(/^https?:\/\/huggingface\.co\//, "")
+  .replace(/^https?:\/\/(?:www\.)?modelscope\.cn\/models\//, "")
   .replace(/\/$/, "");
 const fullCatalogueUrl = `${base}?release=${encodeURIComponent(release.releaseId)}&view=cards`;
 const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.releaseId)}`;

@@ -4,15 +4,8 @@ Open enhancements and deferred work. See [CHANGELOG.md](../CHANGELOG.md) for
 released milestones and [architecture.md](architecture.md) for the current
 system design.
 
-## Agent, REST API & MCP Extensions
+## Hosted API, Remote MCP & In-Page OAuth (Deferred — Requires Hosted Infra)
 
-- [ ] **Local stdio MCP server (`npx` / CLI, zero hosted infrastructure)**:
-  - Expose `search_cores`, `list_releases`, `parse_astrolabe`,
-    `validate_submission`, and `submit_core` over stdio MCP wrapping
-    `src/lib/submission.ts`, `src/lib/astrolabe.ts`, and `catalogue.json`.
-  - Authenticate with the user's own `GITHUB_TOKEN` / `gh auth token` so every
-    PR is attributed to the contributor's GitHub account and reviewed before
-    merge.
 - [ ] **Hosted REST API, Remote MCP (Streamable HTTP) & in-page OAuth submission (Cloudflare Worker + KV + GitHub App)**:
   - Expose JSON endpoints (`POST /api/v1/submissions`, `POST /api/v1/metrics`,
     `GET /api/v1/releases`) and a Remote MCP endpoint (`POST /mcp`).
@@ -23,11 +16,3 @@ system design.
   - Optional in-page OAuth flow (PKCE, CSRF `state`, `HttpOnly; Secure; SameSite=Lax`
     session cookie, strict CORS allowlist, per-login rate limits) co-located in
     `worker/` and deployed from `main` so schema validation cannot drift.
-
-## Catalogue & Host Extensions
-
-- [ ] **ModelScope (`modelscope.cn`) host support**: Add `modelscope.cn` to
-  `ALLOWED_HOSTS`, `src/lib/url.ts`, and `src/lib/hub.ts` (the schema `host`
-  field is already extensible).
-- [ ] **Component-precision filter facet**: Surface `quant.components` as a
-  filterable facet if contributor demand warrants it.

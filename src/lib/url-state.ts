@@ -2,12 +2,14 @@ import { MAX_COMPARE_CORES } from "./compare.js";
 import {
   CAPABILITY_IDS,
   DEFAULT_FILTER_STATE,
+  parseComponentPrecisionKey,
   type CapabilityId,
   type FilterState,
   type LineageFilter,
   type SortMode,
 } from "./filter.js";
 import {
+  ALLOWED_HOSTS,
   HARDWARE_MAP,
   PRECISION_METHODS,
   RELEASE_TYPES,
@@ -36,6 +38,7 @@ const VALID_HARDWARE = new Set<string>(Object.keys(HARDWARE_MAP));
 const VALID_QUANT = new Set<string>(PRECISION_METHODS);
 const VALID_TECHNIQUES = new Set<string>(TECHNIQUE_IDS);
 const VALID_CAPABILITIES = new Set<string>(CAPABILITY_IDS);
+const VALID_HOSTS = new Set<string>(Object.values(ALLOWED_HOSTS));
 const VALID_LINEAGE = new Set<string>(["base", "derivative"] satisfies readonly LineageFilter[]);
 const VALID_SORT_MODES = new Set<string>([
   "newest",
@@ -60,6 +63,7 @@ export function createDefaultFilterState(): FilterState {
     release: [],
     publisher: [],
     quant: [],
+    components: [],
     techniques: [],
     capabilities: [],
     license: [],
@@ -171,6 +175,11 @@ export function parseUrlState(search: string): CatalogueViewState {
   const release = readRawList(params, "release");
   const publisher = readRawList(params, "publisher");
   const quant = readEnumList<PrecisionMethod>(params, "quant", VALID_QUANT);
+  const components = dedupe(
+    readRawList(params, "components")
+      .map((item) => item.toLowerCase())
+      .filter((item) => parseComponentPrecisionKey(item) !== null),
+  );
   const techniques = readEnumList<TechniqueId>(params, "techniques", VALID_TECHNIQUES);
   const capabilities = readEnumList<CapabilityId>(params, "capabilities", VALID_CAPABILITIES);
   const license = dedupe(readRawList(params, "license").map((l) => l.toLowerCase()));
@@ -182,7 +191,11 @@ export function parseUrlState(search: string): CatalogueViewState {
   const includeUnlistedBpw = parseIncludeUnlistedBpw(params.get("unlistedBpw"));
   const lineage = readEnumList<LineageFilter>(params, "lineage", VALID_LINEAGE);
   const variant = readRawList(params, "variant");
-  const host = readRawList(params, "host");
+  const host = dedupe(
+    readRawList(params, "host")
+      .map((item) => item.toLowerCase())
+      .filter((item) => VALID_HOSTS.has(item)),
+  );
 
   const rawSort = params.get("sort");
   const sort: SortMode =
@@ -217,6 +230,7 @@ export function parseUrlState(search: string): CatalogueViewState {
       release,
       publisher,
       quant,
+      components,
       techniques,
       capabilities,
       license,
@@ -286,6 +300,13 @@ export function serializeUrlState(state: CatalogueViewState): string {
   );
   setListParam(
     params,
+    "components",
+    filters.components
+      .map((item) => item.toLowerCase())
+      .filter((item) => parseComponentPrecisionKey(item) !== null),
+  );
+  setListParam(
+    params,
     "techniques",
     filters.techniques.filter((item) => VALID_TECHNIQUES.has(item)),
   );
@@ -316,7 +337,13 @@ export function serializeUrlState(state: CatalogueViewState): string {
     filters.lineage.filter((item) => VALID_LINEAGE.has(item)),
   );
   setListParam(params, "variant", filters.variant);
-  setListParam(params, "host", filters.host);
+  setListParam(
+    params,
+    "host",
+    filters.host
+      .map((item) => item.toLowerCase())
+      .filter((item) => VALID_HOSTS.has(item)),
+  );
 
   if (state.sort !== DEFAULT_VIEW_STATE.sort && VALID_SORT_MODES.has(state.sort)) {
     params.set("sort", state.sort);

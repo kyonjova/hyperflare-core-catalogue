@@ -132,7 +132,7 @@ export const GET: APIRoute = ({ site }) => {
               base_model: {
                 type: "string",
                 format: "uri",
-                description: `Two-segment HTTPS repository URL on an allowed host (${Object.keys(ALLOWED_HOSTS).join(", ")}).`,
+                description: `Repository root HTTPS URL on an allowed host (${Object.keys(ALLOWED_HOSTS).join(", ")}; ModelScope uses /models/<owner>/<repo>).`,
               },
             },
           },
@@ -253,7 +253,7 @@ export const GET: APIRoute = ({ site }) => {
             url: {
               type: "string",
               format: "uri",
-              description: `HTTPS repository, /tree/<ref>, or /blob/<ref>/<file> URL on ${Object.keys(ALLOWED_HOSTS).join(", ")}.`,
+              description: `HTTPS repository, /tree/<ref>, or /blob/<ref>/<file> URL on ${Object.keys(ALLOWED_HOSTS).join(", ")} (ModelScope uses /models/<owner>/<repo>[/files|/tree/<ref>|/blob/<ref>/<file>|/file/view/<ref>/<file>]).`,
             },
             hardware: {
               type: "string",
