@@ -5452,12 +5452,66 @@ button {
   gap: 0.65rem;
 }
 
+.pareto-svg-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
 .pareto-svg {
   width: 100%;
   height: auto;
-  max-height: 410px;
   display: block;
   overflow: visible;
+}
+
+.pareto-tooltip {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+  min-width: 210px;
+  max-width: 290px;
+  padding: 0.52rem 0.68rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated-solid);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}
+
+.pareto-tooltip-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.pareto-tooltip-title {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.pareto-tooltip-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.65rem;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.pareto-tooltip-metrics strong {
+  color: var(--text-primary);
+}
+
+.pareto-tooltip-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.35;
 }
 
 .pareto-grid-line {

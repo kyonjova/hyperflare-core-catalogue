@@ -1,9 +1,18 @@
 ---
 import ReleaseCoresView from "../../components/ReleaseCoresView.svelte";
 import BaseLayout from "../../layouts/BaseLayout.astro";
+import { getCoreCapabilities } from "../../lib/filter.js";
+import {
+  formatGiB,
+  formatKld,
+  formatLicenseLabel,
+  formatTokens,
+  formatTps,
+} from "../../lib/format.js";
 import { loadProjectCatalogue } from "../../lib/loader.js";
 import type { NormalizedCore, NormalizedRelease } from "../../lib/types.js";
 import {
+  CAPABILITY_LABELS,
   HARDWARE_LIST,
   PRECISION_LABELS,
   RELEASE_TYPE_LABELS,
@@ -91,6 +100,57 @@ const baseModelShort = release.baseModel
   .replace(/\/$/, "");
 const fullCatalogueUrl = `${base}?release=${encodeURIComponent(release.releaseId)}&view=cards`;
 const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.releaseId)}`;
+
+// Aggregate verified release-level snapshot stats from cores + manifest/Hub metadata
+const fastestDecodeCore = cores
+  .filter((c) => c.metrics?.decode_c1_tps !== undefined)
+  .sort((a, b) => b.metrics!.decode_c1_tps! - a.metrics!.decode_c1_tps!)[0] ?? null;
+
+const lowestKldCore = cores
+  .filter((c) => c.metrics?.kld !== undefined)
+  .sort((a, b) => a.metrics!.kld! - b.metrics!.kld!)[0] ?? null;
+
+const largestKvCore = cores
+  .filter((c) => c.metrics?.kv_cache_tokens !== undefined)
+  .sort((a, b) => b.metrics!.kv_cache_tokens! - a.metrics!.kv_cache_tokens!)[0] ?? null;
+
+const vramValues = cores
+  .map((c) => c.hub?.staticVramBytes)
+  .filter((v): v is number => typeof v === "number" && v > 0);
+const minVramBytes = vramValues.length > 0 ? Math.min(...vramValues) : null;
+const maxVramBytes = vramValues.length > 0 ? Math.max(...vramValues) : null;
+
+const contextValues = cores
+  .map((c) => c.hub?.maxSequenceTokens ?? c.metrics?.context_tokens)
+  .filter((v): v is number => typeof v === "number" && v > 0);
+const maxContextTokens = contextValues.length > 0 ? Math.max(...contextValues) : null;
+
+const licenses = Array.from(
+  new Set(
+    cores
+      .map((c) => c.hub?.license)
+      .filter((l): l is string => typeof l === "string" && l.length > 0),
+  ),
+);
+const primaryLicense = licenses[0] ? formatLicenseLabel(licenses[0]) : null;
+
+const capabilityLabels = Array.from(
+  new Set([
+    ...cores.flatMap((c) => getCoreCapabilities(c).map((cap) => CAPABILITY_LABELS[cap])),
+    ...(cores.some((c) => c.hub?.tools) ? ["Tools"] : []),
+    ...(cores.some((c) => c.hub?.reasoning) ? ["Reasoning"] : []),
+  ]),
+);
+
+const hasSnapshotStats = Boolean(
+  fastestDecodeCore ||
+    lowestKldCore ||
+    largestKvCore ||
+    minVramBytes !== null ||
+    maxContextTokens !== null ||
+    primaryLicense ||
+    capabilityLabels.length > 0,
+);
 ---
 
 <BaseLayout
@@ -122,53 +182,130 @@ const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.re
     </div>
 
     <header class="page-header-flat release-header-flat">
-      <div class="release-header-main">
-        <div class="release-header-kicker">
-          <span>{typeLabel}</span>
-          <span aria-hidden="true">·</span>
-          <span>{release.company} · {release.family}</span>
-          <span aria-hidden="true">·</span>
-          <span>{coreCountLabel}</span>
-        </div>
+      <div class="release-header-top">
+        <div class="release-header-main">
+          <div class="release-header-kicker">
+            <span>{typeLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{release.company} · {release.family}</span>
+            <span aria-hidden="true">·</span>
+            <span>{coreCountLabel}</span>
+          </div>
 
-        <h1 class="page-title-flat">{release.name}</h1>
+          <h1 class="page-title-flat">{release.name}</h1>
 
-        <div class="release-header-meta-line">
-          <span>Upstream:</span>
-          <a
-            class="mono release-hero-link"
-            href={release.baseModel}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {baseModelShort} <span aria-hidden="true">↗</span>
-          </a>
-          {summaryParts.length > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>{summaryParts.join(" · ")}</span>
-            </>
+          <div class="release-header-meta-line">
+            <span>Upstream model:</span>
+            <a
+              class="mono release-hero-link"
+              href={release.baseModel}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {baseModelShort} <span aria-hidden="true">↗</span>
+            </a>
+            {summaryParts.length > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{summaryParts.join(" · ")}</span>
+              </>
+            )}
+          </div>
+
+          {variantList.length > 0 && (
+            <div class="release-header-meta-line">
+              <span>Variants:</span>
+              {variantList.map((v, idx) => (
+                <>
+                  {idx > 0 && <span aria-hidden="true">, </span>}
+                  {v.baseModel ? (
+                    <a
+                      class="release-hero-link"
+                      href={v.baseModel}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {v.name} <span aria-hidden="true">↗</span>
+                    </a>
+                  ) : (
+                    <span>{v.name}</span>
+                  )}
+                </>
+              ))}
+            </div>
           )}
         </div>
 
-        {variantList.length > 0 && (
-          <div class="release-header-meta-line">
-            <span>Variants:</span>
-            <span>{variantList.map((v) => v.name).join(", ")}</span>
-          </div>
-        )}
+        <div class="release-hero-actions">
+          {cores.length > 0 && (
+            <a class="card-text-action" href={fullCatalogueUrl}>
+              Open with full filters
+            </a>
+          )}
+          <a class="btn btn-sm btn-primary" href={submitReleaseUrl}>
+            + Submit a core
+          </a>
+        </div>
       </div>
 
-      <div class="release-hero-actions">
-        {cores.length > 0 && (
-          <a class="card-text-action" href={fullCatalogueUrl}>
-            Open with full filters
-          </a>
-        )}
-        <a class="btn btn-sm btn-primary" href={submitReleaseUrl}>
-          + Submit a core
-        </a>
-      </div>
+      {hasSnapshotStats && (
+        <dl class="flat-stat-strip release-snapshot-strip" aria-label="Release summary metrics">
+          {primaryLicense && (
+            <div class="flat-stat">
+              <dt>License</dt>
+              <dd>{primaryLicense}</dd>
+            </div>
+          )}
+          {maxContextTokens !== null && (
+            <div class="flat-stat">
+              <dt>Max Context</dt>
+              <dd class="mono">{formatTokens(maxContextTokens)}</dd>
+            </div>
+          )}
+          {minVramBytes !== null && maxVramBytes !== null && (
+            <div class="flat-stat">
+              <dt>VRAM / GPU Range</dt>
+              <dd class="mono">
+                {formatGiB(minVramBytes) === formatGiB(maxVramBytes)
+                  ? formatGiB(minVramBytes)
+                  : `${formatGiB(minVramBytes)} – ${formatGiB(maxVramBytes)}`}
+              </dd>
+            </div>
+          )}
+          {fastestDecodeCore && (
+            <div class="flat-stat">
+              <dt>Fastest Decode C1</dt>
+              <dd class="mono">
+                {formatTps(fastestDecodeCore.metrics!.decode_c1_tps!)}
+                <span class="flat-stat-sub"> · {fastestDecodeCore.hardwareDisplay}</span>
+              </dd>
+            </div>
+          )}
+          {lowestKldCore && (
+            <div class="flat-stat">
+              <dt>Lowest KLD</dt>
+              <dd class="mono">
+                {formatKld(lowestKldCore.metrics!.kld!)}
+                {lowestKldCore.metrics!.kld_origin === "upstream" && (
+                  <span class="flat-stat-sub"> upstream</span>
+                )}
+              </dd>
+            </div>
+          )}
+          {largestKvCore && (
+            <div class="flat-stat">
+              <dt>Max KV Cache</dt>
+              <dd class="mono">{formatTokens(largestKvCore.metrics!.kv_cache_tokens!)}</dd>
+            </div>
+          )}
+          {capabilityLabels.length > 0 && (
+            <div class="flat-stat">
+              <dt>Capabilities</dt>
+              <dd>{capabilityLabels.join(" · ")}</dd>
+            </div>
+          )}
+        </dl>
+      )}
     </header>
 
     {cores.length === 0 ? (
@@ -202,6 +339,13 @@ const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.re
 
   .release-header-flat {
     display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .release-header-top {
+    display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
@@ -214,6 +358,22 @@ const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.re
     gap: 0.4rem;
     min-width: 0;
     flex: 1 1 420px;
+  }
+
+  .release-snapshot-strip {
+    margin-top: 0.15rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .release-snapshot-strip dd {
+    font-size: 0.94rem;
+  }
+
+  .flat-stat-sub {
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: var(--text-muted);
   }
 
   .release-header-kicker {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { getCoreDisplayName } from "../lib/compare.js";
-  import { formatGiB } from "../lib/format.js";
+  import { formatBpw, formatGiB } from "../lib/format.js";
   import {
     computePareto,
     PARETO_METRICS,
@@ -151,10 +151,10 @@
       : pareto.suggestLogY,
   );
 
-  // SVG coordinate system
-  const SVG_W = 760;
+  // SVG coordinate system (PAD_L=104 prevents Y-axis title from ever overlapping tick labels)
+  const SVG_W = 780;
   const SVG_H = 380;
-  const PAD_L = 72;
+  const PAD_L = 104;
   const PAD_R = 28;
   const PAD_T = 26;
   const PAD_B = 54;
@@ -254,9 +254,23 @@
     ];
   });
 
-  const hoveredPoint = $derived<ParetoPoint | null>(
-    hoveredCoreId ? (pareto.points.find((p) => p.core.id === hoveredCoreId) ?? null) : null,
+  const hoveredPlaced = $derived(
+    hoveredCoreId ? (plottedPoints.find((p) => p.point.core.id === hoveredCoreId) ?? null) : null,
   );
+
+  const hoveredPoint = $derived<ParetoPoint | null>(hoveredPlaced?.point ?? null);
+
+  const tooltipStyle = $derived.by(() => {
+    if (!hoveredPlaced) return "";
+    const leftPct = (hoveredPlaced.cx / SVG_W) * 100;
+    const topPct = (hoveredPlaced.cy / SVG_H) * 100;
+    const flipLeft = hoveredPlaced.cx > SVG_W * 0.58;
+    const flipBelow = hoveredPlaced.cy < 85;
+    const flipAbove = hoveredPlaced.cy > SVG_H - 95;
+    const tx = flipLeft ? "calc(-100% - 14px)" : "14px";
+    const ty = flipBelow ? "8px" : flipAbove ? "calc(-100% - 8px)" : "-50%";
+    return `left: ${leftPct.toFixed(2)}%; top: ${topPct.toFixed(2)}%; transform: translate(${tx}, ${ty});`;
+  });
 
   function toggleLegendGroup(key: string): void {
     if (hiddenGroups.includes(key)) {
@@ -376,112 +390,135 @@
       </div>
     {:else}
     <div class="pareto-stage">
-      <svg
-        class="pareto-svg"
-        viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-        role="group"
-        aria-label={`Scatter plot of ${pareto.yMetric.label} versus ${pareto.xMetric.label} for ${pareto.points.length} cores`}
-      >
-        <!-- Decorative grid, ticks, axes & frontier polyline -->
-        <g aria-hidden="true">
-          <!-- Horizontal grid lines + Y labels -->
-          {#each yTicks as tick, i (`y-${i}`)}
-            {@const py = scaleY(tick)}
-            <line x1={PAD_L} y1={py} x2={SVG_W - PAD_R} y2={py} class="pareto-grid-line" />
-            <text x={PAD_L - 10} y={py + 4} text-anchor="end" class="pareto-tick-label mono">
-              {pareto.yMetric.format(tick)}
-            </text>
-          {/each}
+      <div class="pareto-svg-wrap">
+        <svg
+          class="pareto-svg"
+          viewBox={`0 0 ${SVG_W} ${SVG_H}`}
+          role="group"
+          aria-label={`Scatter plot of ${pareto.yMetric.label} versus ${pareto.xMetric.label} for ${pareto.points.length} cores`}
+        >
+          <!-- Decorative grid, ticks, axes & frontier polyline -->
+          <g aria-hidden="true">
+            <!-- Horizontal grid lines + Y labels -->
+            {#each yTicks as tick, i (`y-${i}`)}
+              {@const py = scaleY(tick)}
+              <line x1={PAD_L} y1={py} x2={SVG_W - PAD_R} y2={py} class="pareto-grid-line" />
+              <text x={PAD_L - 10} y={py + 4} text-anchor="end" class="pareto-tick-label mono">
+                {pareto.yMetric.format(tick)}
+              </text>
+            {/each}
 
-          <!-- Vertical grid lines + X labels -->
-          {#each xTicks as tick, i (`x-${i}`)}
-            {@const px = scaleX(tick)}
-            <line x1={px} y1={PAD_T} x2={px} y2={SVG_H - PAD_B} class="pareto-grid-line" />
-            <text x={px} y={SVG_H - PAD_B + 18} text-anchor="middle" class="pareto-tick-label mono">
-              {pareto.xMetric.format(tick)}
-            </text>
-          {/each}
+            <!-- Vertical grid lines + X labels -->
+            {#each xTicks as tick, i (`x-${i}`)}
+              {@const px = scaleX(tick)}
+              <line x1={px} y1={PAD_T} x2={px} y2={SVG_H - PAD_B} class="pareto-grid-line" />
+              <text x={px} y={SVG_H - PAD_B + 18} text-anchor="middle" class="pareto-tick-label mono">
+                {pareto.xMetric.format(tick)}
+              </text>
+            {/each}
 
-          <!-- Axes -->
-          <line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={SVG_H - PAD_B} class="pareto-axis-line" />
-          <line
-            x1={PAD_L}
-            y1={SVG_H - PAD_B}
-            x2={SVG_W - PAD_R}
-            y2={SVG_H - PAD_B}
-            class="pareto-axis-line"
-          />
-
-          <!-- Axis direction captions -->
-          <text x={PAD_L + PLOT_W / 2} y={SVG_H - 10} text-anchor="middle" class="pareto-axis-title">
-            {pareto.xMetric.goal === "min" ? "← " : ""}{pareto.xMetric.label}{pareto.xMetric.goal === "max"
-              ? " (Higher is better) →"
-              : " (Lower is better)"}
-          </text>
-          <text
-            x={16}
-            y={PAD_T + PLOT_H / 2}
-            text-anchor="middle"
-            transform={`rotate(-90 16 ${PAD_T + PLOT_H / 2})`}
-            class="pareto-axis-title"
-          >
-            {pareto.yMetric.label} ({pareto.yMetric.goal === "max" ? "Higher ↑" : "Lower ↓"})
-          </text>
-
-          <!-- Pareto frontier polyline -->
-          {#if frontierPolyline}
-            <polyline points={frontierPolyline} class="pareto-frontier-line" fill="none" />
-          {/if}
-        </g>
-
-        <!-- Points -->
-        {#each plottedPoints as placed (placed.point.core.id)}
-          {@const point = placed.point}
-          {@const cx = placed.cx}
-          {@const cy = placed.cy}
-          {@const color = getPointColor(point.core)}
-          {@const isHovered = hoveredCoreId === point.core.id}
-          {@const isCompared = comparedIds?.has(point.core.id) ?? false}
-          <g
-            class={[
-              "pareto-point",
-              point.onFrontier && "is-frontier",
-              point.isKnee && "is-knee",
-              isHovered && "is-hovered",
-            ]}
-            role="button"
-            tabindex="0"
-            aria-label={`${getCoreDisplayName(point.core)} (${point.core.hardwareDisplay}, ${PRECISION_LABELS[point.core.quant.method]}): ${pareto.xMetric.shortLabel} ${pareto.xMetric.format(point.x)}, ${pareto.yMetric.shortLabel} ${pareto.yMetric.format(point.y)}${point.isKnee ? ", Pareto knee" : point.onFrontier ? ", on Pareto frontier" : ""}`}
-            onmouseenter={() => (hoveredCoreId = point.core.id)}
-            onmouseleave={() => {
-              if (hoveredCoreId === point.core.id) hoveredCoreId = null;
-            }}
-            onfocus={() => (hoveredCoreId = point.core.id)}
-            onblur={() => {
-              if (hoveredCoreId === point.core.id) hoveredCoreId = null;
-            }}
-            onclick={(e) => handlePointClick(e, point)}
-            onkeydown={(e) => handlePointKeydown(e, point)}
-          >
-            <circle {cx} {cy} r="13" class="pareto-focus-ring" />
-            {#if point.isKnee}
-              <circle {cx} {cy} r="11" class="pareto-knee-ring" />
-            {/if}
-            {#if isCompared}
-              <circle {cx} {cy} r="9" class="pareto-compare-ring" />
-            {/if}
-            <circle
-              {cx}
-              {cy}
-              r={isHovered ? 7.5 : point.onFrontier ? 6 : 4.8}
-              fill={point.isUpstreamKld ? "var(--bg-surface)" : color}
-              stroke={color}
-              stroke-width={point.isUpstreamKld ? 2.4 : point.onFrontier ? 2 : 1.2}
-              opacity={point.onFrontier || isHovered ? 1 : 0.78}
+            <!-- Axes -->
+            <line x1={PAD_L} y1={PAD_T} x2={PAD_L} y2={SVG_H - PAD_B} class="pareto-axis-line" />
+            <line
+              x1={PAD_L}
+              y1={SVG_H - PAD_B}
+              x2={SVG_W - PAD_R}
+              y2={SVG_H - PAD_B}
+              class="pareto-axis-line"
             />
+
+            <!-- Axis direction captions -->
+            <text x={PAD_L + PLOT_W / 2} y={SVG_H - 10} text-anchor="middle" class="pareto-axis-title">
+              {pareto.xMetric.goal === "min" ? "← " : ""}{pareto.xMetric.label}{pareto.xMetric.goal === "max"
+                ? " (Higher is better) →"
+                : " (Lower is better)"}
+            </text>
+            <text
+              x={16}
+              y={PAD_T + PLOT_H / 2}
+              text-anchor="middle"
+              transform={`rotate(-90 16 ${PAD_T + PLOT_H / 2})`}
+              class="pareto-axis-title"
+            >
+              {pareto.yMetric.label} ({pareto.yMetric.goal === "max" ? "Higher ↑" : "Lower ↓"})
+            </text>
+
+            <!-- Pareto frontier polyline -->
+            {#if frontierPolyline}
+              <polyline points={frontierPolyline} class="pareto-frontier-line" fill="none" />
+            {/if}
           </g>
-        {/each}
-      </svg>
+
+          <!-- Points -->
+          {#each plottedPoints as placed (placed.point.core.id)}
+            {@const point = placed.point}
+            {@const cx = placed.cx}
+            {@const cy = placed.cy}
+            {@const color = getPointColor(point.core)}
+            {@const isHovered = hoveredCoreId === point.core.id}
+            {@const isCompared = comparedIds?.has(point.core.id) ?? false}
+            <g
+              class={[
+                "pareto-point",
+                point.onFrontier && "is-frontier",
+                point.isKnee && "is-knee",
+                isHovered && "is-hovered",
+              ]}
+              role="button"
+              tabindex="0"
+              aria-label={`${getCoreDisplayName(point.core)} (${point.core.hardwareDisplay}, ${PRECISION_LABELS[point.core.quant.method]}): ${pareto.xMetric.shortLabel} ${pareto.xMetric.format(point.x)}, ${pareto.yMetric.shortLabel} ${pareto.yMetric.format(point.y)}${point.isKnee ? ", Pareto knee" : point.onFrontier ? ", on Pareto frontier" : ""}`}
+              onmouseenter={() => (hoveredCoreId = point.core.id)}
+              onmouseleave={() => {
+                if (hoveredCoreId === point.core.id) hoveredCoreId = null;
+              }}
+              onfocus={() => (hoveredCoreId = point.core.id)}
+              onblur={() => {
+                if (hoveredCoreId === point.core.id) hoveredCoreId = null;
+              }}
+              onclick={(e) => handlePointClick(e, point)}
+              onkeydown={(e) => handlePointKeydown(e, point)}
+            >
+              <circle {cx} {cy} r="13" class="pareto-focus-ring" />
+              {#if point.isKnee}
+                <circle {cx} {cy} r="11" class="pareto-knee-ring" />
+              {/if}
+              {#if isCompared}
+                <circle {cx} {cy} r="9" class="pareto-compare-ring" />
+              {/if}
+              <circle
+                {cx}
+                {cy}
+                r={isHovered ? 7.5 : point.onFrontier ? 6 : 4.8}
+                fill={point.isUpstreamKld ? "var(--bg-surface)" : color}
+                stroke={color}
+                stroke-width={point.isUpstreamKld ? 2.4 : point.onFrontier ? 2 : 1.2}
+                opacity={point.onFrontier || isHovered ? 1 : 0.78}
+              />
+            </g>
+          {/each}
+        </svg>
+
+        {#if hoveredPoint}
+          {@const tc = hoveredPoint.core}
+          <div class="pareto-tooltip" style={tooltipStyle} role="tooltip" aria-hidden="true">
+            <div class="pareto-tooltip-head">
+              <span class="pareto-tooltip-title">{getCoreDisplayName(tc)}</span>
+              {#if hoveredPoint.isKnee}
+                <span class="pareto-tag is-knee">Knee</span>
+              {:else if hoveredPoint.onFrontier}
+                <span class="pareto-tag">Frontier</span>
+              {/if}
+            </div>
+            <div class="pareto-tooltip-metrics mono">
+              <span>{pareto.xMetric.shortLabel}: <strong>{pareto.xMetric.format(hoveredPoint.x)}</strong></span>
+              <span>{pareto.yMetric.shortLabel}: <strong>{pareto.yMetric.format(hoveredPoint.y)}</strong></span>
+            </div>
+            <div class="pareto-tooltip-meta mono">
+              {tc.hardwareDisplay} · TP{tc.tp.join("/")} · {PRECISION_LABELS[tc.quant.method]}{tc.quant.bpw !== undefined ? ` ${formatBpw(tc.quant.bpw)}` : ""}{tc.hub?.staticVramBytes ? ` · ${formatGiB(tc.hub.staticVramBytes)} VRAM` : ""}{tc.hub?.hasDevicePool ? " · Offload" : ""}
+            </div>
+          </div>
+        {/if}
+      </div>
 
       <!-- Live inspector readout (clean inline panel below/beside SVG — never clips offscreen) -->
       <div class="pareto-readout" aria-live="polite">
