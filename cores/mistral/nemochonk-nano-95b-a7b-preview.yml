@@ -146,3 +146,49 @@ cores:
       source: publisher
       notes: "Official lil-bench xbxU4p7QdmRp: 400.7-411.8 tok/s C=1, 27,482 32K prefill; 27.34 GiB/GPU loaded (~1.5M+ KV on 2x 32 GB RTX 5090)."
     notes: Dedicated 2x 32 GB RTX 5090 (SM<=170 verified) text-only v3.5 DUO core with --host-embeddings + DCP=2 + --mtp-local-window 256.
+
+  - url: https://huggingface.co/JMNI-Labs/NemoChonk-Nano-95B-A7B-FLARE/tree/gb202-tp1
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: nvfp4
+        - scope: kv_cache
+          method: fp8
+      details: OCP MXFP4 512-expert routed MoE (tiered MoE offload, 7.29 GiB fixed VRAM), bit-exact BF12+CSR lm_head, NVFP4 draft head, host-mapped embeddings + Pixtral vision, and FP8 block-128 KV
+    notes: Single-GPU RTX 5090 32 GiB (+ >=64 GiB host RAM) TP1 tiered MoE offload v7h2 core (@gb202-tp1); full Pixtral vision, adaptive MTP-3.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Nano-95B-A7B-Preview-BVT22-1.78bpw-TP1-RTX5090-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: bvt
+      bpw: 1.78
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: embeddings
+          method: bf16
+        - scope: mtp_head
+          method: bvt
+          bpw: 1.75
+        - scope: other
+          method: mxfp8
+      details: Pure PTQ 1.78 bpw mixed-precision BVT routed MoE (zero QAD), 1.75 bpw BVT MTP-5, MXFP8 GDP & dense/attention (other component), and lossless BF16 embeddings and lm_head
+    metrics:
+      decode_c1_tps: 165.4
+      decode_peak_tps: 563.4
+      decode_peak_concurrency: 4
+      prefill_tps: 17064
+      kld: 0.0789
+      context_tokens: 1048576
+      kv_cache_tokens: 590000
+      source: publisher
+      notes: "1x RTX 5090 32 GB (27.0 GiB static VRAM, text-only): 150.9 MTP-5 / 165.4 MTP-0 C=1, 563.4 C=4 committed (MTP-5), 17,064 8K MTP-0 / 10,585 MTP-5 prefill, 590K VRAM KV (1.05M w/ +2.8 GiB host RAM), 0.0789 macro KL (0.0661 median)."
+    notes: Single-GPU RTX 5090 32 GB pure-VRAM text-only 1.78 bpw BVT research preview (@gb202); MTP-5 + MTP-0, 1M context.

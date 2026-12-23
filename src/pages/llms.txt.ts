@@ -21,7 +21,7 @@ export const GET: APIRoute = ({ site }) => {
 
   const text = `# Hyperflare Core Catalogue — Agent & API Guide
 
-> Machine-readable index and automated submission interface for Hyperflare (Flare) LLM, diffusion, and OCR cores.
+> Machine-readable index and automated submission interface for Hyperflare (Flare) LLM, diffusion, OCR, and TTS cores.
 
 ## Read Endpoints (Static JSON, No Auth Required)
 

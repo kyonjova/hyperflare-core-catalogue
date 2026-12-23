@@ -31,3 +31,20 @@ cores:
       source: publisher
       notes: "55/55 graphs PASS and 35/35 PNG serving verified on DGX Spark (2.68 GiB loaded, max_concurrency=32, image_concurrency=4)."
     notes: "1.8 GB lossless BF16 universal 0.9B OCR (gb10-tp1); community GB10 export by YannickGaspar (HR #602), weight-verified bit-for-bit against gb202 and signed by Local Inference Lab. Requires hyperflare-inference PR #1297 + #1298."
+
+  - url: https://huggingface.co/FujitsuPolycom/PaddleOCR-VL-1.8-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: int4
+      components:
+        - scope: kv_cache
+          method: fp8
+      details: Q4_0 weights (490.1 MiB resident) across 27L NaViT vision tower, mlp_AR spatial projector, and 18L ERNIE-4.5-0.3B decoder with FP8 paged KV cache
+    metrics:
+      decode_c1_tps: 215
+      kv_cache_tokens: 32768
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (stock flare --memory-limit -200M, 706 MiB fixed VRAM, 2.3s boot): 214.7-215.2 tok/s decode, 32,768 solo KV (8,832 KV in 1.5 GiB co-resident sidecar mode)."
+    notes: SM87 / Jetson Orin Nano 8 GB OCR core (@ga10b, 706 MiB fixed VRAM); runs solo or co-resident beside an LLM with 0 swap.

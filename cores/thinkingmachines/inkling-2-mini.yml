@@ -8,6 +8,9 @@ variants:
   warmind:
     name: Inkling 2 Mini WARMIND
     base_model: https://huggingface.co/jcartu/Inkling-2-Mini-WARMIND
+  pi-adapted:
+    name: Inkling 2 Mini pi-adapted
+    base_model: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
 
 cores:
   - url: https://huggingface.co/local-inference-lab/Inkling-2-Mini-FLARE/tree/gb10
@@ -62,3 +65,208 @@ cores:
       method: nvfp4
       details: orth4c attention-only BF16 edit on 20 layers (L4-L23); 128 routed experts (L0-L19 NVFP4, L20-L23 MXFP8), vision tower, and 7-token DSpark drafter
     notes: 1x RTX PRO 6000 Blackwell TP1; WARMIND orth4c derivative, C=8, vision, DSpark MTP-7.
+
+  - url: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-FLARE/tree/gb10-tp1
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+        - scope: kv_cache
+          method: fp8
+      details: Checkpoint-precision NVFP4 SiTU MoE with lossless inline CSF scales, stock MXFP8 L20-23, lossless BF16 target lm_head, native FP8 KV cache, and 7-draft IncoAI DFlash2 (NVFP4 draft head)
+    techniques: [csf]
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 5171200
+      source: publisher
+      notes: "1x DGX Spark GB10 (18.6 GiB weights, C=32): 5.17M KV tokens (82.6 GiB), 4 images, 8K prefill chunk."
+    notes: 1x DGX Spark TP1 core (@gb10-tp1); situ_moe CSF + 5-layer IncoAI DFlash2 7-draft speculation, vision, C=32, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-FLARE/tree/gb202-tp1
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+        - scope: kv_cache
+          method: nvfp4
+      details: Checkpoint-precision NVFP4 SiTU MoE with lossless inline CSF scales, stock MXFP8 L20-23, lossless BF16 target lm_head, NVFP4 4o6k KV cache, and 7-draft IncoAI DFlash2 (NVFP4 draft head)
+    techniques: [csf]
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 917504
+      source: publisher
+      notes: "1x RTX 5090 32 GiB (21.02 GiB loaded, C=16): 917,504 NVFP4 KV tokens (9.77 GiB, 63 snapshots), 4.84s cold start."
+    notes: 1x RTX 5090 32 GiB TP1 core (@gb202-tp1); situ_moe CSF + 7-draft IncoAI DFlash2, vision, C=16, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-WARMIND-FLARE/tree/gb10-tp1
+    hardware: gb10
+    variant: warmind
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+        - scope: kv_cache
+          method: fp8
+      details: jcartu/Inkling-2-Mini-WARMIND orth4c BF16 attention edit with NVFP4 SiTU MoE inline CSF scales, stock MXFP8 L20-23, lossless BF16 lm_head, native FP8 KV, and 7-draft IncoAI DFlash2
+    techniques: [csf]
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 5171200
+      source: publisher
+      notes: "1x DGX Spark GB10 (C=32): 5.17M KV tokens, 8K prefill chunk."
+    notes: 1x DGX Spark TP1 WARMIND orth4c core (@gb10-tp1); situ_moe CSF + 7-draft IncoAI DFlash2, vision, C=32, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-WARMIND-FLARE/tree/gb202-tp1
+    hardware: gb202
+    variant: warmind
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+        - scope: kv_cache
+          method: nvfp4
+      details: jcartu/Inkling-2-Mini-WARMIND orth4c BF16 attention edit with NVFP4 SiTU MoE inline CSF scales, stock MXFP8 L20-23, lossless BF16 lm_head, NVFP4 4o6k KV, and 7-draft IncoAI DFlash2
+    techniques: [csf]
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 917504
+      source: publisher
+      notes: "1x RTX 5090 32 GiB (21.02 GiB loaded, C=16): 917,504 NVFP4 KV tokens (9.77 GiB, 63 snapshots), 5.09s cold start."
+    notes: 1x RTX 5090 32 GiB TP1 WARMIND orth4c core (@gb202-tp1); situ_moe CSF + 7-draft IncoAI DFlash2, vision, C=16, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/Inkling-2-Mini-pi-adapted-FLARE/tree/gb202-tp1
+    hardware: gb202
+    variant: pi-adapted
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: mtp_head
+          method: nvfp4
+        - scope: kv_cache
+          method: nvfp4
+      details: Merged harness-hub/Inkling-2-Mini-pi-adapted RL coding-agent LoRA with NVFP4 SiTU MoE inline CSF scales, stock MXFP8 L20-23, lossless BF16 lm_head, NVFP4 4o6k KV, and 7-draft IncoAI DFlash2
+    techniques: [csf]
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 917504
+      source: publisher
+      notes: "1x RTX 5090 32 GiB (21.02 GiB loaded, C=16): 917,504 NVFP4 KV tokens (9.77 GiB, 63 snapshots), 5.35s cold start."
+    notes: 1x RTX 5090 32 GiB TP1 pi-adapted coding-agent LoRA core (@gb202-tp1); situ_moe CSF + 7-draft IncoAI DFlash2, vision, C=16, 1M context.
+
+  - url: https://huggingface.co/FujitsuPolycom/Inkling-2-Mini-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    build: vision
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      components:
+        - scope: vision_tower
+          method: int4
+        - scope: mtp_head
+          method: int4
+        - scope: embeddings
+          method: int4
+      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, Q4_0 attention/vision/DSpark MTP, K4V8 paged KV, and Q4_0 GPU embedding cache over NVMe-offloaded embeddings
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 46.3
+      prefill_tps: 795
+      kv_cache_tokens: 43000
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (MAXN_SUPER, D=3): 46.3 tok/s warm C=1, 753/795/761 tok/s 2K/8K/16K cold prefill, 24.2K-43.0K KV (up to 53.0K w/ --memory-limit 0.95)."
+    notes: SM87 / Jetson Orin Nano 8 GB default Vision + Text looped MoE core (@ga10b, ~6.4 GiB); requires local NVMe for offloaded embeddings.
+
+  - url: https://huggingface.co/FujitsuPolycom/Inkling-2-Mini-Jetson-Flare/tree/c2
+    hardware: ga10b
+    build: c2
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      components:
+        - scope: vision_tower
+          method: int4
+        - scope: mtp_head
+          method: int4
+        - scope: embeddings
+          method: int4
+      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, Q4_0 attention/vision/DSpark MTP, K4V8 paged KV, and Q4_0 GPU embedding cache over NVMe-offloaded embeddings
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 46.8
+      decode_peak_tps: 67.7
+      decode_peak_concurrency: 2
+      prefill_tps: 794
+      kv_cache_tokens: 29400
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (C=2 Vision): 46.8 C=1 / 67.7 C=2 aggregate, 765/794/765 tok/s 2K/8K/16K prefill, 27.1K-29.4K KV (up to 37.1K w/ 0.95)."
+    notes: SM87 / Jetson Orin Nano 8 GB concurrent C=2 Vision + Text build (@c2); shares weights via Xet deduplication.
+
+  - url: https://huggingface.co/FujitsuPolycom/Inkling-2-Mini-Jetson-Flare/tree/text-only
+    hardware: ga10b
+    build: text-only
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      components:
+        - scope: mtp_head
+          method: int4
+        - scope: embeddings
+          method: int4
+      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, Q4_0 attention/DSpark MTP (text-only, vision omitted), K4V8 paged KV, and NVMe-offloaded embeddings
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 44.8
+      prefill_tps: 793
+      kv_cache_tokens: 64100
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (text-only, D=5): 44.8 tok/s warm C=1, 767/793/762 tok/s 2K/8K/16K prefill, 44.2K-64.1K KV (up to 66.9K w/ 0.95)."
+    notes: SM87 / Jetson Orin Nano 8 GB long-context text-only build (@text-only); vision omitted for expanded KV headroom.
+
+  - url: https://huggingface.co/local-inference-lab/Inkling-2-Mini-Jetson-Nano-Flare/tree/ga10b
+    hardware: ga10b
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      bpw: 1.75
+      components:
+        - scope: lm_head
+          method: int4
+        - scope: embeddings
+          method: int4
+        - scope: vision_tower
+          method: int4
+        - scope: mtp_head
+          method: int4
+      details: 1.75 bpw block_ptq1_0 + fwht_128 QAD ternary MoE experts with Q4_0 attention, token embeddings, lm_head, 23L vision encoder, and 3L DSpark block-8 drafter
+    techniques: [qad]
+    notes: Experimental SM87 / Jetson Orin Nano 8 GB (~6.37 GiB loaded) and AGX Orin multimodal + DSpark core (@ga10b) built with hyperflare-jetson-recipes.

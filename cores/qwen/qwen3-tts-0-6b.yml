@@ -1,0 +1,18 @@
+name: Qwen3-TTS 0.6B
+company: Qwen
+family: Qwen3-TTS
+type: tts
+base_model: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
+
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/Qwen3-TTS-0.6B-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: int4
+      components:
+        - scope: other
+          method: bf16
+      details: Group-32 W4A16 Talker & CodePredictor weights, mixed-precision BF16 12 Hz causal vocoder (other component), and NVMe disk-offloaded text_embedding
+    notes: SM87 / Jetson Orin Nano 8 GB and AGX Orin streaming TTS and zero-shot voice-cloning core (@ga10b, 764 MiB fixed VRAM; ~182 ms TTFA, ~1.2x real-time 24 kHz WAV; supports solo or 2 GiB co-resident sidecar mode).

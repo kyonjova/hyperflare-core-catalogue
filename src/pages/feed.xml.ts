@@ -122,7 +122,7 @@ export function buildRssXml(cores: readonly NormalizedCore[], rootUrl: string, b
     "  <channel>",
     "    <title>Hyperflare Core Catalogue</title>",
     `    <link>${escapeXml(normalizedRoot)}</link>`,
-    "    <description>Newly added Hyperflare LLM, diffusion, and OCR model cores across NVIDIA Blackwell, Ada Lovelace, and Ampere GPUs.</description>",
+    "    <description>Newly added Hyperflare LLM, diffusion, OCR, and TTS model cores across NVIDIA Blackwell, Ada Lovelace, and Ampere GPUs.</description>",
     "    <language>en-us</language>",
     `    <lastBuildDate>${escapeXml(buildDate.toUTCString())}</lastBuildDate>`,
     `    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,

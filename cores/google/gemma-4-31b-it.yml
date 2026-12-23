@@ -27,6 +27,24 @@ cores:
       details: ModelOpt NVFP4 MLP with BF16 attention, BF16 vision tower, and unquantized BF16 KV cache
     notes: Single DGX Spark TP1 core from nvidia/Gemma-4-31B-IT-NVFP4 with google/gemma-4-31B-it-assistant MTP-5 draft + no-MTP graphs; 262K context.
 
+  - url: https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb202/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: bf16
+      details: ModelOpt NVFP4 weights from nvidia/Gemma-4-31B-IT-NVFP4 paired with google/gemma-4-31B-it-assistant speculative draft and unquantized BF16 KV cache
+    metrics:
+      context_tokens: 262144
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell 96 GB (flare v0.7.5, unquantized BF16 KV, 262K context)."
+    notes: Single RTX PRO 6000 Blackwell TP1 v0.7.5 core (@gb202) with vision, circular unquantized BF16 KV, and Gemma 4 assistant draft.
+
   - url: https://huggingface.co/rickybrent/Artemis-31B-v1.2-HYPERFLARE/tree/gb10
     hardware: gb10
     variant: artemis

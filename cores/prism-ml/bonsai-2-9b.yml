@@ -1,0 +1,49 @@
+name: Bonsai 2 9B
+company: Prism ML
+family: Bonsai
+type: llm
+base_model: https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf
+
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/Bonsai-2-9B-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    build: c1
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      components:
+        - scope: mtp_head
+          method: int4
+        - scope: vision_tower
+          method: other
+      details: PQ2_0 ternary trunk weights with Q2_K16/Q4_A64 GPTQ vision, K4V8 paged KV, and Q4_0 DFlash2 (D=7) speculative draft
+    metrics:
+      decode_c1_tps: 78.9
+      prefill_tps: 691
+      kv_cache_tokens: 149600
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (stock flare --memory-limit -200M, 3.31 GiB resident VRAM, 0 B disk): 78.9 tok/s mean decode (peak 114.2), 691 tok/s 2K cold prefill, 149.6K KV."
+    notes: SM87 / Jetson Orin Nano 8 GB and AGX Orin default C=1 Vision + Text core (@ga10b, 3.31 GiB VRAM, zero disk offload).
+
+  - url: https://huggingface.co/FujitsuPolycom/Bonsai-2-9B-Jetson-Flare/tree/c4
+    hardware: ga10b
+    build: c4
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      components:
+        - scope: mtp_head
+          method: int4
+        - scope: vision_tower
+          method: other
+      details: PQ2_0 ternary trunk weights with Q2_K16/Q4_A64 GPTQ vision, K4V8 paged KV, and Q4_0 DFlash2 (D=7) speculative draft
+    metrics:
+      decode_peak_tps: 126.4
+      decode_peak_concurrency: 4
+      prefill_tps: 691
+      kv_cache_tokens: 142600
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB (stock flare --memory-limit -200M, C=4): 126.4 tok/s C=4 aggregate (up to 135.1), 691 tok/s 2K cold prefill, 142.6K KV."
+    notes: SM87 / Jetson Orin Nano 8 GB and AGX Orin 4-way concurrent Vision + Text build (@c4, 3.31 GiB VRAM, zero disk offload).

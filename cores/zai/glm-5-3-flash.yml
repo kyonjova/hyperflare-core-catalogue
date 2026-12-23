@@ -83,3 +83,52 @@ cores:
           method: mxfp8
       details: Routed and MTP experts converted to MXFP8 from TheDrummer/GLM-Steam-320B-A18B-v2-FP8; dense block-FP8 tensors, KDA weights, shared experts, and vision tower kept byte-exact FP8
     notes: 4x DGX Spark TP4 + CP4 over ConnectX-7 RoCE ring; vision, MTP-5, 1M context.
+
+  - url: https://huggingface.co/kyonjova/GLM-5.3-Flash-FP4-Local-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+      details: nvidia/GLM-5.3-Flash-FP4-Local QAD NVFP4 routed experts with losslessly compressed scales, MXFP8 KDA projections and lm_head, and replicated vision tower
+    techniques: [qad, csf]
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 1477376
+      source: publisher
+      notes: "2x DGX Spark GB10 over ConnectX-7 RoCE (93.5 GiB/Spark loaded, C=16): 1,477,376 KV tokens (10.6 GiB/Spark)."
+    notes: 2x DGX Spark TP2 core (@gb10, ~168 GB); C=16, adaptive MTP-5, 1M context (RoCEnante ABI 11 / PR #232).
+
+  - url: https://huggingface.co/rickybrent/GLM-5.3-Flash-HYPERFLARE-TP2/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      details: nvidia/GLM-5.3-Flash-FP4-Local QAD NVFP4 checkpoint with vision and MTP speculation
+    techniques: [qad]
+    metrics:
+      context_tokens: 1048576
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell 96 GB (180 GB payload, 1M context)."
+    notes: 2x RTX PRO 6000 Blackwell TP2 core (@gb202); vision, MTP speculation, 1M context (Hyperflare ABI 6 / contract 3).
+
+  - url: https://huggingface.co/rickybrent/GLM-Steam-320B-A18B-v2-NVFP4-HYPERFLARE-TP2-gb202/tree/gb202
+    hardware: gb202
+    variant: glm-steam
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: nvfp4
+      components:
+        - scope: vision_tower
+          method: mxfp8
+      details: NVFP4 package of TheDrummer GLM-Steam-320B-A18B-v2 (via cgg507/GLM-Steam-320B-A18B-v2a-NVFP4) with MXFP8 vision and MTP-5 speculation
+    metrics:
+      context_tokens: 1048576
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell 96 GB (~168.2 GiB payload, 1M context)."
+    notes: 2x RTX PRO 6000 Blackwell TP2 core (@gb202); MXFP8 vision, MTP-5 speculation, 1M context, runs on unpatched upstream Flare.

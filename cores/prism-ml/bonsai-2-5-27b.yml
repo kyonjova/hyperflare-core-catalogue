@@ -46,3 +46,22 @@ cores:
       source: publisher
       notes: "v3 Text-only on Jetson Orin Nano Super 8GB (stock flare -200M): 21.2-22.9 tok/s decode, 215.1 tok/s 2K cold prefill, 36.9K KV (-200M) up to 45.7K KV (0.95); recommended for >16K coding prompts."
     notes: SM87 / Jetson Orin Nano 8GB and AGX Orin v3 Text-only high-KV core (@text-only, ~5.8 GiB, --no-vision); hybrid GDN with disk-offloaded token embeddings and Qwen3.5 EOS fix.
+
+  - url: https://huggingface.co/local-inference-lab/Qwen3.8-27B-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    tp: [1]
+    added: 2026-12-23
+    quant:
+      method: ternary
+      bpw: 1.76
+      components:
+        - scope: mtp_head
+          method: int4
+        - scope: kv_cache
+          method: fp8
+      details: 1.76 bpw PTQ1_0 group-128 ternary trunk weights (from prism-ml/Ternary-Bonsai-2.5-27B-GGUF) with Q4_0 MTP draft head and two-plane packed FP8 E4M3 KV cache
+    metrics:
+      context_tokens: 262144
+      source: publisher
+      notes: "Jetson Orin Nano Super 8 GB / AGX Orin 64 GB (~5.84 GiB loaded, C=1, adaptive MTP up to 4 drafts)."
+    notes: Experimental SM87 / Jetson Orin text-only core (@ga10b, ~5.84 GiB) built with hyperflare-jetson-recipes; 48 GDN + 16 GQA layers, 262K context.

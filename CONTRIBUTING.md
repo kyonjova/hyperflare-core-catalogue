@@ -35,7 +35,7 @@ cores/
 | `name` | yes | Display name of the upstream model release. |
 | `company` | yes | Organization that published the upstream base model. |
 | `family` | yes | Model family label used for grouping and display. |
-| `type` | yes | `llm`, `diffusion`, or `ocr`. |
+| `type` | yes | `llm`, `diffusion`, `ocr`, or `tts`. |
 | `base_model` | yes | Hugging Face URL of the upstream base-model repository. |
 | `variants` | no | Map of `<variant-slug>` → `{ name, base_model? }`. `base` is implicit and reserved. Use variant `base_model` when a variant derives from another checkpoint (e.g. a fine-tune of another variant). |
 | `cores` | yes | List of core entries. `cores: []` is allowed for barebones recipe-seeded release skeletons (these appear in the `/submit` form so contributors can attach the first core easily, while staying hidden from the public catalogue grid until populated). |
@@ -122,6 +122,9 @@ Each core is uniquely identified by `(host, publisher, repo, hardware, build ?? 
 | `exl3` | EXL3 quantization. |
 | `trellismx` | TrellisMX quantization. |
 | `prq` | PRQ family (e.g. PRQ2/NRV1). |
+| `bvt` | BVT (Blackwell-Vernier-Trellis) quantization family. |
+| `cptc` | CPTC (e.g. CPTC-E2M1) sub-3-bit quantization. |
+| `vlce8` | VLC-E8 (Variable-Length E8 Lattice) quantization. |
 | `ternary` | Ternary / ~1.5–1.625 bpw quantization (e.g. PTQ1_0). |
 | `mixed` | Multiple weight encodings with no single bulk method (`quant.details` required). |
 | `other` | Method not yet in the vocabulary (`quant.details` required; consider extending the vocabulary via PR). |

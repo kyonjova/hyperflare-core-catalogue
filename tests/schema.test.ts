@@ -31,7 +31,7 @@ const validRelease = {
 };
 
 describe("validateReleaseFile", () => {
-  it("accepts a valid release file (including ocr type)", () => {
+  it("accepts a valid release file (including ocr and tts types and bvt/cptc/vlce8 precisions)", () => {
     const issues = validateReleaseFile(
       "cores/deepseek/deepseek-v4-1-flash-1214.yml",
       "deepseek",
@@ -47,6 +47,27 @@ describe("validateReleaseFile", () => {
       { ...validRelease, type: "ocr" },
     );
     expect(ocrIssues).toEqual([]);
+
+    const ttsIssues = validateReleaseFile(
+      "cores/qwen/qwen3-tts-0-6b.yml",
+      "qwen",
+      "qwen3-tts-0-6b",
+      { ...validRelease, type: "tts" },
+    );
+    expect(ttsIssues).toEqual([]);
+
+    for (const method of ["bvt", "cptc", "vlce8"] as const) {
+      const quantIssues = validateReleaseFile(
+        "cores/deepseek/deepseek-v4-1-flash-1214.yml",
+        "deepseek",
+        "deepseek-v4-1-flash-1214",
+        {
+          ...validRelease,
+          cores: [{ ...validRelease.cores[0]!, quant: { method, bpw: 2.42 } }],
+        },
+      );
+      expect(quantIssues).toEqual([]);
+    }
   });
 
   it("rejects reserved variant id 'base' and unknown variant references", () => {

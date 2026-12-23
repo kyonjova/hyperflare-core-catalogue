@@ -14,6 +14,13 @@
     "base_model": "https://huggingface.co/ATH-MaaS/OvisOCR3"
   },
   {
+    "company": "Baidu",
+    "family": "ERNIE",
+    "name": "ERNIE 5.5 Flash Preview",
+    "type": "llm",
+    "base_model": "https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview"
+  },
+  {
     "company": "Black Forest Labs",
     "family": "FLUX",
     "name": "FLUX.1-schnell",
@@ -182,6 +189,27 @@
     "base_model": "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8"
   },
   {
+    "company": "Prism ML",
+    "family": "Bonsai",
+    "name": "Bonsai 2 4B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf"
+  },
+  {
+    "company": "Prism ML",
+    "family": "Bonsai",
+    "name": "Bonsai 2 9B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-9B-gguf"
+  },
+  {
+    "company": "Prism ML",
+    "family": "Bonsai",
+    "name": "Bonsai 2.5 27B",
+    "type": "llm",
+    "base_model": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF"
+  },
+  {
     "company": "Qwen",
     "family": "Qwen",
     "name": "Qwen3.5 0.8B",
@@ -229,6 +257,13 @@
     "name": "Qwen4-35B-A3B",
     "type": "llm",
     "base_model": "https://huggingface.co/Qwen/Qwen4-35B-A3B"
+  },
+  {
+    "company": "Qwen",
+    "family": "Qwen3-TTS",
+    "name": "Qwen3-TTS 0.6B",
+    "type": "tts",
+    "base_model": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base"
   },
   {
     "company": "Qwen",

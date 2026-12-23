@@ -62,7 +62,7 @@ All vocabularies live in `src/lib/vocab.ts` (and are mirrored in
 [CONTRIBUTING.md](../CONTRIBUTING.md), `/llms.txt`, and
 `/schema/submission.schema.json`):
 
-- **Release types (`RELEASE_TYPES`)**: `llm`, `diffusion`, `ocr`.
+- **Release types (`RELEASE_TYPES`)**: `llm`, `diffusion`, `ocr`, `tts`.
 - **Hardware targets (`HARDWARE_LIST`)**: 15 GPU dies grouped into three
   generations (`Blackwell`, `Ada Lovelace`, `Ampere`):
   - Blackwell: `gb10` (`SM121`), `gb202` (`SM120`), `gb300` (`SM103`)
@@ -71,7 +71,7 @@ All vocabularies live in `src/lib/vocab.ts` (and are mirrored in
     (`SM86`), `ga10b` (`SM87`, Jetson Orin)
 - **Precision methods (`PRECISION_METHODS`)**: `fp32`, `bf16`, `fp16`, `bf12`,
   `fp8`, `mxfp8`, `int8`, `fp4`, `mxfp4`, `nvfp4`, `int4`, `exl3`, `trellismx`,
-  `prq`, `ternary`, `mixed`, `other`, `unknown`.
+  `prq`, `bvt`, `cptc`, `vlce8`, `ternary`, `mixed`, `other`, `unknown`.
 - **Component scopes (`COMPONENT_SCOPES`)**: `lm_head`, `embeddings`,
   `mtp_head`, `vision_tower`, `kv_cache`, `router`, `shared_experts`,
   `text_encoder`, `vae`, `other`.
@@ -106,7 +106,7 @@ and a light/dark toggle (`ThemeToggle.svelte`).
   1. Tokenized AND search across release/variant names, company, family, type,
      publisher, repo, hardware/aliases/SM, quant method/details, techniques, and
      notes.
-  2. Type segmented toggle (`All | LLM | Diffusion | OCR`; hides empty types
+  2. Type segmented toggle (`All | LLM | Diffusion | OCR | TTS`; hides empty types
      unless active).
   3. Hardware die checkboxes (shows dies present in the catalogue or active URL
      filters, with SM and GPU aliases) plus an automatic **Architecture** facet

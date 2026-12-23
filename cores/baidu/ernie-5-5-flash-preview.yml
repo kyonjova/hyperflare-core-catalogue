@@ -1,0 +1,26 @@
+name: ERNIE 5.5 Flash Preview
+company: Baidu
+family: ERNIE
+type: llm
+base_model: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/ERNIE-5.5-Flash-Preview-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-23
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+        - scope: kv_cache
+          method: fp8
+      details: MXFP4 routed SiTU MoE experts with lossless inline CSF E8M0 scales, FP8/MXFP8/BF16 dense/attention, NVFP4 DSpark draft head, FP8 Markov head, and compressed HCA + FP8 DSA KV cache
+    techniques: [csf]
+    metrics:
+      context_tokens: 1048576
+      kv_cache_tokens: 2494336
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell 96 GB (78.87 GiB/GPU fixed footprint, C=16): 2.49M logical KV tokens (29.1 GiB total pool, 426 shared snapshots)."
+    notes: 2x RTX PRO 6000 Blackwell TP2 core (~156 GiB); 43L hybrid HCA/MQA-DSA MoE (512 experts), C=16, DSpark MTP-7, 1M context.
