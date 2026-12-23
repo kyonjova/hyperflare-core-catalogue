@@ -69,6 +69,10 @@ export interface HubRepoMetadata {
   likes?: number;
   lastModified?: string;
   gated?: boolean;
+  license?: string;
+  pipelineTag?: string;
+  vision?: boolean;
+  speculative?: boolean;
   health: LinkHealthStatus;
   errorCount: number;
   checkedAt: string;

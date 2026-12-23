@@ -12,8 +12,13 @@
 
 <script lang="ts">
   import BpwSlider, { type BpwChangePayload } from "./BpwSlider.svelte";
-  import type { LineageFilter } from "../lib/filter.js";
-  import { formatHostLabel } from "../lib/format.js";
+  import {
+    CAPABILITIES,
+    getCoreCapabilities,
+    type CapabilityId,
+    type LineageFilter,
+  } from "../lib/filter.js";
+  import { formatHostLabel, formatLicenseLabel } from "../lib/format.js";
   import {
     HARDWARE_LIST,
     PRECISION_LABELS,
@@ -303,6 +308,44 @@
       count: facetCounts.techniques[tech.id] ?? 0,
     })),
   );
+
+  // 8b. Capabilities (Vision / Multimodal, Speculative Decoding — auto-hidden if none present)
+  const capabilityItems = $derived.by(() => {
+    const present = new Set<CapabilityId>();
+    for (const core of cores) {
+      for (const cap of getCoreCapabilities(core)) present.add(cap);
+    }
+    for (const cap of filters.capabilities) present.add(cap);
+    return CAPABILITIES.filter((cap) => present.has(cap.id)).map((cap) => ({
+      ...cap,
+      checked: filters.capabilities.includes(cap.id),
+      count: facetCounts.capabilities[cap.id] ?? 0,
+    }));
+  });
+
+  // 8c. License (Hub-derived, sorted by frequency desc then label asc; auto-hidden when absent)
+  const licenseItems = $derived.by(() => {
+    const totals = new Map<string, number>();
+    for (const core of cores) {
+      const lic = core.hub?.license;
+      if (lic) totals.set(lic, (totals.get(lic) ?? 0) + 1);
+    }
+    for (const lic of filters.license) {
+      if (!totals.has(lic)) totals.set(lic, 0);
+    }
+    return Array.from(totals.keys())
+      .sort(
+        (a, b) =>
+          (totals.get(b) ?? 0) - (totals.get(a) ?? 0) ||
+          formatLicenseLabel(a).localeCompare(formatLicenseLabel(b)),
+      )
+      .map((slug) => ({
+        slug,
+        label: formatLicenseLabel(slug),
+        checked: filters.license.includes(slug),
+        count: facetCounts.license[slug] ?? 0,
+      }));
+  });
 
   // 9. BPW max bound
   const maxBpwBound = $derived.by(() => {
@@ -870,6 +913,93 @@
       {/each}
     </div>
   </details>
+
+  <!-- 8b. Capabilities (auto-hidden when none present) -->
+  {#if capabilityItems.length > 0}
+    <details class="filter-group" open>
+      <summary class="filter-summary">
+        <span>Capabilities</span>
+        <span class="filter-summary-right">
+          {#if filters.capabilities.length > 0}
+            <span class="filter-active-dot" aria-hidden="true"></span>
+          {/if}
+          {@render chevron()}
+        </span>
+      </summary>
+      <div class="filter-group-body">
+        {#each capabilityItems as cap (cap.id)}
+          <label
+            class={[
+              "filter-option",
+              cap.count === 0 && !cap.checked && "is-disabled",
+            ]}
+          >
+            <span class="filter-option-main">
+              <input
+                type="checkbox"
+                class="filter-checkbox"
+                checked={cap.checked}
+                onchange={() =>
+                  onChange({
+                    capabilities: toggleString<CapabilityId>(
+                      filters.capabilities,
+                      cap.id,
+                    ),
+                  })}
+              />
+              <span class="filter-option-text">
+                <span class="filter-option-label">{cap.display}</span>
+              </span>
+            </span>
+            <span class="filter-count">{cap.count}</span>
+          </label>
+        {/each}
+      </div>
+    </details>
+  {/if}
+
+  <!-- 8c. License (collapsed by default; auto-hidden when no Hub license data present) -->
+  {#if licenseItems.length > 0}
+    <details class="filter-group">
+      <summary class="filter-summary">
+        <span>License</span>
+        <span class="filter-summary-right">
+          {#if filters.license.length > 0}
+            <span class="filter-active-dot" aria-hidden="true"></span>
+          {/if}
+          {@render chevron()}
+        </span>
+      </summary>
+      <div class="filter-group-body">
+        <div class="filter-scroll-list">
+          {#each licenseItems as lic (lic.slug)}
+            <label
+              class={[
+                "filter-option",
+                lic.count === 0 && !lic.checked && "is-disabled",
+              ]}
+            >
+              <span class="filter-option-main">
+                <input
+                  type="checkbox"
+                  class="filter-checkbox"
+                  checked={lic.checked}
+                  onchange={() =>
+                    onChange({
+                      license: toggleString(filters.license, lic.slug),
+                    })}
+                />
+                <span class="filter-option-text">
+                  <span class="filter-option-label">{lic.label}</span>
+                </span>
+              </span>
+              <span class="filter-count">{lic.count}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
+    </details>
+  {/if}
 
   <!-- 9. BPW (collapsed by default!) -->
   <details class="filter-group">

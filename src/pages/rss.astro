@@ -1,0 +1,72 @@
+---
+import RssPreview, { type RssPreviewItem } from "../components/RssPreview.svelte";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { buildRssXml, MAX_FEED_ITEMS, selectFeedCores } from "../lib/feed.js";
+import { formatBpw, formatKld, formatTokens, formatTps } from "../lib/format.js";
+import { loadProjectCatalogue } from "../lib/loader.js";
+import { resolveSiteBaseUrl } from "../lib/url.js";
+import { PRECISION_LABELS, RELEASE_TYPE_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
+
+const catalogue = loadProjectCatalogue({ includeHubMetadata: false });
+const siteRoot = resolveSiteBaseUrl(Astro.site, import.meta.env.BASE_URL);
+const normalizedBase = import.meta.env.BASE_URL.endsWith("/")
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+const feedUrl = `${siteRoot}feed.xml`;
+const rawFeedPath = `${normalizedBase}feed.xml`;
+const xml = buildRssXml(catalogue.cores, siteRoot, new Date(catalogue.generatedAt));
+
+const items: RssPreviewItem[] = selectFeedCores(catalogue.cores, MAX_FEED_ITEMS).map((core) => {
+  const metricBits: string[] = [];
+  if (core.metrics?.decode_c1_tps !== undefined) {
+    metricBits.push(`C1 ${formatTps(core.metrics.decode_c1_tps)}`);
+  }
+  if (core.metrics?.prefill_tps !== undefined) {
+    metricBits.push(`Prefill ${formatTps(core.metrics.prefill_tps)}`);
+  }
+  if (core.metrics?.kld !== undefined) {
+    metricBits.push(`KLD ${formatKld(core.metrics.kld)}`);
+  }
+  if (core.metrics?.kv_cache_tokens !== undefined) {
+    metricBits.push(`KV ${formatTokens(core.metrics.kv_cache_tokens)}`);
+  }
+
+  return {
+    id: core.id,
+    releaseId: core.releaseId,
+    releaseName: core.releaseName,
+    displayName: core.isDerivative && core.variantName ? core.variantName : core.releaseName,
+    isDerivative: core.isDerivative,
+    typeLabel: RELEASE_TYPE_LABELS[core.type],
+    publisher: core.publisher,
+    repoFullName: core.repoFullName,
+    url: core.url,
+    hardwareDisplay: core.hardwareDisplay,
+    architecture: core.architecture,
+    tpText: core.tp.map((t) => `TP${t}`).join("/"),
+    quantLabel: PRECISION_LABELS[core.quant.method],
+    bpwText: core.quant.bpw !== undefined ? formatBpw(core.quant.bpw) : null,
+    techniques: core.techniques.map((t) => TECHNIQUE_LABELS[t]),
+    build: core.build,
+    added: core.added,
+    notes: core.notes ?? null,
+    metricsSummary: metricBits.length > 0 ? metricBits.join(" · ") : null,
+  };
+});
+---
+
+<BaseLayout
+  title="RSS Feed — Hyperflare Core Catalogue"
+  description="Subscribe to newly added Hyperflare LLM, diffusion, OCR, and TTS model cores via RSS 2.0."
+  canonicalPath="rss/"
+>
+  <RssPreview
+    client:load
+    {feedUrl}
+    {rawFeedPath}
+    {xml}
+    {items}
+    totalCores={catalogue.cores.length}
+    basePath={normalizedBase}
+  />
+</BaseLayout>

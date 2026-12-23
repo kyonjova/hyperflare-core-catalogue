@@ -1,14 +1,44 @@
 import type { NormalizedCore } from "./types.js";
 import {
+  CAPABILITIES,
+  CAPABILITY_IDS,
+  CAPABILITY_LABELS,
   RELEASE_TYPES,
+  type CapabilityId,
   type HardwareId,
   type PrecisionMethod,
   type ReleaseType,
   type TechniqueId,
 } from "./vocab.js";
 
+export { CAPABILITIES, CAPABILITY_IDS, CAPABILITY_LABELS, type CapabilityId };
+
 export type LineageFilter = "base" | "derivative";
 export type SortMode = "newest" | "updated" | "downloads" | "likes" | "name";
+
+const TEXT_ONLY_RE = /\btext[-\s]?only\b|--no-vision\b/i;
+
+export function getCoreCapabilities(core: NormalizedCore): CapabilityId[] {
+  const caps: CapabilityId[] = [];
+  const hasVisionComponent =
+    core.quant.components?.some((comp) => comp.scope === "vision_tower") ?? false;
+  const isTextOnly =
+    !hasVisionComponent &&
+    (TEXT_ONLY_RE.test(core.build ?? "") ||
+      TEXT_ONLY_RE.test(core.notes ?? "") ||
+      TEXT_ONLY_RE.test(core.quant.details ?? ""));
+  if (!isTextOnly && (core.hub?.vision === true || hasVisionComponent)) {
+    caps.push("vision");
+  }
+
+  const hasMtpComponent =
+    core.quant.components?.some((comp) => comp.scope === "mtp_head") ?? false;
+  if (core.hub?.speculative === true || hasMtpComponent) {
+    caps.push("speculative");
+  }
+
+  return caps;
+}
 
 export interface FilterState {
   query: string;
@@ -22,6 +52,8 @@ export interface FilterState {
   publisher: string[];
   quant: PrecisionMethod[];
   techniques: TechniqueId[];
+  capabilities: CapabilityId[];
+  license: string[];
   bpwMin: number | null;
   bpwMax: number | null;
   includeUnlistedBpw: boolean;
@@ -42,6 +74,8 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   publisher: [],
   quant: [],
   techniques: [],
+  capabilities: [],
+  license: [],
   bpwMin: null,
   bpwMax: null,
   includeUnlistedBpw: true,
@@ -62,6 +96,8 @@ type DimensionKey =
   | "publisher"
   | "quant"
   | "techniques"
+  | "capabilities"
+  | "license"
   | "bpw"
   | "lineage"
   | "variant"
@@ -144,6 +180,20 @@ function matchesFilter(
     return false;
   }
 
+  if (exclude !== "capabilities" && state.capabilities.length > 0) {
+    const coreCaps = getCoreCapabilities(core);
+    if (!coreCaps.some((cap) => state.capabilities.includes(cap))) {
+      return false;
+    }
+  }
+
+  if (exclude !== "license" && state.license.length > 0) {
+    const coreLicense = core.hub?.license;
+    if (!coreLicense || !state.license.includes(coreLicense)) {
+      return false;
+    }
+  }
+
   if (
     exclude !== "bpw" &&
     (state.bpwMin !== null || state.bpwMax !== null || !state.includeUnlistedBpw)
@@ -193,6 +243,8 @@ export interface FacetCounts {
   publisher: Record<string, number>;
   quant: Record<string, number>;
   techniques: Record<string, number>;
+  capabilities: Record<CapabilityId, number>;
+  license: Record<string, number>;
   lineage: Record<LineageFilter, number>;
   variant: Record<string, number>;
   host: Record<string, number>;
@@ -224,6 +276,8 @@ export function computeFacetCounts(
     publisher: createCountMap(),
     quant: createCountMap(),
     techniques: createCountMap(),
+    capabilities: { vision: 0, speculative: 0 },
+    license: createCountMap(),
     lineage: { base: 0, derivative: 0 },
     variant: createCountMap(),
     host: createCountMap(),
@@ -247,6 +301,14 @@ export function computeFacetCounts(
     if (matchesFilter(core, state, tokens, "quant")) inc(counts.quant, core.quant.method);
     if (matchesFilter(core, state, tokens, "techniques")) {
       for (const tech of core.techniques) inc(counts.techniques, tech);
+    }
+    if (matchesFilter(core, state, tokens, "capabilities")) {
+      for (const cap of getCoreCapabilities(core)) {
+        counts.capabilities[cap] += 1;
+      }
+    }
+    if (matchesFilter(core, state, tokens, "license") && core.hub?.license) {
+      inc(counts.license, core.hub.license);
     }
     if (matchesFilter(core, state, tokens, "lineage")) {
       counts.lineage[core.isDerivative ? "derivative" : "base"] += 1;

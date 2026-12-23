@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { CAPABILITY_LABELS, getCoreCapabilities } from "../lib/filter.js";
   import {
     buildFlareDownloadCommand,
     copyToClipboard,
     formatKld,
+    formatLicenseLabel,
     formatMetricsSource,
     formatTimestamp,
     formatTokens,
@@ -194,6 +196,9 @@
             {#if core.build}
               <span class="badge">{core.build}</span>
             {/if}
+            {#each getCoreCapabilities(core) as cap (cap)}
+              <span class="badge badge-technique">{CAPABILITY_LABELS[cap]}</span>
+            {/each}
           </div>
           <div class="drawer-subtitle">
             {core.repoFullName}{#if core.explicitRefPath} · {core.explicitRefPath}{/if}
@@ -266,6 +271,13 @@
               <div class="drawer-kv">
                 <span class="drawer-kv-label">Build</span>
                 <span class="drawer-kv-value mono">{core.build}</span>
+              </div>
+            {/if}
+
+            {#if core.hub?.license}
+              <div class="drawer-kv">
+                <span class="drawer-kv-label">License</span>
+                <span class="drawer-kv-value">{formatLicenseLabel(core.hub.license)}</span>
               </div>
             {/if}
 

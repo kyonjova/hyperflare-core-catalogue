@@ -31,8 +31,8 @@ export const GET: APIRoute = ({ site }) => {
   \`${root}hub-metadata.json\`
 - Submission JSON Schema (Draft 2020-12, includes current release IDs & vocabularies):
   \`${root}schema/submission.schema.json\`
-- RSS 2.0 feed of newly added cores:
-  \`${root}feed.xml\`
+- RSS 2.0 feed of newly added cores (raw XML & human preview):
+  \`${root}feed.xml\` and \`${root}rss/\`
 - Per-release pages (with OpenGraph embeds):
   \`${root}models/<releaseId>/\`
 - Human web UI & submission form:

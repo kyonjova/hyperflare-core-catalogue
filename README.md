@@ -3,14 +3,15 @@
 A community-maintained, searchable catalogue of compiled [Hyperflare](https://github.com/NVIDIA/hyperflare-inference) cores across NVIDIA GPU architectures (**Blackwell** SM103/SM120/SM121, **Ada Lovelace** SM89, and **Ampere** SM80/SM86/SM87).
 
 - **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/>
-- **Submit a Core:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit/>
-- **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json) · [`feed.xml`](https://kyonjova.github.io/hyperflare-core-catalogue/feed.xml)
+- **Submit a Core / Metrics:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit/>
+- **RSS Feed:** [Preview & Subscribe (`/rss/`)](https://kyonjova.github.io/hyperflare-core-catalogue/rss/) · [`feed.xml`](https://kyonjova.github.io/hyperflare-core-catalogue/feed.xml)
+- **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json)
 - **Docs & History:** [CONTRIBUTING.md](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Changelog](CHANGELOG.md) · [Backlog](docs/TODO.md)
 
 ## Related Repositories
 
 - [Hyperflare-Inference](https://github.com/NVIDIA/hyperflare-inference) — local inference server for NVIDIA GPUs built for long conversations, coding agents, and repeated tool use
-- [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes) — Blackwell (SM103/SM120/SM121) LLM & OCR model compilation recipes
+- [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes) — Blackwell (SM103/SM120/SM121) LLM, OCR, & TTS model compilation recipes
 - [Hyperflare-Diffusion-Recipes](https://github.com/local-inference-lab/hyperflare-diffusion-recipes) — diffusion model compilation recipes
 - [Hyperflare-Ampere-Ada-Recipes](https://github.com/local-inference-lab/hyperflare-ampere-ada-recipes) — Ampere (SM80/SM86) & Ada Lovelace (SM89) model compilation recipes
 
@@ -36,7 +37,7 @@ A community-maintained, searchable catalogue of compiled [Hyperflare](https://gi
 
 ## Submitting a Core
 
-1. **Web Submission Form (recommended):** Open <https://kyonjova.github.io/hyperflare-core-catalogue/submit>, select an existing release (or add a new one), enter one or more hardware targets/builds, and click **Submit via GitHub Issue**. The `submission.yml` workflow validates the payload and opens a clean pull request for maintainer review.
+1. **Web Submission Form (recommended):** Open <https://kyonjova.github.io/hyperflare-core-catalogue/submit>, select an existing release (or add a new one), enter one or more hardware targets/builds (with optional **Fetch hints from HF** and Astrolabe benchmark parsing), and click **Submit via GitHub Issue**. The `submission.yml` workflow validates the payload and opens a clean pull request for maintainer review. You can also use **Update benchmarks / metrics** mode on `/submit` to attach metrics to an existing core.
 2. **Direct Pull Request:** Edit or add a YAML file under `cores/` following [CONTRIBUTING.md](CONTRIBUTING.md) and open a pull request against `main`.
 
 ## Data Layout

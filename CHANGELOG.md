@@ -2,6 +2,23 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [7.0.0] — 2026-12-23
+
+### Added
+- **Styled RSS feed preview page (`/rss/`)**:
+  - Extracted pure feed helpers into `src/lib/feed.ts` shared by `/feed.xml` and the new `/rss/` page (`src/pages/rss.astro`, `src/components/RssPreview.svelte`).
+  - Added one-click **Copy Feed URL**, **Copy XML**, **Open raw XML ↗**, collapsible raw RSS 2.0 XML inspector, and formatted preview cards for the latest 50 cores.
+  - Updated header and footer RSS links to open `/rss/` for human visitors while keeping `<link rel="alternate" type="application/rss+xml">` pointed at `/feed.xml` for RSS readers and Discord bots.
+- **Quick Hardware / Rig Presets & Saved Filter Views (`localStorage`)**:
+  - Added `src/lib/presets.ts` and a compact presets bar in `CatalogueApp.svelte` offering one-click rig toggles (`1×/2×/4× RTX 5090 / PRO 6000`, `1×/2×/4× DGX Spark`, `1× GB300`, `Jetson Orin` — hiding rigs with 0 matching cores).
+  - Added **`★ Save view`** bookmarking backed by `localStorage` (`hf-catalogue-saved-views-v1`, sanitized via `parseUrlState`, max 20 views) with one-click restore and removal.
+- **Hugging Face metadata auto-fill hints in `/submit`**:
+  - Added `src/lib/hf-hints.ts` and a **`Fetch hints from HF`** button next to each core URL in `SubmissionForm.svelte`.
+  - Queries public unauthenticated Hugging Face APIs (`/api/models/...`, `/refs`, `/tree/{ref}/deployments`, and bounded `README.md` prose without ever scraping shell commands) to check repo/branch reachability and surface non-destructive click-to-apply hints for branches, hardware, TP ranks, quantization method, BPW, techniques, and matching existing releases.
+- **Hub-derived Capabilities & License facets (`src/lib/hub.ts`, `src/lib/filter.ts`, `src/lib/url-state.ts`, `FilterSidebar.svelte`, `DetailDrawer.svelte`)**:
+  - Automatically extracts `license`, `pipelineTag`, `vision` (`image-text-to-text` / `vision` / `multimodal`), and `speculative` (`mtp` / `dflash` / `dflash2` / `dspark` / `speculative-decoding`) into `hub-metadata.json` from the existing Hugging Face API call (plus `vision_tower` / `mtp_head` component metadata, excluding `build: text-only` from vision).
+  - Added **Capabilities** (`Vision / Multimodal`, `Speculative Decoding`) and **License** sidebar filters, URL query sync (`capabilities=...`, `license=...`), active filter chips, search indexing, and `DetailDrawer` metadata display.
+
 ## [6.1.0] — 2026-12-23
 
 ### Added

@@ -9,25 +9,29 @@ cores/{company}/{release}.yml   # Source of truth (YAML 1.2); cores: [] allowed 
 data/recipe-suggestions.json    # Curated model suggestions seeded from hyperflare-recipes & diffusion-recipes
 data/trusted-publishers.json    # Extensible HF trusted-publisher watchlist + ignore rules for auto-discovery
 src/lib/
-  vocab.ts                      # Single source of truth for hardware dies, precisions, component scopes, techniques, hosts
-  types.ts                      # Raw YAML and normalized catalogue types (incl. CoreMetrics)
+  vocab.ts                      # Single source of truth for release types, hardware dies, precisions, component scopes, techniques, capabilities, hosts
+  types.ts                      # Raw YAML and normalized catalogue types (incl. CoreMetrics & HubRepoMetadata)
   slug.ts                       # Slug validation & deterministic slugify (max 100 chars, dots -> hyphens)
   url.ts                        # Strict HTTPS Hugging Face URL parsing & duplicate identity keys
   schema.ts                     # Per-file and cross-file validation rules (explicit key allowlists)
   loader.ts                     # YAML 1.2 loader (schema: "core", uniqueKeys: true) & CatalogueData compiler
-  filter.ts                     # Disjunctive faceting, tokenized AND search, BPW range, 5 sort modes
+  filter.ts                     # Disjunctive faceting (incl. capabilities & license), tokenized AND search, BPW range, 5 sort modes
   compare.ts                    # Pure side-by-side core diff engine (aligned components, metrics best/delta, key deltas)
-  url-state.ts                  # Shareable URL query-string state (view=models|cards|table, group=1, compare=...)
-  format.ts                     # Shared display formatters, clipboard helper, safe buildFlareDownloadCommand
+  url-state.ts                  # Shareable URL query-string state (view=models|cards|table, group=1, compare=..., capabilities, license)
+  presets.ts                    # Quick hardware/rig presets & localStorage-backed saved filter views
+  feed.ts                       # Pure RSS 2.0 XML builder & feed item selector shared by /feed.xml and /rss/
+  hf-hints.ts                   # Non-destructive public HF metadata hint fetcher & parser for /submit (no command scraping)
+  format.ts                     # Shared display formatters (incl. license labels), clipboard helper, safe buildFlareDownloadCommand
   astrolabe.ts                  # Pure parser for Astrolabe Discord (y) summaries & AstrolabeReport JSON
   submission.ts                 # Submission validation, yaml v2 parseDocument AST merger, GitHub Issue codec
-  hub.ts                        # Unauthenticated HF API metadata + /refs link-health fetcher & fallback cache
+  hub.ts                        # Unauthenticated HF API metadata (downloads, likes, license, vision/speculative) + /refs link-health fetcher
   discover.ts                   # Trusted-publisher new-repo discovery & all-repo structural drift detector
-src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm)
+src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm, ReleaseCoresView, RssPreview)
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
   index.astro                   # Main catalogue page
   submit.astro                  # Schema-driven web submission & metrics update form (/submit)
+  rss.astro                     # Styled RSS feed preview page with Copy Feed URL & Copy XML (/rss/)
   models/[releaseId].astro      # Static per-release detail pages with OpenGraph embeds (/models/<releaseId>/)
   catalogue.json.ts             # Static JSON API (/catalogue.json)
   feed.xml.ts                   # Static RSS 2.0 feed of newly added cores (/feed.xml)
@@ -51,7 +55,7 @@ CHANGELOG.md                    # Chronological release history
 ## Non-Negotiable Invariants
 
 1. **Single source of truth for vocabularies (`src/lib/vocab.ts`)**:
-   - Adding a new release type (`RELEASE_TYPES` + `RELEASE_TYPE_LABELS`), GPU die (`HARDWARE_LIST`), precision (`PRECISION_METHODS` + `PRECISION_LABELS`), component scope (`COMPONENT_SCOPES`), or technique (`TECHNIQUES`) happens in `src/lib/vocab.ts` (plus matching rows in `CONTRIBUTING.md`). Do not duplicate label maps in Svelte components.
+   - Adding a new release type (`RELEASE_TYPES` + `RELEASE_TYPE_LABELS`), GPU die (`HARDWARE_LIST`), precision (`PRECISION_METHODS` + `PRECISION_LABELS`), component scope (`COMPONENT_SCOPES`), technique (`TECHNIQUES`), or capability (`CAPABILITIES`) happens in `src/lib/vocab.ts` (plus matching rows in `CONTRIBUTING.md`). Do not duplicate label maps in Svelte components.
 2. **YAML 1.2 strictness**:
    - Always load YAML with `yaml` v2 (`{ schema: "core", uniqueKeys: true }`) so unquoted ISO dates (`added: 2026-12-20`) stay strings instead of coercing to `Date` objects.
    - Use `parseDocument()` from `yaml` when editing existing release files so comments and formatting are preserved.

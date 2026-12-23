@@ -39,6 +39,8 @@ describe("url-state", () => {
         publisher: ["local-inference-lab", "eidonix"],
         quant: ["mxfp4", "trellismx"],
         techniques: ["qad", "csf"],
+        capabilities: ["vision"],
+        license: ["mit"],
         bpwMin: 2.25,
         bpwMax: 4.5,
         includeUnlistedBpw: false,
@@ -136,11 +138,15 @@ describe("url-state", () => {
 
   it("supports both comma-separated and repeated query parameters and deduplicates values", () => {
     const parsed = parseUrlState(
-      "?hardware=gb10,gb202&hardware=gb10&tp=2,4&tp=2&quant=mxfp4&quant=mxfp4,fp8",
+      "?hardware=gb10,gb202&hardware=gb10&tp=2,4&tp=2&quant=mxfp4&quant=mxfp4,fp8&capabilities=vision,speculative,bogus&license=Apache-2.0,apache-2.0,MIT,mit",
     );
     expect(parsed.filters.hardware).toEqual(["gb10", "gb202"]);
     expect(parsed.filters.tp).toEqual([2, 4]);
     expect(parsed.filters.quant).toEqual(["mxfp4", "fp8"]);
+    expect(parsed.filters.capabilities).toEqual(["vision", "speculative"]);
+    expect(parsed.filters.license).toEqual(["apache-2.0", "mit"]);
+    expect(serializeUrlState(parsed)).toContain("capabilities=vision,speculative");
+    expect(serializeUrlState(parsed)).toContain("license=apache-2.0,mit");
   });
 
   it("falls back cleanly to safe defaults on invalid enums, prototype keys, and bad numbers", () => {

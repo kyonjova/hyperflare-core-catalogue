@@ -1,6 +1,8 @@
 import { MAX_COMPARE_CORES } from "./compare.js";
 import {
+  CAPABILITY_IDS,
   DEFAULT_FILTER_STATE,
+  type CapabilityId,
   type FilterState,
   type LineageFilter,
   type SortMode,
@@ -33,6 +35,7 @@ const VALID_RELEASE_TYPES = new Set<string>(RELEASE_TYPES);
 const VALID_HARDWARE = new Set<string>(Object.keys(HARDWARE_MAP));
 const VALID_QUANT = new Set<string>(PRECISION_METHODS);
 const VALID_TECHNIQUES = new Set<string>(TECHNIQUE_IDS);
+const VALID_CAPABILITIES = new Set<string>(CAPABILITY_IDS);
 const VALID_LINEAGE = new Set<string>(["base", "derivative"] satisfies readonly LineageFilter[]);
 const VALID_SORT_MODES = new Set<string>([
   "newest",
@@ -58,6 +61,8 @@ export function createDefaultFilterState(): FilterState {
     publisher: [],
     quant: [],
     techniques: [],
+    capabilities: [],
+    license: [],
     lineage: [],
     variant: [],
     host: [],
@@ -167,6 +172,8 @@ export function parseUrlState(search: string): CatalogueViewState {
   const publisher = readRawList(params, "publisher");
   const quant = readEnumList<PrecisionMethod>(params, "quant", VALID_QUANT);
   const techniques = readEnumList<TechniqueId>(params, "techniques", VALID_TECHNIQUES);
+  const capabilities = readEnumList<CapabilityId>(params, "capabilities", VALID_CAPABILITIES);
+  const license = dedupe(readRawList(params, "license").map((l) => l.toLowerCase()));
   let bpwMin = parsePositiveNumber(params.get("bpwMin"));
   let bpwMax = parsePositiveNumber(params.get("bpwMax"));
   if (bpwMin !== null && bpwMax !== null && bpwMin > bpwMax) {
@@ -211,6 +218,8 @@ export function parseUrlState(search: string): CatalogueViewState {
       publisher,
       quant,
       techniques,
+      capabilities,
+      license,
       bpwMin,
       bpwMax,
       includeUnlistedBpw,
@@ -279,6 +288,16 @@ export function serializeUrlState(state: CatalogueViewState): string {
     params,
     "techniques",
     filters.techniques.filter((item) => VALID_TECHNIQUES.has(item)),
+  );
+  setListParam(
+    params,
+    "capabilities",
+    filters.capabilities.filter((item) => VALID_CAPABILITIES.has(item)),
+  );
+  setListParam(
+    params,
+    "license",
+    filters.license.map((item) => item.toLowerCase()),
   );
 
   if (filters.bpwMin !== null && Number.isFinite(filters.bpwMin) && filters.bpwMin > 0) {
