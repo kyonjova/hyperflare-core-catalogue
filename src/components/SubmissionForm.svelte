@@ -14,6 +14,11 @@
   import { onDestroy, onMount } from "svelte";
   import { parseAstrolabeInput } from "../lib/astrolabe.js";
   import { copyToClipboard } from "../lib/format.js";
+  import {
+    fetchHuggingFaceCoreHints,
+    matchReleaseByBaseModels,
+    type HfCoreHints,
+  } from "../lib/hf-hints.js";
   import { slugify } from "../lib/slug.js";
   import {
     applyMetricsUpdateToYaml,
@@ -41,11 +46,13 @@
   import {
     COMPONENT_SCOPES,
     HARDWARE_LIST,
+    HARDWARE_MAP,
     METRICS_SOURCES,
     PRECISION_LABELS,
     PRECISION_METHODS,
     RELEASE_TYPE_LABELS,
     RELEASE_TYPES,
+    TECHNIQUE_LABELS,
     TECHNIQUES,
     UNQUANTIZED_PRECISION_METHODS,
     type ComponentScope,
@@ -101,6 +108,9 @@
     metricsSource: "" | MetricsSource;
     metricsNotes: string;
     notes: string;
+    hfLoading: boolean;
+    hfHints: HfCoreHints | null;
+    hfAppliedMessage: string | null;
   }
 
   const DEFAULT_REPO_SLUG = "kyonjova/hyperflare-core-catalogue";
@@ -207,6 +217,9 @@
       metricsSource: "",
       metricsNotes: "",
       notes: "",
+      hfLoading: false,
+      hfHints: null,
+      hfAppliedMessage: null,
     };
   }
 
@@ -378,9 +391,16 @@
     }
   });
 
+  const hfReqIds = new Map<number, number>();
+  const hfControllers = new Map<number, AbortController>();
+
   onDestroy(() => {
     if (copyYamlTimer) clearTimeout(copyYamlTimer);
     if (copyBodyTimer) clearTimeout(copyBodyTimer);
+    for (const ctrl of hfControllers.values()) {
+      ctrl.abort();
+    }
+    hfControllers.clear();
   });
 
   // Lookup helpers
@@ -764,6 +784,9 @@
       techniques: [...source.techniques],
       astrolabeRaw: "",
       astrolabeFeedback: null,
+      hfLoading: false,
+      hfHints: null,
+      hfAppliedMessage: null,
     };
     const next = [...coreDrafts];
     next.splice(index + 1, 0, clone);
@@ -772,7 +795,127 @@
 
   function removeCoreEntry(index: number): void {
     if (coreDrafts.length <= 1) return;
+    const removed = coreDrafts[index];
+    if (removed) {
+      hfControllers.get(removed.uid)?.abort();
+      hfControllers.delete(removed.uid);
+      hfReqIds.delete(removed.uid);
+    }
     coreDrafts = coreDrafts.filter((_, i) => i !== index);
+  }
+
+  function handleCoreUrlInput(draft: CoreDraft): void {
+    if (!draft.hfHints) return;
+    const normalizedInput = draft.url.trim().toLowerCase();
+    const expectedRepo = draft.hfHints.repoFullName.toLowerCase();
+    if (!expectedRepo || !normalizedInput.includes(`huggingface.co/${expectedRepo}`)) {
+      draft.hfHints = null;
+      draft.hfAppliedMessage = null;
+    }
+  }
+
+  async function handleFetchHfHints(draft: CoreDraft): Promise<void> {
+    const requestedUrl = draft.url.trim();
+    if (!requestedUrl) return;
+
+    hfControllers.get(draft.uid)?.abort();
+    const controller = new AbortController();
+    hfControllers.set(draft.uid, controller);
+    const reqId = (hfReqIds.get(draft.uid) ?? 0) + 1;
+    hfReqIds.set(draft.uid, reqId);
+
+    draft.hfLoading = true;
+    draft.hfAppliedMessage = null;
+    try {
+      const hints = await fetchHuggingFaceCoreHints(requestedUrl, fetch, controller.signal);
+      if (hfReqIds.get(draft.uid) !== reqId || draft.url.trim() !== requestedUrl) return;
+      draft.hfHints = hints;
+    } finally {
+      if (hfReqIds.get(draft.uid) === reqId) {
+        draft.hfLoading = false;
+        hfControllers.delete(draft.uid);
+      }
+    }
+  }
+
+  function applyHfBranchUrl(draft: CoreDraft, branch: string): void {
+    if (!draft.hfHints?.repoFullName) return;
+    const encodedBranch = branch
+      .split("/")
+      .map((seg) => encodeURIComponent(seg))
+      .join("/");
+    draft.url = `https://huggingface.co/${draft.hfHints.repoFullName}/tree/${encodedBranch}`;
+    void handleFetchHfHints(draft);
+  }
+
+  function applyMatchedReleaseHint(releaseId: string, variantId: string | null): void {
+    jumpToExistingRelease(releaseId);
+    if (variantId) {
+      variantMode = "existing";
+      existingVariantId = variantId;
+    }
+  }
+
+  function applyAllHfHints(draft: CoreDraft): void {
+    const hints = draft.hfHints;
+    if (!hints) return;
+    const applied: string[] = [];
+    if (hints.hardware) {
+      draft.hardware = hints.hardware;
+      applied.push(`Hardware: ${HARDWARE_MAP[hints.hardware].display}`);
+    }
+    if (hints.tp.length > 0) {
+      draft.tpText = hints.tp.join(", ");
+      applied.push(`TP: ${hints.tp.map((t) => `TP${t}`).join("/")}`);
+    }
+    if (hints.quantMethod) {
+      draft.quantMethod = hints.quantMethod;
+      if (UNQUANTIZED_PRECISION_METHODS.has(hints.quantMethod)) {
+        draft.metricsKldText = "";
+      }
+      applied.push(`Quant: ${PRECISION_LABELS[hints.quantMethod]}`);
+    }
+    if (hints.bpw !== null) {
+      draft.quantBpwText = String(hints.bpw);
+      applied.push(`BPW: ${hints.bpw}`);
+    }
+    if (hints.techniques.length > 0) {
+      draft.techniques = Array.from(new Set([...draft.techniques, ...hints.techniques]));
+      applied.push(
+        `Techniques: ${hints.techniques.map((t) => TECHNIQUE_LABELS[t]).join(", ")}`,
+      );
+    }
+    draft.hfAppliedMessage =
+      applied.length > 0
+        ? `Applied ${applied.join(" · ")}. Verify against the model card before submitting.`
+        : "No additional fields to apply.";
+  }
+
+  function applySingleHfHint(
+    draft: CoreDraft,
+    field: "hardware" | "tp" | "quant" | "bpw" | "techniques",
+  ): void {
+    const hints = draft.hfHints;
+    if (!hints) return;
+    if (field === "hardware" && hints.hardware) {
+      draft.hardware = hints.hardware;
+      draft.hfAppliedMessage = `Applied hardware ${HARDWARE_MAP[hints.hardware].display}.`;
+    } else if (field === "tp" && hints.tp.length > 0) {
+      draft.tpText = hints.tp.join(", ");
+      draft.hfAppliedMessage = `Applied TP ${hints.tp.join(", ")}.`;
+    } else if (field === "quant" && hints.quantMethod) {
+      draft.quantMethod = hints.quantMethod;
+      if (UNQUANTIZED_PRECISION_METHODS.has(hints.quantMethod)) {
+        draft.metricsKldText = "";
+      }
+      draft.hfAppliedMessage = `Applied quantization ${PRECISION_LABELS[hints.quantMethod]}.`;
+    } else if (field === "bpw" && hints.bpw !== null) {
+      draft.quantBpwText = String(hints.bpw);
+      draft.hfAppliedMessage = `Applied BPW ${hints.bpw}.`;
+    } else if (field === "techniques" && hints.techniques.length > 0) {
+      draft.techniques = Array.from(new Set([...draft.techniques, ...hints.techniques]));
+      draft.hfAppliedMessage = `Applied techniques ${hints.techniques.map((t) => TECHNIQUE_LABELS[t]).join(", ")}.`;
+    }
   }
 
   function toggleTpValue(coreIndex: number, value: number): void {
@@ -1705,21 +1848,207 @@
             </div>
 
             <div class="form-grid">
-              <!-- Hugging Face URL -->
+              <!-- Hugging Face URL + HF metadata hint fetcher -->
               <div class="form-field form-field-full">
                 <label class="form-label" for={`core-url-${draft.uid}`}>
                   Hugging Face Core URL <span class="form-required" aria-hidden="true">*</span>
                 </label>
-                <input
-                  id={`core-url-${draft.uid}`}
-                  type="url"
-                  class={[
-                    "form-input mono",
-                    (invalidFields.has(`${prefix}.url`) || invalidFields.has(prefix)) && "is-invalid",
-                  ]}
-                  placeholder="https://huggingface.co/publisher/repo (or .../tree/branch/subdir)"
-                  bind:value={draft.url}
-                />
+                <div class="hf-url-input-row">
+                  <input
+                    id={`core-url-${draft.uid}`}
+                    type="url"
+                    class={[
+                      "form-input mono",
+                      (invalidFields.has(`${prefix}.url`) || invalidFields.has(prefix)) && "is-invalid",
+                    ]}
+                    placeholder="https://huggingface.co/publisher/repo (or .../tree/branch/subdir)"
+                    bind:value={draft.url}
+                    oninput={() => handleCoreUrlInput(draft)}
+                  />
+                  <button
+                    type="button"
+                    class="btn btn-sm hf-fetch-btn"
+                    disabled={draft.hfLoading || draft.url.trim().length === 0}
+                    onclick={() => handleFetchHfHints(draft)}
+                    title="Query public Hugging Face metadata to check link health and suggest hardware, TP, and quant hints"
+                  >
+                    {draft.hfLoading ? "Fetching…" : "Fetch hints from HF"}
+                  </button>
+                </div>
+
+                {#if draft.hfHints}
+                  {@const hints = draft.hfHints}
+                  {@const matched = matchReleaseByBaseModels(hints.baseModels, releases)}
+                  {@const matchedNeedsSwitch = Boolean(
+                    matched &&
+                      (releaseMode !== "existing" ||
+                        selectedReleaseId !== matched.release.releaseId ||
+                        (matched.variantId !== null &&
+                          (variantMode !== "existing" || existingVariantId !== matched.variantId))),
+                  )}
+                  {@const hasAnyHint = Boolean(
+                    hints.hardware ||
+                      hints.tp.length > 0 ||
+                      hints.quantMethod ||
+                      hints.bpw !== null ||
+                      hints.techniques.length > 0,
+                  )}
+                  <div
+                    class={[
+                      "hf-hints-panel",
+                      hints.status === "ok"
+                        ? "is-ok"
+                        : hints.status === "restricted"
+                          ? "is-warn"
+                          : "is-error",
+                    ]}
+                    role="status"
+                  >
+                    <div class="hf-hints-head">
+                      <span class="hf-hints-status">{hints.statusMessage}</span>
+                      <div class="hf-hints-head-actions">
+                        {#if hasAnyHint}
+                          <button
+                            type="button"
+                            class="btn btn-primary btn-sm"
+                            onclick={() => applyAllHfHints(draft)}
+                          >
+                            Apply all hints
+                          </button>
+                        {/if}
+                        <button
+                          type="button"
+                          class="btn btn-ghost btn-sm"
+                          onclick={() => {
+                            draft.hfHints = null;
+                            draft.hfAppliedMessage = null;
+                          }}
+                          aria-label="Dismiss Hugging Face hints"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+
+                    {#if hints.branches.length > 0}
+                      <div class="hf-hints-row">
+                        <span class="hf-hints-row-label">Branches:</span>
+                        <div class="hf-hints-chips">
+                          {#each hints.branches.slice(0, 10) as branch (branch)}
+                            <button
+                              type="button"
+                              class={[
+                                "hf-hint-chip mono",
+                                hints.requestedBranch === branch && "is-active",
+                              ]}
+                              onclick={() => applyHfBranchUrl(draft, branch)}
+                              title={`Use branch @${branch} and refresh hints`}
+                            >
+                              @{branch}
+                            </button>
+                          {/each}
+                        </div>
+                      </div>
+                    {/if}
+
+                    {#if hasAnyHint}
+                      <div class="hf-hints-row">
+                        <span class="hf-hints-row-label">Click to apply:</span>
+                        <div class="hf-hints-chips">
+                          {#if hints.hardware}
+                            <button
+                              type="button"
+                              class="hf-hint-chip"
+                              onclick={() => applySingleHfHint(draft, "hardware")}
+                              title={hints.hardwareSource ?? undefined}
+                            >
+                              + Hardware: <strong>{HARDWARE_MAP[hints.hardware].display}</strong>
+                              {#if hints.hardwareSource}
+                                <span class="hf-hint-source">({hints.hardwareSource})</span>
+                              {/if}
+                            </button>
+                          {/if}
+                          {#if hints.tp.length > 0}
+                            <button
+                              type="button"
+                              class="hf-hint-chip"
+                              onclick={() => applySingleHfHint(draft, "tp")}
+                              title={hints.tpSource ?? undefined}
+                            >
+                              + TP: <strong>{hints.tp.map((t) => `TP${t}`).join("/")}</strong>
+                              {#if hints.tpSource}
+                                <span class="hf-hint-source">({hints.tpSource})</span>
+                              {/if}
+                            </button>
+                          {/if}
+                          {#if hints.quantMethod}
+                            <button
+                              type="button"
+                              class="hf-hint-chip"
+                              onclick={() => applySingleHfHint(draft, "quant")}
+                              title={hints.quantSource ?? undefined}
+                            >
+                              + Quant: <strong>{PRECISION_LABELS[hints.quantMethod]}</strong>
+                              {#if hints.quantSource}
+                                <span class="hf-hint-source">({hints.quantSource})</span>
+                              {/if}
+                            </button>
+                          {/if}
+                          {#if hints.bpw !== null}
+                            <button
+                              type="button"
+                              class="hf-hint-chip"
+                              onclick={() => applySingleHfHint(draft, "bpw")}
+                              title={hints.bpwSource ?? undefined}
+                            >
+                              + BPW: <strong>{hints.bpw}</strong>
+                            </button>
+                          {/if}
+                          {#if hints.techniques.length > 0}
+                            <button
+                              type="button"
+                              class="hf-hint-chip"
+                              onclick={() => applySingleHfHint(draft, "techniques")}
+                              title={hints.techniquesSource ?? undefined}
+                            >
+                              + Techniques:
+                              <strong>
+                                {hints.techniques.map((t) => TECHNIQUE_LABELS[t]).join(", ")}
+                              </strong>
+                            </button>
+                          {/if}
+                        </div>
+                      </div>
+                    {/if}
+
+                    {#if matched && matchedNeedsSwitch}
+                      {@const matchedVariantName =
+                        matched.variantId ? matched.release.variants[matched.variantId]?.name : null}
+                      <div class="hf-hints-row">
+                        <span class="hf-hints-row-label">Base model match:</span>
+                        <button
+                          type="button"
+                          class="hf-hint-chip"
+                          onclick={() =>
+                            applyMatchedReleaseHint(matched.release.releaseId, matched.variantId)}
+                        >
+                          Select release: <strong>{matched.release.name}</strong> ({matched.release.company})
+                          {#if matchedVariantName}
+                            · variant <strong>{matchedVariantName}</strong>
+                          {/if}
+                        </button>
+                      </div>
+                    {/if}
+
+                    {#if draft.hfAppliedMessage}
+                      <p class="hf-hints-applied">{draft.hfAppliedMessage}</p>
+                    {/if}
+
+                    <p class="hf-hints-disclaimer">
+                      Hints are advisory from Hugging Face metadata — always verify against the model card before submitting.
+                    </p>
+                  </div>
+                {/if}
               </div>
 
               <!-- Hardware -->

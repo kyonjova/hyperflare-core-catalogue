@@ -133,6 +133,18 @@ export const TECHNIQUE_LABELS: Record<TechniqueId, string> = Object.fromEntries(
   TECHNIQUES.map((t) => [t.id, t.display]),
 ) as Record<TechniqueId, string>;
 
+export const CAPABILITIES = [
+  { id: "vision", display: "Vision / Multimodal" },
+  { id: "speculative", display: "Speculative Decoding" },
+] as const;
+export type CapabilityId = (typeof CAPABILITIES)[number]["id"];
+
+export const CAPABILITY_IDS = CAPABILITIES.map((c) => c.id) as readonly CapabilityId[];
+
+export const CAPABILITY_LABELS: Record<CapabilityId, string> = Object.fromEntries(
+  CAPABILITIES.map((c) => [c.id, c.display]),
+) as Record<CapabilityId, string>;
+
 export const ALLOWED_HOSTS: Record<string, string> = {
   "huggingface.co": "huggingface",
 };

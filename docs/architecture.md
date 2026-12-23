@@ -76,6 +76,9 @@ All vocabularies live in `src/lib/vocab.ts` (and are mirrored in
   `mtp_head`, `vision_tower`, `kv_cache`, `router`, `shared_experts`,
   `text_encoder`, `vae`, `other`.
 - **Techniques (`TECHNIQUES`)**: `qad`, `qat`, `csf`.
+- **Capabilities (`CAPABILITIES`)**: `vision` (`Vision / Multimodal`),
+  `speculative` (`Speculative Decoding`) — derived automatically from Hugging
+  Face Hub metadata and `quant.components` without extra YAML fields.
 - **Allowed hosts (`ALLOWED_HOSTS`)**: `huggingface.co` (extensible string host
   model ready for additional hosts).
 
@@ -117,11 +120,15 @@ and a light/dark toggle (`ThemeToggle.svelte`).
   6. Publisher (sorted by frequency).
   7. Primary quantization method.
   8. Techniques (`QAD`, `QAT`, `CSF`).
-  9. BPW dual-thumb range slider (`BpwSlider.svelte`) with "Include cores
-     without listed BPW".
-  10. Lineage (`Base` vs `Derivatives & fine-tunes`) and release-scoped named
+  9. Capabilities (`Vision / Multimodal`, `Speculative Decoding` — derived from
+     Hub metadata and component scopes, excluding `build: text-only` from vision).
+  10. License (Hub-derived, collapsed by default, auto-hidden if Hub metadata is
+      absent).
+  11. BPW dual-thumb range slider (`BpwSlider.svelte`) with "Include cores
+      without listed BPW".
+  12. Lineage (`Base` vs `Derivatives & fine-tunes`) and release-scoped named
       variants.
-  11. Host (hidden automatically while only a single host is present).
+  13. Host (hidden automatically while only a single host is present).
 - **Sort modes**: `newest` (`added` desc, tie-broken by downloads), `updated`
   (Hub `lastModified` desc), `downloads`, `likes`, and `name`.
 
@@ -147,13 +154,23 @@ and a light/dark toggle (`ThemeToggle.svelte`).
 - **URL query sync (`src/lib/url-state.ts`)**: Encodes active filters, sort,
   view, grouping, page, and compared core IDs in the query string with browser
   history support.
+- **Quick Hardware Presets & Saved Views (`src/lib/presets.ts`)**: Provides
+  one-click rig presets (`1×/2×/4× RTX 5090 / PRO 6000`, `1×/2×/4× DGX Spark`,
+  `1× GB300`, `Jetson Orin`) and `localStorage`-backed saved filter views
+  sanitized through `parseUrlState`.
+- **RSS 2.0 Feed & Preview (`src/lib/feed.ts`, `src/pages/feed.xml.ts`,
+  `src/pages/rss.astro`)**: Publishes the 50 newest cores as RSS 2.0 XML at
+  `/feed.xml` (autodiscovered via `<link rel="alternate">`) alongside a styled
+  `/rss/` preview page with Copy Feed URL and Copy XML actions.
 
 ## Hub Metadata, Link Health & Auto-Discovery
 
 ### Hub Metadata & Link Health (`src/lib/hub.ts`, `scripts/fetch-hub-metadata.ts`)
 
 - Queries Hugging Face unauthenticated (`GET /api/models/{owner}/{repo}`, plus
-  `/refs` only when a core URL specifies an explicit revision path).
+  `/refs` only when a core URL specifies an explicit revision path), capturing
+  downloads, likes, `lastModified`, canonicalized `license`, `pipelineTag`,
+  `vision`, and `speculative` flags alongside link health.
 - Fetches the previously deployed `hub-metadata.json` from GitHub Pages as a
   fallback cache on transient errors.
 - Status policy:
@@ -190,9 +207,10 @@ job summary without modifying the rolling issue.
 
 1. **Human submission (`/submit`, `SubmissionForm.svelte`)**: Validates against
    the shared schema (`src/lib/submission.ts`), supports multi-hardware/build
-   entries, recipe autocomplete (`data/recipe-suggestions.json`), opt-in
-   Astrolabe summary/JSON paste parsing (`src/lib/astrolabe.ts`), live YAML
-   preview, Copy YAML fallback, and prefilled GitHub Issue creation.
+   entries, recipe autocomplete (`data/recipe-suggestions.json`), non-destructive
+   Hugging Face metadata hints (`src/lib/hf-hints.ts`), opt-in Astrolabe
+   summary/JSON paste parsing (`src/lib/astrolabe.ts`), live YAML preview, Copy
+   YAML fallback, and prefilled GitHub Issue creation.
 2. **Agent / API submission**: Agents read `/llms.txt` and
    `/schema/submission.schema.json` and open a GitHub Issue containing the JSON
    payload between `<!-- hyperflare-submission-start -->` and

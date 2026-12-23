@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  extractHubCapabilities,
+  extractHubLicense,
   fetchAllHubMetadata,
   fetchLiveFallbackMetadata,
   matchesAnyRef,
@@ -296,5 +298,44 @@ cores:
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("extractHubLicense and extractHubCapabilities", () => {
+  it("extracts and canonicalizes SPDX, custom license_name, and tag fallback licenses", () => {
+    expect(extractHubLicense({ cardData: { license: "apache-2.0" } })).toBe("apache-2.0");
+    expect(extractHubLicense({ cardData: { license: "other", license_name: "apache-license-2.0" } })).toBe(
+      "apache-2.0",
+    );
+    expect(
+      extractHubLicense({
+        cardData: { license: "other", license_name: "NVIDIA Open Model, Agreement" },
+      }),
+    ).toBe("nvidia-open-model-agreement");
+    expect(extractHubLicense({ tags: ["flare", "license:mit"] })).toBe("mit");
+    expect(extractHubLicense({ cardData: { license: "other" }, tags: ["license:other"] })).toBeUndefined();
+  });
+
+  it("extracts vision and speculative capabilities from pipeline_tag and HF tags", () => {
+    expect(
+      extractHubCapabilities({
+        pipeline_tag: "image-text-to-text",
+        tags: ["flare", "dflash-2"],
+      }),
+    ).toEqual({
+      pipelineTag: "image-text-to-text",
+      vision: true,
+      speculative: true,
+    });
+
+    expect(
+      extractHubCapabilities({
+        pipeline_tag: "text-generation",
+        tags: ["flare", "mtp"],
+      }),
+    ).toEqual({
+      pipelineTag: "text-generation",
+      speculative: true,
+    });
   });
 });

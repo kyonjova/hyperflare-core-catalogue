@@ -29,12 +29,5 @@ system design.
 - [ ] **ModelScope (`modelscope.cn`) host support**: Add `modelscope.cn` to
   `ALLOWED_HOSTS`, `src/lib/url.ts`, and `src/lib/hub.ts` (the schema `host`
   field is already extensible).
-- [ ] **Saved filter views & hardware landing presets**: Persist custom filter
-  presets in `localStorage` and expose quick hardware-focused entry links.
 - [ ] **Component-precision filter facet**: Surface `quant.components` as a
   filterable facet if contributor demand warrants it.
-- [ ] **Additional capability facets**: Filter by `vision`/`multimodal`,
-  speculative decoding (`mtp`/`dflash`/`dspark`), and upstream model license.
-- [ ] **Hub metadata autocomplete in `/submit`**: Optionally prefill repository
-  hints from Hugging Face Hub APIs (always confirmed by submitter and
-  maintainer before merge).

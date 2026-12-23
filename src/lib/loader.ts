@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
+import { getCoreCapabilities } from "./filter.js";
+import { formatLicenseLabel } from "./format.js";
 import { resolveCoreHubMetadata } from "./hub.js";
 import { validateCatalogueFiles, type RawCatalogueFileInput } from "./schema.js";
 import type {
@@ -207,7 +209,24 @@ export function loadCatalogue(
 
         if (Object.hasOwn(hubMetadataMap, parsed.repoKey)) {
           const hub = hubMetadataMap[parsed.repoKey];
-          if (hub) normalized.hub = resolveCoreHubMetadata(hub, parsed.explicitRefPath);
+          if (hub) {
+            normalized.hub = resolveCoreHubMetadata(hub, parsed.explicitRefPath);
+          }
+        }
+
+        const extraSearch: string[] = [];
+        if (normalized.hub?.license) {
+          extraSearch.push(normalized.hub.license, formatLicenseLabel(normalized.hub.license));
+        }
+        const caps = getCoreCapabilities(normalized);
+        if (caps.includes("vision")) {
+          extraSearch.push("vision", "multimodal");
+        }
+        if (caps.includes("speculative")) {
+          extraSearch.push("speculative");
+        }
+        if (extraSearch.length > 0) {
+          normalized.searchText = `${normalized.searchText} ${extraSearch.join(" ").toLowerCase()}`;
         }
 
         cores.push(normalized);

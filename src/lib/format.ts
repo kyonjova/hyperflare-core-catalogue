@@ -38,6 +38,42 @@ export function formatHostLabel(host: string): string {
   return host.length > 0 ? host.charAt(0).toUpperCase() + host.slice(1) : host;
 }
 
+const KNOWN_LICENSE_LABELS: Record<string, string> = {
+  mit: "MIT",
+  "apache-2.0": "Apache-2.0",
+  "apache-license-2.0": "Apache-2.0",
+  "bsd-3-clause": "BSD-3-Clause",
+  "bsd-2-clause": "BSD-2-Clause",
+  "cc-by-4.0": "CC-BY-4.0",
+  "cc-by-nc-4.0": "CC-BY-NC-4.0",
+  gemma: "Gemma",
+  "openmdw-1.1": "OpenMDW-1.1",
+  "nvidia-open-model-agreement": "NVIDIA Open Model",
+  "mistral-5-ecosystem-open-weight-license": "Mistral 5 Open Weight",
+  "amazon-ergo-open-weight-license": "Amazon Ergo Open Weight",
+  "muse-glimmer-license": "Muse Glimmer",
+  "kimi-k3.1-pro": "Kimi K3.1 Pro",
+  "flux-1-schnell": "FLUX.1-schnell",
+};
+
+export function formatLicenseLabel(slug: string): string {
+  const lower = slug.trim().toLowerCase();
+  if (!lower) return "";
+  if (Object.hasOwn(KNOWN_LICENSE_LABELS, lower)) {
+    return KNOWN_LICENSE_LABELS[lower]!;
+  }
+  const formatted = lower
+    .split(/[-_\s]+/)
+    .filter(Boolean)
+    .map((part) =>
+      part.length <= 3 && /^[a-z]+$/.test(part)
+        ? part.toUpperCase()
+        : part[0]!.toUpperCase() + part.slice(1),
+    )
+    .join(" ");
+  return formatted || lower;
+}
+
 export function buildFlareDownloadCommand(
   core: Pick<NormalizedCore, "repoFullName" | "explicitRefPath" | "hub">,
 ): string {

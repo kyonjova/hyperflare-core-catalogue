@@ -8,13 +8,33 @@
   import ModelCard from "./ModelCard.svelte";
   import { getCoreDisplayName, MAX_COMPARE_CORES } from "../lib/compare.js";
   import {
+    CAPABILITY_LABELS,
     computeFacetCounts,
     filterCores,
     sortCores,
     type FilterState,
     type SortMode,
   } from "../lib/filter.js";
-  import { formatHostLabel, formatTimestamp, lockBodyScroll } from "../lib/format.js";
+  import {
+    formatHostLabel,
+    formatLicenseLabel,
+    formatTimestamp,
+    lockBodyScroll,
+  } from "../lib/format.js";
+  import {
+    addSavedView,
+    getAvailableHardwarePresets,
+    isHardwarePresetActive,
+    loadSavedViews,
+    makeDefaultSavedViewName,
+    MAX_SAVED_VIEW_NAME_LENGTH,
+    normalizeSavedViewQuery,
+    persistSavedViews,
+    removeSavedView,
+    toggleHardwarePreset,
+    type HardwarePreset,
+    type SavedFilterView,
+  } from "../lib/presets.js";
   import type { CatalogueData, NormalizedCore } from "../lib/types.js";
   import {
     createDefaultFilterState,
@@ -53,6 +73,10 @@
   let compareModalOpen = $state(false);
   let mobileFiltersOpen = $state(false);
   let mobileCloseBtn = $state<HTMLButtonElement | undefined>(undefined);
+  let savedViews = $state<SavedFilterView[]>([]);
+  let saveViewOpen = $state(false);
+  let saveViewName = $state("");
+  let saveViewInput = $state<HTMLInputElement | undefined>(undefined);
 
   const normalizedBasePath = $derived(basePath.endsWith("/") ? basePath : `${basePath}/`);
 
@@ -94,6 +118,7 @@
     };
 
     applyParsedUrl(true);
+    savedViews = loadSavedViews();
 
     function handlePopState() {
       applyParsedUrl(false);
@@ -194,6 +219,51 @@
     selectedCore = null;
     updateViewState({ ...viewState, compare: sorted.map((c) => c.id) }, "replace");
     compareModalOpen = true;
+  }
+
+  const availablePresets = $derived(getAvailableHardwarePresets(catalogue.cores));
+  const currentNormalizedQuery = $derived(normalizeSavedViewQuery(viewState));
+
+  function handleTogglePreset(preset: HardwarePreset): void {
+    handleFilterChange(toggleHardwarePreset(viewState.filters, preset));
+  }
+
+  function openSaveViewForm(): void {
+    saveViewName = makeDefaultSavedViewName(viewState);
+    saveViewOpen = true;
+    queueMicrotask(() => {
+      saveViewInput?.focus();
+      saveViewInput?.select();
+    });
+  }
+
+  function handleSaveViewSubmit(event: SubmitEvent): void {
+    event.preventDefault();
+    const trimmed = saveViewName.trim();
+    if (!trimmed) return;
+    const next = addSavedView(savedViews, trimmed, viewState);
+    savedViews = next;
+    persistSavedViews(next);
+    saveViewOpen = false;
+    saveViewName = "";
+  }
+
+  function handleApplySavedView(view: SavedFilterView): void {
+    const parsed = parseUrlState(view.queryString);
+    updateViewState(
+      {
+        ...parsed,
+        compare: viewState.compare,
+        page: 1,
+      },
+      "push",
+    );
+  }
+
+  function handleDeleteSavedView(id: string): void {
+    const next = removeSavedView(savedViews, id);
+    savedViews = next;
+    persistSavedViews(next);
   }
 
   // Lookup maps for human-readable active filter chip labels
@@ -730,6 +800,30 @@
       });
     }
 
+    for (const cap of f.capabilities) {
+      chips.push({
+        id: `cap:${cap}`,
+        key: "Capability",
+        label: CAPABILITY_LABELS[cap],
+        remove: () =>
+          handleFilterChange({
+            capabilities: f.capabilities.filter((item) => item !== cap),
+          }),
+      });
+    }
+
+    for (const lic of f.license) {
+      chips.push({
+        id: `license:${lic}`,
+        key: "License",
+        label: formatLicenseLabel(lic),
+        remove: () =>
+          handleFilterChange({
+            license: f.license.filter((item) => item !== lic),
+          }),
+      });
+    }
+
     if (f.bpwMin !== null || f.bpwMax !== null) {
       const bpwLabel =
         f.bpwMin !== null && f.bpwMax !== null
@@ -862,6 +956,99 @@
 
   <!-- Results main column -->
   <section class="results-main" aria-label="Catalogue results">
+    <!-- Quick hardware presets & saved views bar -->
+    {#if availablePresets.length > 0 || savedViews.length > 0 || saveViewOpen}
+      <div class="presets-bar" aria-label="Quick hardware presets and saved views">
+        <div class="presets-bar-scroll">
+          <span class="presets-bar-label">Rigs</span>
+          {#each availablePresets as preset (preset.id)}
+            {@const active = isHardwarePresetActive(viewState.filters, preset)}
+            <button
+              type="button"
+              class={["preset-pill", active && "is-active"]}
+              aria-pressed={active}
+              onclick={() => handleTogglePreset(preset)}
+            >
+              <span>{preset.label}</span>
+              <span class="preset-pill-count">{preset.count}</span>
+            </button>
+          {/each}
+
+          {#if savedViews.length > 0}
+            <span class="presets-bar-divider" aria-hidden="true"></span>
+            <span class="presets-bar-label">Saved</span>
+            {#each savedViews as saved (saved.id)}
+              {@const isCurrent = saved.queryString === currentNormalizedQuery}
+              <span class={["saved-view-chip", isCurrent && "is-active"]}>
+                <button
+                  type="button"
+                  class="saved-view-apply"
+                  aria-current={isCurrent ? "true" : undefined}
+                  onclick={() => handleApplySavedView(saved)}
+                >
+                  <span aria-hidden="true">★</span>
+                  <span>{saved.name}</span>
+                </button>
+                <button
+                  type="button"
+                  class="saved-view-delete"
+                  aria-label={`Delete saved view ${saved.name}`}
+                  onclick={() => handleDeleteSavedView(saved.id)}
+                >
+                  ×
+                </button>
+              </span>
+            {/each}
+          {/if}
+        </div>
+
+        <div class="presets-bar-actions">
+          {#if saveViewOpen}
+            <form class="save-view-form" onsubmit={handleSaveViewSubmit}>
+              <input
+                bind:this={saveViewInput}
+                type="text"
+                class="save-view-input"
+                maxlength={MAX_SAVED_VIEW_NAME_LENGTH}
+                placeholder="Name this view…"
+                aria-label="Saved view name"
+                bind:value={saveViewName}
+                onkeydown={(e) => {
+                  if (e.key === "Escape") {
+                    saveViewOpen = false;
+                  }
+                }}
+              />
+              <button
+                type="submit"
+                class="btn btn-primary btn-sm"
+                disabled={saveViewName.trim().length === 0}
+              >
+                Save
+              </button>
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                onclick={() => (saveViewOpen = false)}
+              >
+                Cancel
+              </button>
+            </form>
+          {:else}
+            <button
+              type="button"
+              class="btn btn-sm btn-ghost save-view-trigger"
+              onclick={openSaveViewForm}
+              title="Bookmark current filters, sort, and view mode in this browser"
+            >
+              <span aria-hidden="true">★</span>
+              <span>Save view</span>
+            </button>
+          {/if}
+        </div>
+      </div>
+    {/if}
+
     <!-- Results toolbar -->
     <div class="results-toolbar">
       <div class="toolbar-left">
@@ -1361,7 +1548,7 @@
       {/if}
     </div>
     <div class="footer-links">
-      <a href={`${normalizedBasePath}feed.xml`}>RSS Feed</a>
+      <a href={`${normalizedBasePath}rss/`}>RSS Feed</a>
       {#if catalogue.hubRefreshedAt}
         <a href={`${normalizedBasePath}hub-metadata.json`}>hub-metadata.json</a>
       {/if}

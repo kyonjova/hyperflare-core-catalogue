@@ -70,6 +70,100 @@ interface HfModelApiResponse {
   likes?: number;
   lastModified?: string;
   gated?: boolean | string;
+  pipeline_tag?: string;
+  tags?: string[];
+  cardData?: {
+    license?: string;
+    license_name?: string;
+    pipeline_tag?: string;
+  };
+}
+
+const MAX_HUB_LICENSE_LENGTH = 80;
+
+export function normalizeLicenseSlug(raw: string): string | undefined {
+  const slug = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s,/]+/g, "-")
+    .replace(/[^a-z0-9.+_-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, MAX_HUB_LICENSE_LENGTH);
+  if (!slug || slug === "other") return undefined;
+  if (slug === "apache-license-2.0") return "apache-2.0";
+  return slug;
+}
+
+export function extractHubLicense(data: HfModelApiResponse): string | undefined {
+  const cardLicense =
+    typeof data.cardData?.license === "string" ? normalizeLicenseSlug(data.cardData.license) : undefined;
+  if (cardLicense) {
+    return cardLicense;
+  }
+
+  const cardLicenseName =
+    typeof data.cardData?.license_name === "string"
+      ? normalizeLicenseSlug(data.cardData.license_name)
+      : undefined;
+  if (cardLicenseName) {
+    return cardLicenseName;
+  }
+
+  if (Array.isArray(data.tags)) {
+    for (const raw of data.tags) {
+      if (typeof raw !== "string") continue;
+      const lower = raw.trim().toLowerCase();
+      if (lower.startsWith("license:")) {
+        const val = normalizeLicenseSlug(lower.slice("license:".length));
+        if (val) return val;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+export function extractHubCapabilities(data: HfModelApiResponse): {
+  pipelineTag?: string;
+  vision?: boolean;
+  speculative?: boolean;
+} {
+  const rawPipeline =
+    typeof data.pipeline_tag === "string" && data.pipeline_tag.trim()
+      ? data.pipeline_tag.trim().toLowerCase()
+      : typeof data.cardData?.pipeline_tag === "string" && data.cardData.pipeline_tag.trim()
+        ? data.cardData.pipeline_tag.trim().toLowerCase()
+        : undefined;
+
+  const lowerTags = new Set<string>();
+  if (Array.isArray(data.tags)) {
+    for (const raw of data.tags) {
+      if (typeof raw === "string" && raw.trim()) {
+        lowerTags.add(raw.trim().toLowerCase());
+      }
+    }
+  }
+
+  const vision =
+    rawPipeline === "image-text-to-text" ||
+    lowerTags.has("vision") ||
+    lowerTags.has("multimodal") ||
+    lowerTags.has("image-text-to-text");
+
+  const speculative =
+    lowerTags.has("speculative-decoding") ||
+    lowerTags.has("mtp") ||
+    lowerTags.has("dflash") ||
+    lowerTags.has("dflash2") ||
+    lowerTags.has("dflash-2") ||
+    lowerTags.has("dspark");
+
+  return {
+    ...(rawPipeline ? { pipelineTag: rawPipeline } : {}),
+    ...(vision ? { vision: true } : {}),
+    ...(speculative ? { speculative: true } : {}),
+  };
 }
 
 interface HfRefsApiResponse {
@@ -151,10 +245,16 @@ export async function fetchRepoMetadata(
   }
 
   const isGated = Boolean(data.gated);
+  const license = extractHubLicense(data);
+  const caps = extractHubCapabilities(data);
   const metadata: HubRepoMetadata = {
     ...(typeof data.downloads === "number" ? { downloads: data.downloads } : {}),
     ...(typeof data.likes === "number" ? { likes: data.likes } : {}),
     ...(typeof data.lastModified === "string" ? { lastModified: data.lastModified } : {}),
+    ...(license ? { license } : {}),
+    ...(caps.pipelineTag ? { pipelineTag: caps.pipelineTag } : {}),
+    ...(caps.vision ? { vision: true } : {}),
+    ...(caps.speculative ? { speculative: true } : {}),
     gated: isGated,
     health: isGated ? "restricted" : "ok",
     errorCount: 0,

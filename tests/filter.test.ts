@@ -338,4 +338,60 @@ describe("sortCores", () => {
     sortCores(sampleCores, "downloads");
     expect(sampleCores.map((c) => c.id)).toEqual(snapshot);
   });
+
+  it("filters by Hub-derived capabilities and license and excludes text-only builds from vision", () => {
+    const visionCore = makeCore({
+      id: "v1",
+      hub: {
+        license: "apache-2.0",
+        vision: true,
+        speculative: true,
+        health: "ok",
+        errorCount: 0,
+        checkedAt: "2026-12-23T00:00:00Z",
+      },
+    });
+    const textOnlyBuild = makeCore({
+      id: "v2",
+      build: "rtx5090",
+      notes: "Single-GPU RTX 5090 text-only build",
+      hub: {
+        license: "apache-2.0",
+        vision: true,
+        health: "ok",
+        errorCount: 0,
+        checkedAt: "2026-12-23T00:00:00Z",
+      },
+    });
+    const mitMtpComponentCore = makeCore({
+      id: "v3",
+      quant: {
+        method: "nvfp4",
+        components: [{ scope: "mtp_head", method: "nvfp4" }],
+      },
+      hub: {
+        license: "mit",
+        health: "ok",
+        errorCount: 0,
+        checkedAt: "2026-12-23T00:00:00Z",
+      },
+    });
+
+    const list = [visionCore, textOnlyBuild, mitMtpComponentCore];
+    expect(
+      filterCores(list, { ...DEFAULT_FILTER_STATE, capabilities: ["vision"] }).map((c) => c.id),
+    ).toEqual(["v1"]);
+    expect(
+      filterCores(list, { ...DEFAULT_FILTER_STATE, capabilities: ["speculative"] }).map((c) => c.id),
+    ).toEqual(["v1", "v3"]);
+    expect(
+      filterCores(list, { ...DEFAULT_FILTER_STATE, license: ["mit"] }).map((c) => c.id),
+    ).toEqual(["v3"]);
+
+    const counts = computeFacetCounts(list, DEFAULT_FILTER_STATE);
+    expect(counts.capabilities.vision).toBe(1);
+    expect(counts.capabilities.speculative).toBe(2);
+    expect(counts.license["apache-2.0"]).toBe(2);
+    expect(counts.license.mit).toBe(1);
+  });
 });

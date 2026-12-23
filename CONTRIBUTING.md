@@ -6,7 +6,7 @@ All catalogue entries live as YAML files under `cores/` and are reviewed by main
 
 ## Ways to Submit a Core
 
-1. **Web Submission Form (recommended)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds for the same release at once, and opens a prefilled GitHub Issue that automatically turns into a pull request.
+1. **Web Submission Form (recommended)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds at once, includes an optional **Fetch hints from HF** helper (non-destructive metadata check for branches, hardware, TP, and quant) and Astrolabe benchmark parser, and opens a prefilled GitHub Issue that automatically turns into a pull request. You can also switch to **Update benchmarks / metrics** mode to add or refresh metrics on an existing core.
 2. **Direct Pull Request**: Edit an existing file under `cores/{company}/{release}.yml` (or add a new release file) and open a pull request directly against `main`.
 
 ## Directory Layout & Naming
