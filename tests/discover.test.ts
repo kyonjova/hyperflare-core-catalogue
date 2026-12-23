@@ -131,6 +131,9 @@ describe("trusted publishers validation and helpers", () => {
     expect(extractHardwareFromName("gb10-tp3-cluster")).toBe("gb10");
     expect(extractHardwareFromName("deployments/gb202-tp4/")).toBe("gb202");
     expect(extractHardwareFromName("ga10b")).toBe("ga10b");
+    expect(extractHardwareFromName("ad102-tp1")).toBe("ad102");
+    expect(extractHardwareFromName("deployments/ga100-tp2/")).toBe("ga100");
+    expect(extractHardwareFromName("Model-FLARE-2xGA102")).toBe("ga102");
     expect(extractHardwareFromName("DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10")).toBe("gb10");
     expect(extractHardwareFromName("text-only")).toBeNull();
 

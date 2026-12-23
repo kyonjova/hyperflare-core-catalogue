@@ -86,12 +86,23 @@ Each core is uniquely identified by `(host, publisher, repo, hardware, build ?? 
 
 ### Hardware targets
 
-| Value | Display | Architecture | Common aliases |
-| --- | --- | --- | --- |
-| `gb10` | GB10 | SM121 | DGX Spark, Spark |
-| `gb202` | GB202 | SM120 | RTX 5090, RTX Pro 6000 |
-| `gb300` | GB300 | SM103 | B300 |
-| `ga10b` | GA10B | SM87 | Jetson Orin, Orin Nano, AGX Orin |
+| Value | Display | Architecture | Generation | Common aliases |
+| --- | --- | --- | --- | --- |
+| `gb10` | GB10 | SM121 | Blackwell | DGX Spark, Spark |
+| `gb202` | GB202 | SM120 | Blackwell | RTX 5090, RTX Pro 6000 |
+| `gb300` | GB300 | SM103 | Blackwell | B300 |
+| `ad102` | AD102 | SM89 | Ada Lovelace | RTX 4090, RTX 6000 Ada, L40S, L40 |
+| `ad103` | AD103 | SM89 | Ada Lovelace | RTX 4080 Super, RTX 4080, RTX 5000 Ada |
+| `ad104` | AD104 | SM89 | Ada Lovelace | RTX 4070 Ti, RTX 4070 Super, RTX 4070, RTX 4500 Ada, RTX 4000 Ada, L4 |
+| `ad106` | AD106 | SM89 | Ada Lovelace | RTX 4060 Ti, RTX 2000 Ada |
+| `ad107` | AD107 | SM89 | Ada Lovelace | RTX 4060 |
+| `ga100` | GA100 | SM80 | Ampere | A100, A800, A30 |
+| `ga102` | GA102 | SM86 | Ampere | RTX 3090 Ti, RTX 3090, RTX 3080 Ti, RTX 3080, RTX A6000, RTX A5500, RTX A5000, RTX A4500, A40, A10, A10G |
+| `ga103` | GA103 | SM86 | Ampere | RTX 3080 Ti Laptop, RTX 3060 Ti (GA103) |
+| `ga104` | GA104 | SM86 | Ampere | RTX 3070 Ti, RTX 3070, RTX 3060 Ti, RTX A4000, A16 |
+| `ga106` | GA106 | SM86 | Ampere | RTX 3060, RTX A2000 |
+| `ga107` | GA107 | SM86 | Ampere | RTX 3050, RTX A1000, A2 |
+| `ga10b` | GA10B | SM87 | Ampere | Jetson Orin, Orin Nano, AGX Orin |
 
 ### Precision / quantization methods (`quant.method` and `quant.components[].method`)
 
