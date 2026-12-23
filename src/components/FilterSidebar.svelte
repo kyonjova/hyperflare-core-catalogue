@@ -78,14 +78,17 @@
     return items;
   });
 
-  // 3. Hardware + auto-split Architecture when any SM maps to >1 die
-  const hardwareItems = $derived(
-    HARDWARE_LIST.map((hw) => ({
+  // 3. Hardware (hide dies with 0 catalogued cores unless currently selected) + auto-split Architecture when any SM maps to >1 die
+  const hardwareItems = $derived.by(() => {
+    const present = new Set<HardwareId>();
+    for (const core of cores) present.add(core.hardware);
+    for (const hwId of filters.hardware) present.add(hwId);
+    return HARDWARE_LIST.filter((hw) => present.has(hw.id)).map((hw) => ({
       ...hw,
       checked: filters.hardware.includes(hw.id),
       count: facetCounts.hardware[hw.id] ?? 0,
-    })),
-  );
+    }));
+  });
 
   const archToDies = $derived.by(() => {
     const map = new Map<string, Set<string>>();
@@ -109,7 +112,7 @@
     const set = new Set<string>(archToDies.keys());
     for (const arch of filters.architecture) set.add(arch);
     return Array.from(set)
-      .sort((a, b) => a.localeCompare(b))
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
       .map((arch) => ({
         arch,
         checked: filters.architecture.includes(arch),
@@ -514,28 +517,30 @@
       </span>
     </summary>
     <div class="filter-group-body">
-      {#each hardwareItems as hw (hw.id)}
-        <label class={["filter-option", hw.count === 0 && !hw.checked && "is-disabled"]}>
-          <span class="filter-option-main">
-            <input
-              type="checkbox"
-              class="filter-checkbox"
-              checked={hw.checked}
-              onchange={() =>
-                onChange({
-                  hardware: toggleString<HardwareId>(filters.hardware, hw.id),
-                })}
-            />
-            <span class="filter-option-text">
-              <span class="filter-option-label">{hw.display} · {hw.architecture}</span>
-              {#if hw.aliases.length > 0}
-                <span class="filter-option-sub">{hw.aliases.join(" / ")}</span>
-              {/if}
+      <div class="filter-scroll-list">
+        {#each hardwareItems as hw (hw.id)}
+          <label class={["filter-option", hw.count === 0 && !hw.checked && "is-disabled"]}>
+            <span class="filter-option-main">
+              <input
+                type="checkbox"
+                class="filter-checkbox"
+                checked={hw.checked}
+                onchange={() =>
+                  onChange({
+                    hardware: toggleString<HardwareId>(filters.hardware, hw.id),
+                  })}
+              />
+              <span class="filter-option-text">
+                <span class="filter-option-label">{hw.display} · {hw.architecture}</span>
+                {#if hw.aliases.length > 0}
+                  <span class="filter-option-sub">{hw.aliases.join(" / ")}</span>
+                {/if}
+              </span>
             </span>
-          </span>
-          <span class="filter-count">{hw.count}</span>
-        </label>
-      {/each}
+            <span class="filter-count">{hw.count}</span>
+          </label>
+        {/each}
+      </div>
     </div>
   </details>
 

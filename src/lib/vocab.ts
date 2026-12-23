@@ -1,15 +1,29 @@
+export type HardwareGeneration = "Blackwell" | "Ada Lovelace" | "Ampere";
+
 export interface HardwareInfo {
   readonly id: HardwareId;
   readonly display: string;
   readonly architecture: string;
+  readonly generation: HardwareGeneration;
   readonly aliases: readonly string[];
 }
 
 export const HARDWARE_LIST = [
-  { id: "gb10", display: "GB10", architecture: "SM121", aliases: ["DGX Spark", "Spark"] },
-  { id: "gb202", display: "GB202", architecture: "SM120", aliases: ["RTX 5090", "RTX Pro 6000"] },
-  { id: "gb300", display: "GB300", architecture: "SM103", aliases: ["B300"] },
-  { id: "ga10b", display: "GA10B", architecture: "SM87", aliases: ["Jetson Orin", "Orin Nano", "AGX Orin"] },
+  { id: "gb10", display: "GB10", architecture: "SM121", generation: "Blackwell", aliases: ["DGX Spark", "Spark"] },
+  { id: "gb202", display: "GB202", architecture: "SM120", generation: "Blackwell", aliases: ["RTX 5090", "RTX Pro 6000"] },
+  { id: "gb300", display: "GB300", architecture: "SM103", generation: "Blackwell", aliases: ["B300"] },
+  { id: "ad102", display: "AD102", architecture: "SM89", generation: "Ada Lovelace", aliases: ["RTX 4090", "RTX 6000 Ada", "L40S", "L40"] },
+  { id: "ad103", display: "AD103", architecture: "SM89", generation: "Ada Lovelace", aliases: ["RTX 4080 Super", "RTX 4080", "RTX 5000 Ada"] },
+  { id: "ad104", display: "AD104", architecture: "SM89", generation: "Ada Lovelace", aliases: ["RTX 4070 Ti", "RTX 4070 Super", "RTX 4070", "RTX 4500 Ada", "RTX 4000 Ada", "L4"] },
+  { id: "ad106", display: "AD106", architecture: "SM89", generation: "Ada Lovelace", aliases: ["RTX 4060 Ti", "RTX 2000 Ada"] },
+  { id: "ad107", display: "AD107", architecture: "SM89", generation: "Ada Lovelace", aliases: ["RTX 4060"] },
+  { id: "ga100", display: "GA100", architecture: "SM80", generation: "Ampere", aliases: ["A100", "A800", "A30"] },
+  { id: "ga102", display: "GA102", architecture: "SM86", generation: "Ampere", aliases: ["RTX 3090 Ti", "RTX 3090", "RTX 3080 Ti", "RTX 3080", "RTX A6000", "RTX A5500", "RTX A5000", "RTX A4500", "A40", "A10", "A10G"] },
+  { id: "ga103", display: "GA103", architecture: "SM86", generation: "Ampere", aliases: ["RTX 3080 Ti Laptop", "RTX 3060 Ti (GA103)"] },
+  { id: "ga104", display: "GA104", architecture: "SM86", generation: "Ampere", aliases: ["RTX 3070 Ti", "RTX 3070", "RTX 3060 Ti", "RTX A4000", "A16"] },
+  { id: "ga106", display: "GA106", architecture: "SM86", generation: "Ampere", aliases: ["RTX 3060", "RTX A2000"] },
+  { id: "ga107", display: "GA107", architecture: "SM86", generation: "Ampere", aliases: ["RTX 3050", "RTX A1000", "A2"] },
+  { id: "ga10b", display: "GA10B", architecture: "SM87", generation: "Ampere", aliases: ["Jetson Orin", "Orin Nano", "AGX Orin"] },
 ] as const;
 
 export type HardwareId = (typeof HARDWARE_LIST)[number]["id"];

@@ -126,6 +126,22 @@
       : `${hw.display} · ${hw.architecture}`;
   }
 
+  const hardwareGroups = (() => {
+    const groups: Array<{
+      generation: string;
+      items: Array<(typeof HARDWARE_LIST)[number]>;
+    }> = [];
+    for (const hw of HARDWARE_LIST) {
+      let group = groups.find((g) => g.generation === hw.generation);
+      if (!group) {
+        group = { generation: hw.generation, items: [] };
+        groups.push(group);
+      }
+      group.items.push(hw);
+    }
+    return groups;
+  })();
+
   function parseTpText(raw: string): number[] {
     return raw
       .split(/[,\s]+/)
@@ -1254,8 +1270,12 @@
                   class={["form-select", invalidFields.has(`${prefix}.hardware`) && "is-invalid"]}
                   bind:value={draft.hardware}
                 >
-                  {#each HARDWARE_LIST as hw (hw.id)}
-                    <option value={hw.id}>{formatHardwareOption(hw)}</option>
+                  {#each hardwareGroups as group (group.generation)}
+                    <optgroup label={group.generation}>
+                      {#each group.items as hw (hw.id)}
+                        <option value={hw.id}>{formatHardwareOption(hw)}</option>
+                      {/each}
+                    </optgroup>
                   {/each}
                 </select>
               </div>

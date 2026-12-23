@@ -399,6 +399,28 @@ describe("validateReleaseFile", () => {
       ),
     ).toBe(true);
   });
+
+  it("accepts Ada Lovelace (SM89) and Ampere (SM80/SM86) hardware dies", () => {
+    for (const hardware of [
+      "ad102",
+      "ad103",
+      "ad104",
+      "ad106",
+      "ad107",
+      "ga100",
+      "ga102",
+      "ga103",
+      "ga104",
+      "ga106",
+      "ga107",
+    ] as const) {
+      const release = {
+        ...validRelease,
+        cores: [{ ...validRelease.cores[0]!, hardware }],
+      };
+      expect(validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", release)).toEqual([]);
+    }
+  });
 });
 
 describe("validateCatalogueFiles cross-file invariants", () => {

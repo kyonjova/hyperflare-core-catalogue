@@ -1,6 +1,6 @@
 # Hyperflare Core Catalogue
 
-A community-maintained, searchable catalogue of compiled [Hyperflare](https://github.com/NVIDIA/hyperflare-inference) cores across NVIDIA GPU targets (**GB10** / SM121, **GB202** / SM120, **GB300** / SM103, and **GA10B** / SM87).
+A community-maintained, searchable catalogue of compiled [Hyperflare](https://github.com/NVIDIA/hyperflare-inference) cores across NVIDIA GPU architectures (**Blackwell** SM103/SM120/SM121, **Ada Lovelace** SM89, and **Ampere** SM80/SM86/SM87).
 
 - **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/>
 - **Submit a Core:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit/>
@@ -10,17 +10,29 @@ A community-maintained, searchable catalogue of compiled [Hyperflare](https://gi
 ## Related Repositories
 
 - [Hyperflare-Inference](https://github.com/NVIDIA/hyperflare-inference) — local inference server for NVIDIA GPUs built for long conversations, coding agents, and repeated tool use
-- [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes) — LLM & OCR model compilation recipes
+- [Hyperflare-Recipes](https://github.com/local-inference-lab/hyperflare-recipes) — Blackwell (SM103/SM120/SM121) LLM & OCR model compilation recipes
 - [Hyperflare-Diffusion-Recipes](https://github.com/local-inference-lab/hyperflare-diffusion-recipes) — diffusion model compilation recipes
+- [Hyperflare-Ampere-Ada-Recipes](https://github.com/local-inference-lab/hyperflare-ampere-ada-recipes) — Ampere (SM80/SM86) & Ada Lovelace (SM89) model compilation recipes
 
 ## Supported GPU Targets
 
-| Target | Architecture | Common Hardware |
-| --- | --- | --- |
-| `gb10` (**GB10**) | SM121 | DGX Spark |
-| `gb202` (**GB202**) | SM120 | RTX 5090, RTX Pro 6000 |
-| `gb300` (**GB300**) | SM103 | B300 |
-| `ga10b` (**GA10B**) | SM87 | Jetson Orin, Orin Nano, AGX Orin |
+| Target | Architecture | Generation | Common Hardware |
+| --- | --- | --- | --- |
+| `gb10` (**GB10**) | SM121 | Blackwell | DGX Spark |
+| `gb202` (**GB202**) | SM120 | Blackwell | RTX 5090, RTX Pro 6000 |
+| `gb300` (**GB300**) | SM103 | Blackwell | B300 |
+| `ad102` (**AD102**) | SM89 | Ada Lovelace | RTX 4090, RTX 6000 Ada, L40S, L40 |
+| `ad103` (**AD103**) | SM89 | Ada Lovelace | RTX 4080 Super, RTX 4080, RTX 5000 Ada |
+| `ad104` (**AD104**) | SM89 | Ada Lovelace | RTX 4070 Ti, RTX 4070 Super, RTX 4070, RTX 4500 Ada, RTX 4000 Ada, L4 |
+| `ad106` (**AD106**) | SM89 | Ada Lovelace | RTX 4060 Ti, RTX 2000 Ada |
+| `ad107` (**AD107**) | SM89 | Ada Lovelace | RTX 4060 |
+| `ga100` (**GA100**) | SM80 | Ampere | A100, A800, A30 |
+| `ga102` (**GA102**) | SM86 | Ampere | RTX 3090 Ti, RTX 3090, RTX 3080 Ti, RTX 3080, RTX A6000, A40, A10/A10G |
+| `ga103` (**GA103**) | SM86 | Ampere | RTX 3080 Ti Laptop, RTX 3060 Ti (GA103) |
+| `ga104` (**GA104**) | SM86 | Ampere | RTX 3070 Ti, RTX 3070, RTX 3060 Ti, RTX A4000, A16 |
+| `ga106` (**GA106**) | SM86 | Ampere | RTX 3060, RTX A2000 |
+| `ga107` (**GA107**) | SM86 | Ampere | RTX 3050, RTX A1000, A2 |
+| `ga10b` (**GA10B**) | SM87 | Ampere | Jetson Orin, Orin Nano, AGX Orin |
 
 ## Submitting a Core
 
