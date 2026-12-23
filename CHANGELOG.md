@@ -2,6 +2,21 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [6.0.0] — 2026-12-23
+
+### Added
+- **Metrics update submission mode (`mode: "update_metrics"`)**:
+  - Added `MetricsUpdateSubmissionPayload`, `validateMetricsUpdatePayload`, `applyMetricsUpdateToYaml`, and `extractAnySubmissionPayloadFromIssueBody` in `src/lib/submission.ts` plus full Issue-to-PR support in `scripts/apply-submission.ts`.
+  - Added a top-level **`Update benchmarks / metrics`** mode in `/submit` (`SubmissionForm.svelte`) with Astrolabe paste parsing, deep-link query prefill (`?mode=update_metrics&release=...&core=...`), and **`+ Submit benchmarks` / `Update benchmarks →`** links inside `DetailDrawer.svelte`.
+  - Updated `/schema/submission.schema.json` (`oneOf`) and `/llms.txt` with `update_metrics` schema and examples.
+- **RSS 2.0 feed (`/feed.xml`)**: Static Astro endpoint (`src/pages/feed.xml.ts`) publishing the 50 most recently added cores with XML escaping, categories, metrics summaries, `<link rel="alternate" type="application/rss+xml">` autodiscovery in `BaseLayout.astro`, and a footer link.
+- **Per-release detail pages (`/models/<releaseId>/`) with OpenGraph/Discord embeds**:
+  - Static dynamic routes (`src/pages/models/[releaseId].astro`) and interactive `ReleaseCoresView.svelte` island supporting quick hardware/variant filtering, `DetailDrawer`, and side-by-side Core Diff, plus `Model page ↗` links from the catalogue drill-down bar and `DetailDrawer`.
+  - Added OpenGraph (`og:*`), Twitter Card (`twitter:*`), and canonical URL meta tags to `BaseLayout.astro`.
+
+### Changed
+- Replaced the 1px radial-gradient dot starfield in `src/styles/theme.css` with layered 4-point SVG sparkle stars matching the astral brand mark.
+
 ## [5.0.0] — 2026-12-23
 
 ### Added

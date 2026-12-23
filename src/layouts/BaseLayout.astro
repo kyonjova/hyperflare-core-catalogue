@@ -1,6 +1,7 @@
 ---
 import pkg from "../../package.json";
 import ThemeToggle from "../components/ThemeToggle.svelte";
+import { resolveSiteBaseUrl } from "../lib/url.js";
 import "../styles/theme.css";
 
 const majorMinor = pkg.version.split(".").slice(0, 2).join(".");
@@ -10,19 +11,37 @@ interface Props {
   title?: string;
   description?: string;
   submitUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  canonicalPath?: string;
 }
 
 const REPO_URL = "https://github.com/kyonjova/hyperflare-core-catalogue";
 
 const baseUrl = import.meta.env.BASE_URL;
 const normalizedBase = baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
-const DEFAULT_SUBMIT_URL = `${normalizedBase}submit`;
+const DEFAULT_SUBMIT_URL = `${normalizedBase}submit/`;
 
 const {
   title = "Hyperflare Core Catalogue",
   description = "Community catalogue of LLM, diffusion, and OCR model cores for Hyperflare.",
   submitUrl = DEFAULT_SUBMIT_URL,
+  ogTitle,
+  ogDescription,
+  canonicalPath,
 } = Astro.props;
+
+const siteRoot = resolveSiteBaseUrl(Astro.site, import.meta.env.BASE_URL);
+const normalizedPathname = Astro.url.pathname.endsWith("/")
+  ? Astro.url.pathname
+  : `${Astro.url.pathname}/`;
+const resolvedCanonicalUrl = canonicalPath
+  ? new URL(canonicalPath.replace(/^\/+/, ""), siteRoot).toString()
+  : Astro.site
+    ? new URL(normalizedPathname, Astro.site).toString()
+    : siteRoot;
+const resolvedOgTitle = ogTitle ?? title;
+const resolvedOgDescription = ogDescription ?? description;
 
 const isExternalSubmit = /^https?:\/\//i.test(submitUrl);
 const faviconSvg =
@@ -38,6 +57,21 @@ const faviconSvg =
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
+    <link rel="canonical" href={resolvedCanonicalUrl} />
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title="Hyperflare Core Catalogue RSS Feed"
+      href={`${normalizedBase}feed.xml`}
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Hyperflare Core Catalogue" />
+    <meta property="og:title" content={resolvedOgTitle} />
+    <meta property="og:description" content={resolvedOgDescription} />
+    <meta property="og:url" content={resolvedCanonicalUrl} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={resolvedOgTitle} />
+    <meta name="twitter:description" content={resolvedOgDescription} />
     <title>{title}</title>
     <link rel="icon" type="image/svg+xml" href={faviconSvg} />
     <script is:inline>
@@ -85,6 +119,31 @@ const faviconSvg =
           </a>
 
           <nav class="header-nav" aria-label="Primary navigation">
+            <a
+              class="header-link"
+              href={`${normalizedBase}feed.xml`}
+              aria-label="RSS feed of newly added cores"
+              title="RSS Feed (newly added cores)"
+            >
+              <svg
+                width="15"
+                height="15"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M4 11a9 9 0 0 1 9 9" />
+                <path d="M4 4a16 16 0 0 1 16 16" />
+                <circle cx="5" cy="19" r="1.5" fill="currentColor" stroke="none" />
+              </svg>
+              <span class="header-link-text">RSS</span>
+            </a>
+
             <a
               class="header-link"
               href={REPO_URL}

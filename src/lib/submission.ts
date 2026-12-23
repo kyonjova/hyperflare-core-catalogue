@@ -74,9 +74,26 @@ export type SubmissionVariantInput =
 
 export interface SubmissionPayload {
   schemaVersion: 1;
+  mode?: "add_cores";
   release: SubmissionReleaseInput;
   variant: SubmissionVariantInput;
   cores: SubmissionCoreInput[];
+}
+
+export interface MetricsUpdateSubmissionPayload {
+  schemaVersion: 1;
+  mode: "update_metrics";
+  releaseId: string;
+  coreId: string;
+  metrics: CoreMetrics;
+}
+
+export type AnySubmissionPayload = SubmissionPayload | MetricsUpdateSubmissionPayload;
+
+export function isMetricsUpdatePayload(
+  payload: AnySubmissionPayload,
+): payload is MetricsUpdateSubmissionPayload {
+  return payload.mode === "update_metrics";
 }
 
 export interface TargetReleasePath {
@@ -94,6 +111,10 @@ export interface PrefilledIssueResult {
 
 export type ExtractSubmissionResult =
   | { ok: true; payload: SubmissionPayload }
+  | { ok: false; error: string };
+
+export type ExtractAnySubmissionResult =
+  | { ok: true; payload: AnySubmissionPayload }
   | { ok: false; error: string };
 
 const utf8Encoder = new TextEncoder();
@@ -307,10 +328,36 @@ function canonicalizePayload(payload: SubmissionPayload): SubmissionPayload {
   };
 }
 
+function canonicalizeMetricsUpdatePayload(
+  payload: MetricsUpdateSubmissionPayload,
+): MetricsUpdateSubmissionPayload {
+  const cleanedMetrics = isPlainRecord(payload.metrics)
+    ? cleanMetrics(payload.metrics as CoreMetrics)
+    : undefined;
+  return {
+    schemaVersion: 1,
+    mode: "update_metrics",
+    releaseId: payload.releaseId.trim(),
+    coreId: payload.coreId.trim().toLowerCase(),
+    metrics: cleanedMetrics ?? ({} as CoreMetrics),
+  };
+}
+
 export function resolveTargetReleasePath(
-  payload: SubmissionPayload,
+  payload: AnySubmissionPayload,
   existingReleases: readonly NormalizedRelease[],
 ): TargetReleasePath | null {
+  if (isMetricsUpdatePayload(payload)) {
+    const releaseId = payload.releaseId.trim();
+    const match = existingReleases.find((r) => r.releaseId === releaseId);
+    if (!match) return null;
+    return {
+      companySlug: match.companySlug,
+      releaseId: match.releaseId,
+      filePath: match.filePath,
+    };
+  }
+
   if (payload.release.mode === "existing") {
     const releaseId = payload.release.releaseId.trim();
     const match = existingReleases.find((r) => r.releaseId === releaseId);
@@ -337,6 +384,146 @@ export function resolveTargetReleasePath(
     releaseId,
     filePath: `cores/${companySlug}/${releaseId}.yml`,
   };
+}
+
+export function validateMetricsUpdatePayload(
+  payload: MetricsUpdateSubmissionPayload,
+  existingReleases: readonly NormalizedRelease[],
+  existingCores: readonly NormalizedCore[],
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const target = resolveTargetReleasePath(payload, existingReleases);
+  const file = target?.filePath ?? "submission";
+  const push = (field: string, message: string) => issues.push({ file, field, message });
+
+  if (payload.schemaVersion !== 1) {
+    push("schemaVersion", "`schemaVersion` must be 1");
+  }
+  if (payload.mode !== "update_metrics") {
+    push("mode", '`mode` must be "update_metrics"');
+  }
+
+  try {
+    const canonical = canonicalizeMetricsUpdatePayload(payload);
+    if (exceedsUtf8ByteLimit(serializeSafeJson(canonical), MAX_SUBMISSION_PAYLOAD_BYTES)) {
+      push(
+        "payload",
+        `Submission payload exceeds maximum allowed size (${MAX_SUBMISSION_PAYLOAD_BYTES} bytes)`,
+      );
+    }
+    if (exceedsUtf8ByteLimit(buildIssuePayloadBlock(canonical), MAX_SUBMISSION_BODY_BYTES)) {
+      push(
+        "body",
+        `Submission issue body exceeds maximum allowed size (${MAX_SUBMISSION_BODY_BYTES} bytes)`,
+      );
+    }
+  } catch {
+    // Malformed runtime fields will be reported below.
+  }
+
+  const releaseId = typeof payload.releaseId === "string" ? payload.releaseId.trim() : "";
+  const coreId = typeof payload.coreId === "string" ? payload.coreId.trim().toLowerCase() : "";
+
+  const existingRelease = existingReleases.find((r) => r.releaseId === releaseId);
+  if (!existingRelease) {
+    push("releaseId", `Unknown release "${releaseId}"`);
+  }
+
+  let matchedCore: NormalizedCore | undefined;
+  if (!coreId) {
+    push("coreId", "`coreId` must be a non-empty core identity string");
+  } else {
+    matchedCore = existingCores.find((c) => c.id.toLowerCase() === coreId);
+    if (!matchedCore) {
+      push("coreId", `Unknown core "${payload.coreId}"`);
+    } else if (existingRelease && matchedCore.releaseId !== existingRelease.releaseId) {
+      push(
+        "coreId",
+        `Core "${payload.coreId}" belongs to release "${matchedCore.releaseId}", not "${existingRelease.releaseId}"`,
+      );
+    }
+  }
+
+  if (!isPlainRecord(payload.metrics)) {
+    push("metrics", "`metrics` must be an object with at least one numeric measurement");
+    return issues;
+  }
+
+  // Validate metrics via validateReleaseFile on a synthetic copy of the target core so every
+  // schema rule (positive numbers, concurrency dependency, notes length, and unquantized KLD
+  // rejection) stays in one single source of truth.
+  const targetRelease = existingRelease;
+  const syntheticCore: CoreEntry = matchedCore
+    ? {
+        url: matchedCore.url,
+        hardware: matchedCore.hardware,
+        ...(matchedCore.build ? { build: matchedCore.build } : {}),
+        ...(matchedCore.variantId !== "base" ? { variant: matchedCore.variantId } : {}),
+        tp: [...matchedCore.tp],
+        added: matchedCore.added,
+        quant: matchedCore.quant,
+        ...(matchedCore.techniques.length > 0 ? { techniques: [...matchedCore.techniques] } : {}),
+        metrics: payload.metrics,
+        ...(matchedCore.notes ? { notes: matchedCore.notes } : {}),
+      }
+    : {
+        url: "https://huggingface.co/placeholder/core",
+        hardware: "gb10",
+        tp: [1],
+        added: "2026-01-01",
+        quant: { method: "unknown" },
+        metrics: payload.metrics,
+      };
+
+  const syntheticRelease: ReleaseFile = targetRelease
+    ? {
+        name: targetRelease.name,
+        company: targetRelease.company,
+        family: targetRelease.family,
+        type: targetRelease.type,
+        base_model: targetRelease.baseModel,
+        ...(Object.keys(targetRelease.variants).length > 0
+          ? { variants: targetRelease.variants }
+          : {}),
+        cores: [syntheticCore],
+      }
+    : {
+        name: "Placeholder",
+        company: "Placeholder",
+        family: "Placeholder",
+        type: "llm",
+        base_model: "https://huggingface.co/placeholder/model",
+        cores: [syntheticCore],
+      };
+
+  const schemaIssues = validateReleaseFile(
+    file,
+    targetRelease?.companySlug ?? "placeholder",
+    targetRelease?.releaseId ?? "placeholder",
+    syntheticRelease,
+  );
+  for (const issue of schemaIssues) {
+    if (issue.field === "cores[0].metrics" || issue.field.startsWith("cores[0].metrics.")) {
+      issues.push({
+        ...issue,
+        field: issue.field.replace(/^cores\[0\]\./, ""),
+      });
+    }
+  }
+
+  if (matchedCore && matchedCore.metrics && issues.length === 0) {
+    const nextCleaned = cleanMetrics(payload.metrics);
+    const prevCleaned = cleanMetrics(matchedCore.metrics);
+    const isUnchanged = Array.from(ALLOWED_METRICS_KEYS).every((key) => {
+      const k = key as keyof CoreMetrics;
+      return nextCleaned?.[k] === prevCleaned?.[k];
+    });
+    if (isUnchanged) {
+      push("metrics", "Updated metrics are identical to the existing metrics on this core");
+    }
+  }
+
+  return issues;
 }
 
 export function validateSubmissionPayload(
@@ -855,6 +1042,77 @@ export function applySubmissionToYaml(
   return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
 }
 
+export function applyMetricsUpdateToYaml(
+  existingYaml: string,
+  payload: MetricsUpdateSubmissionPayload,
+): string {
+  const doc = parseDocument(existingYaml, { schema: "core", uniqueKeys: true });
+  if (doc.errors.length > 0) {
+    throw new Error(`Failed to parse existing YAML: ${doc.errors[0]?.message ?? "unknown error"}`);
+  }
+  if (!isMap(doc.contents)) {
+    throw new Error("Existing YAML root must be a mapping");
+  }
+
+  const coresNode = doc.get("cores", true);
+  if (!isSeq(coresNode)) {
+    throw new Error("Existing 'cores' field is not a YAML sequence");
+  }
+
+  const targetCoreId = payload.coreId.trim().toLowerCase();
+  let matchedCoreMap: YAMLMap<unknown, unknown> | null = null;
+
+  for (const item of coresNode.items) {
+    if (!isMap(item)) continue;
+    const rawUrl = item.get("url");
+    const rawHw = item.get("hardware");
+    const rawBuild = item.get("build");
+    if (typeof rawUrl !== "string" || typeof rawHw !== "string") continue;
+    const parsedUrl = parseCoreUrl(rawUrl);
+    if (!parsedUrl.ok) continue;
+    const buildSlug = typeof rawBuild === "string" ? trimOptional(rawBuild) : undefined;
+    const idKey = coreIdentityKey(
+      parsedUrl.host,
+      parsedUrl.publisher,
+      parsedUrl.repo,
+      rawHw,
+      buildSlug,
+    );
+    if (idKey.toLowerCase() === targetCoreId) {
+      matchedCoreMap = item as YAMLMap<unknown, unknown>;
+      break;
+    }
+  }
+
+  if (!matchedCoreMap) {
+    throw new Error(`Could not find core "${payload.coreId}" in release YAML`);
+  }
+
+  const metricsNode = buildMetricsNode(doc, payload.metrics);
+  if (!metricsNode) {
+    throw new Error("Metrics update payload contains no valid metric fields");
+  }
+
+  const existingIdx = matchedCoreMap.items.findIndex(
+    (pair) => isScalar(pair.key) && pair.key.value === "metrics",
+  );
+  if (existingIdx !== -1) {
+    matchedCoreMap.items[existingIdx]!.value = metricsNode;
+  } else {
+    const metricsPair = doc.createPair("metrics", metricsNode);
+    const notesIdx = matchedCoreMap.items.findIndex(
+      (pair) => isScalar(pair.key) && pair.key.value === "notes",
+    );
+    if (notesIdx !== -1) {
+      matchedCoreMap.items.splice(notesIdx, 0, metricsPair);
+    } else {
+      matchedCoreMap.items.push(metricsPair);
+    }
+  }
+
+  return doc.toString({ lineWidth: 0, flowCollectionPadding: false });
+}
+
 export function escapeMarkdownInline(value: string): string {
   return value
     .replace(/[\r\n]+/g, " ")
@@ -896,14 +1154,53 @@ function sanitizeTitleInline(text: string): string {
     .trim();
 }
 
-function serializeSafeJson(payload: SubmissionPayload): string {
+function serializeSafeJson(payload: AnySubmissionPayload): string {
   return JSON.stringify(payload, null, 2)
     .replace(/</g, "\\u003c")
     .replace(/>/g, "\\u003e")
     .replace(/`/g, "\\u0060");
 }
 
-export function buildIssuePayloadBlock(payload: SubmissionPayload): string {
+function summarizeMetricsInline(metrics: CoreMetrics): string[] {
+  const parts: string[] = [];
+  if (metrics.decode_c1_tps !== undefined) parts.push(`Decode C1: ${metrics.decode_c1_tps} t/s`);
+  if (metrics.decode_peak_tps !== undefined) {
+    const conc =
+      metrics.decode_peak_concurrency !== undefined ? ` @ C${metrics.decode_peak_concurrency}` : "";
+    parts.push(`Peak decode: ${metrics.decode_peak_tps} t/s${conc}`);
+  }
+  if (metrics.prefill_tps !== undefined) parts.push(`Prefill: ${metrics.prefill_tps} t/s`);
+  if (metrics.kld !== undefined) parts.push(`KLD: ${metrics.kld}`);
+  if (metrics.context_tokens !== undefined) parts.push(`Context: ${metrics.context_tokens} tokens`);
+  if (metrics.kv_cache_tokens !== undefined) {
+    parts.push(`KV cache: ${metrics.kv_cache_tokens} tokens`);
+  }
+  if (metrics.source !== undefined) parts.push(`Source: ${metrics.source}`);
+  return parts;
+}
+
+export function buildIssuePayloadBlock(payload: AnySubmissionPayload): string {
+  if (isMetricsUpdatePayload(payload)) {
+    const canonical = canonicalizeMetricsUpdatePayload(payload);
+    const metricLines = summarizeMetricsInline(canonical.metrics);
+    const lines: string[] = [
+      "### Hyperflare Core Metrics Update",
+      "",
+      `- **Release:** \`${sanitizeCodeSpan(canonical.releaseId)}\``,
+      `- **Core ID:** \`${sanitizeCodeSpan(canonical.coreId)}\``,
+      ...(metricLines.length > 0
+        ? [`- **Metrics:** ${metricLines.map((p) => escapeMarkdownInline(p)).join(" · ")}`]
+        : []),
+      "",
+      SUBMISSION_START_MARKER,
+      "```json",
+      serializeSafeJson(canonical),
+      "```",
+      SUBMISSION_END_MARKER,
+    ];
+    return lines.join("\n");
+  }
+
   const canonical = canonicalizePayload(payload);
   const lines: string[] = ["### Hyperflare Core Submission", ""];
 
@@ -953,8 +1250,37 @@ export function buildIssuePayloadBlock(payload: SubmissionPayload): string {
 
 export function buildPrefilledIssueUrl(
   repoSlug: string,
-  payload: SubmissionPayload,
+  payload: AnySubmissionPayload,
 ): PrefilledIssueResult {
+  if (isMetricsUpdatePayload(payload)) {
+    const canonical = canonicalizeMetricsUpdatePayload(payload);
+    const hwToken = canonical.coreId.split(":")[2] ?? "";
+    const hwDisplay =
+      Object.hasOwn(HARDWARE_MAP, hwToken)
+        ? HARDWARE_MAP[hwToken as HardwareId].display
+        : hwToken.toUpperCase();
+    const hwSuffix = hwDisplay ? ` (${hwDisplay})` : "";
+    const title = sanitizeTitleInline(`Metrics update: ${canonical.releaseId}${hwSuffix}`);
+    const body = buildIssuePayloadBlock(canonical);
+
+    const params = new URLSearchParams({
+      template: "core-submission.md",
+      labels: "core-submission",
+      title,
+      body,
+    });
+
+    const cleanRepoSlug = repoSlug.replace(/^\/+|\/+$/g, "");
+    const url = `https://github.com/${cleanRepoSlug}/issues/new?${params.toString()}`;
+
+    return {
+      url,
+      body,
+      title,
+      exceedsUrlLimit: url.length > ISSUE_URL_SOFT_LIMIT,
+    };
+  }
+
   const canonical = canonicalizePayload(payload);
   const releaseLabel =
     canonical.release.mode === "existing" ? canonical.release.releaseId : canonical.release.name;
@@ -967,7 +1293,7 @@ export function buildPrefilledIssueUrl(
     ),
   );
   const hwSuffix = uniqueHw.length > 0 ? ` (${uniqueHw.join(", ")})` : "";
-  const title = `Core submission: ${sanitizeTitleInline(releaseLabel)}${hwSuffix}`;
+  const title = sanitizeTitleInline(`Core submission: ${releaseLabel}${hwSuffix}`);
   const body = buildIssuePayloadBlock(canonical);
 
   const params = new URLSearchParams({
@@ -986,6 +1312,71 @@ export function buildPrefilledIssueUrl(
     title,
     exceedsUrlLimit: url.length > ISSUE_URL_SOFT_LIMIT,
   };
+}
+
+function parseMetricsObjectShape(
+  rawMetrics: unknown,
+  fieldPrefix: string,
+): { ok: true; value: CoreMetrics } | { ok: false; error: string } {
+  if (!isPlainRecord(rawMetrics)) {
+    return { ok: false, error: `${fieldPrefix} must be an object` };
+  }
+  for (const key of Object.keys(rawMetrics)) {
+    if (!ALLOWED_METRICS_KEYS.has(key)) {
+      return {
+        ok: false,
+        error: `${fieldPrefix} contains unknown property "${key}"`,
+      };
+    }
+  }
+
+  const numericMetricFields = [
+    "decode_c1_tps",
+    "decode_peak_tps",
+    "decode_peak_concurrency",
+    "prefill_tps",
+    "kld",
+    "context_tokens",
+    "kv_cache_tokens",
+  ] as const;
+
+  const parsedMetrics: CoreMetrics = {};
+  for (const field of numericMetricFields) {
+    const val = rawMetrics[field];
+    if (val !== undefined) {
+      if (typeof val !== "number" || !Number.isFinite(val)) {
+        return {
+          ok: false,
+          error: `${fieldPrefix}.${field} must be a finite number`,
+        };
+      }
+      parsedMetrics[field] = val;
+    }
+  }
+
+  if (rawMetrics.source !== undefined) {
+    if (typeof rawMetrics.source !== "string") {
+      return { ok: false, error: `${fieldPrefix}.source must be a string` };
+    }
+    const trimmedSource = rawMetrics.source.trim();
+    if (trimmedSource.length === 0) {
+      return { ok: false, error: `${fieldPrefix}.source must be a non-empty string` };
+    }
+    parsedMetrics.source = trimmedSource as MetricsSource;
+  }
+
+  if (rawMetrics.notes !== undefined) {
+    if (typeof rawMetrics.notes !== "string") {
+      return { ok: false, error: `${fieldPrefix}.notes must be a string` };
+    }
+    const trimmedNotes = rawMetrics.notes.trim();
+    if (trimmedNotes.length === 0) {
+      return { ok: false, error: `${fieldPrefix}.notes must be a non-empty string` };
+    }
+    parsedMetrics.notes = trimmedNotes;
+  }
+
+  return { ok: true, value: parsedMetrics };
 }
 
 function parseCoreShape(raw: unknown, idx: number): { ok: true; value: SubmissionCoreInput } | { ok: false; error: string } {
@@ -1081,64 +1472,10 @@ function parseCoreShape(raw: unknown, idx: number): { ok: true; value: Submissio
 
   let metrics: CoreMetrics | undefined;
   if (raw.metrics !== undefined) {
-    if (!isPlainRecord(raw.metrics)) {
-      return { ok: false, error: `cores[${idx}].metrics must be an object` };
-    }
-    for (const key of Object.keys(raw.metrics)) {
-      if (!ALLOWED_METRICS_KEYS.has(key)) {
-        return {
-          ok: false,
-          error: `cores[${idx}].metrics contains unknown property "${key}"`,
-        };
-      }
-    }
-
-    const numericMetricFields = [
-      "decode_c1_tps",
-      "decode_peak_tps",
-      "decode_peak_concurrency",
-      "prefill_tps",
-      "kld",
-      "context_tokens",
-      "kv_cache_tokens",
-    ] as const;
-
-    const parsedMetrics: CoreMetrics = {};
-    for (const field of numericMetricFields) {
-      const val = raw.metrics[field];
-      if (val !== undefined) {
-        if (typeof val !== "number" || !Number.isFinite(val)) {
-          return {
-            ok: false,
-            error: `cores[${idx}].metrics.${field} must be a finite number`,
-          };
-        }
-        parsedMetrics[field] = val;
-      }
-    }
-
-    if (raw.metrics.source !== undefined) {
-      if (typeof raw.metrics.source !== "string") {
-        return { ok: false, error: `cores[${idx}].metrics.source must be a string` };
-      }
-      const trimmedSource = trimOptional(raw.metrics.source);
-      if (trimmedSource !== undefined) {
-        parsedMetrics.source = trimmedSource as MetricsSource;
-      }
-    }
-
-    if (raw.metrics.notes !== undefined) {
-      if (typeof raw.metrics.notes !== "string") {
-        return { ok: false, error: `cores[${idx}].metrics.notes must be a string` };
-      }
-      const trimmedNotes = trimOptional(raw.metrics.notes);
-      if (trimmedNotes !== undefined) {
-        parsedMetrics.notes = trimmedNotes;
-      }
-    }
-
-    if (Object.keys(parsedMetrics).length > 0) {
-      metrics = parsedMetrics;
+    const metricsRes = parseMetricsObjectShape(raw.metrics, `cores[${idx}].metrics`);
+    if (!metricsRes.ok) return metricsRes;
+    if (Object.keys(metricsRes.value).length > 0) {
+      metrics = metricsRes.value;
     }
   }
 
@@ -1170,7 +1507,9 @@ function parseCoreShape(raw: unknown, idx: number): { ok: true; value: Submissio
   return { ok: true, value: core };
 }
 
-export function extractSubmissionPayloadFromIssueBody(body: string): ExtractSubmissionResult {
+export function extractAnySubmissionPayloadFromIssueBody(
+  body: string,
+): ExtractAnySubmissionResult {
   if (typeof body !== "string") {
     return { ok: false, error: "Issue body must be a string" };
   }
@@ -1256,6 +1595,37 @@ export function extractSubmissionPayloadFromIssueBody(body: string): ExtractSubm
 
   if (parsed.schemaVersion !== 1) {
     return { ok: false, error: `Unsupported schemaVersion: ${String(parsed.schemaVersion)} (expected 1)` };
+  }
+
+  if (parsed.mode === "update_metrics") {
+    const allowedUpdateKeys = new Set(["schemaVersion", "mode", "releaseId", "coreId", "metrics"]);
+    for (const key of Object.keys(parsed)) {
+      if (!allowedUpdateKeys.has(key)) {
+        return { ok: false, error: `Metrics update payload contains unknown property "${key}"` };
+      }
+    }
+    if (typeof parsed.releaseId !== "string" || !parsed.releaseId.trim()) {
+      return { ok: false, error: "`releaseId` must be a non-empty string" };
+    }
+    if (typeof parsed.coreId !== "string" || !parsed.coreId.trim()) {
+      return { ok: false, error: "`coreId` must be a non-empty string" };
+    }
+    const metricsRes = parseMetricsObjectShape(parsed.metrics, "metrics");
+    if (!metricsRes.ok) return metricsRes;
+    return {
+      ok: true,
+      payload: {
+        schemaVersion: 1,
+        mode: "update_metrics",
+        releaseId: parsed.releaseId.trim(),
+        coreId: parsed.coreId.trim().toLowerCase(),
+        metrics: metricsRes.value,
+      },
+    };
+  }
+
+  if (parsed.mode !== undefined && parsed.mode !== "add_cores") {
+    return { ok: false, error: `Unsupported submission mode: ${String(parsed.mode)}` };
   }
 
   if (!isPlainRecord(parsed.release)) {
@@ -1349,4 +1719,13 @@ export function extractSubmissionPayloadFromIssueBody(body: string): ExtractSubm
       cores,
     },
   };
+}
+
+export function extractSubmissionPayloadFromIssueBody(body: string): ExtractSubmissionResult {
+  const res = extractAnySubmissionPayloadFromIssueBody(body);
+  if (!res.ok) return res;
+  if (isMetricsUpdatePayload(res.payload)) {
+    return { ok: false, error: "Expected a core submission payload, got mode 'update_metrics'" };
+  }
+  return { ok: true, payload: res.payload };
 }

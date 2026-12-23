@@ -11,13 +11,17 @@ import {
   MAX_TP_ENTRIES,
   SUBMISSION_END_MARKER,
   SUBMISSION_START_MARKER,
+  applyMetricsUpdateToYaml,
   applySubmissionToYaml,
   buildIssuePayloadBlock,
   buildPrefilledIssueUrl,
   escapeMarkdownInline,
+  extractAnySubmissionPayloadFromIssueBody,
   extractSubmissionPayloadFromIssueBody,
   resolveTargetReleasePath,
+  validateMetricsUpdatePayload,
   validateSubmissionPayload,
+  type MetricsUpdateSubmissionPayload,
   type SubmissionCoreInput,
   type SubmissionPayload,
 } from "../src/lib/submission.js";
@@ -1240,5 +1244,166 @@ describe("GitHub Issue codec (buildIssuePayloadBlock, buildPrefilledIssueUrl, ex
     const elapsedMs = performance.now() - start;
     expect(res.ok).toBe(false);
     expect(elapsedMs).toBeLessThan(100);
+  });
+});
+
+describe("update_metrics submission mode", () => {
+  const targetCoreId = existingCores[0]!.id;
+
+  it("validates valid update_metrics payloads and rejects invalid release, core, empty metrics, or unquantized KLD", () => {
+    const validUpdate: MetricsUpdateSubmissionPayload = {
+      schemaVersion: 1,
+      mode: "update_metrics",
+      releaseId: "deepseek-v4-1-flash-1214",
+      coreId: targetCoreId,
+      metrics: {
+        decode_c1_tps: 44.2,
+        decode_peak_tps: 218.5,
+        decode_peak_concurrency: 16,
+        prefill_tps: 4820,
+        kld: 0.0082,
+        context_tokens: 1048576,
+        kv_cache_tokens: 131072,
+        source: "astrolabe",
+        notes: "4x DGX Spark RoCEv2",
+      },
+    };
+    expect(validateMetricsUpdatePayload(validUpdate, existingReleases, existingCores)).toEqual([]);
+
+    const missingCore = validateMetricsUpdatePayload(
+      { ...validUpdate, coreId: "huggingface:nobody/missing:gb10:" },
+      existingReleases,
+      existingCores,
+    );
+    expect(missingCore.some((i) => i.field === "coreId")).toBe(true);
+
+    const unknownRelease = validateMetricsUpdatePayload(
+      { ...validUpdate, releaseId: "nonexistent-release" },
+      existingReleases,
+      existingCores,
+    );
+    expect(unknownRelease.some((i) => i.field === "releaseId")).toBe(true);
+
+    const wrongRelease = validateMetricsUpdatePayload(
+      { ...validUpdate, releaseId: "gemma-4-12b-it" },
+      existingReleases,
+      existingCores,
+    );
+    expect(wrongRelease.some((i) => i.field === "coreId")).toBe(true);
+
+    const emptyMetrics = validateMetricsUpdatePayload(
+      { ...validUpdate, metrics: { source: "astrolabe" } },
+      existingReleases,
+      existingCores,
+    );
+    expect(emptyMetrics.some((i) => i.field === "metrics")).toBe(true);
+
+    const bf16Core: NormalizedCore = {
+      ...existingCores[0]!,
+      id: "huggingface:org/bf16-core:gb202:",
+      repoKey: "huggingface:org/bf16-core",
+      quant: { method: "bf16" },
+    };
+    const kldOnBf16 = validateMetricsUpdatePayload(
+      { ...validUpdate, coreId: bf16Core.id },
+      existingReleases,
+      [...existingCores, bf16Core],
+    );
+    expect(kldOnBf16.some((i) => i.field === "metrics.kld")).toBe(true);
+
+    // Identical no-op metrics update is rejected
+    const coreWithExistingMetrics: NormalizedCore = {
+      ...existingCores[0]!,
+      metrics: { ...validUpdate.metrics },
+    };
+    const noOpUpdate = validateMetricsUpdatePayload(
+      validUpdate,
+      existingReleases,
+      [coreWithExistingMetrics],
+    );
+    expect(noOpUpdate.some((i) => i.field === "metrics" && i.message.includes("identical"))).toBe(
+      true,
+    );
+  });
+
+  it("updates metrics in-place via YAML AST while preserving comments and sibling entries", () => {
+    const existingYaml = [
+      "# Release header comment",
+      "name: DeepSeek V4.1 Flash 1214",
+      "company: DeepSeek",
+      "family: DeepSeek",
+      "type: llm",
+      "base_model: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+      "",
+      "cores:",
+      "  # Keep this comment",
+      "  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md",
+      "    hardware: gb10",
+      "    tp: [3, 4]",
+      "    added: 2026-12-20",
+      "    quant:",
+      "      method: mxfp4",
+      "    notes: Primary core",
+      "",
+    ].join("\n");
+
+    const updatePayload: MetricsUpdateSubmissionPayload = {
+      schemaVersion: 1,
+      mode: "update_metrics",
+      releaseId: "deepseek-v4-1-flash-1214",
+      coreId: targetCoreId,
+      metrics: {
+        decode_c1_tps: 42.1,
+        prefill_tps: 4520,
+        source: "astrolabe",
+      },
+    };
+
+    const updatedYaml = applyMetricsUpdateToYaml(existingYaml, updatePayload);
+    expect(updatedYaml).toContain("# Release header comment");
+    expect(updatedYaml).toContain("# Keep this comment");
+    const parsed = parse(updatedYaml, { schema: "core" }) as {
+      cores: Array<{ metrics?: { decode_c1_tps?: number; prefill_tps?: number; source?: string }; notes?: string }>;
+    };
+    expect(parsed.cores[0]?.metrics).toEqual({
+      decode_c1_tps: 42.1,
+      prefill_tps: 4520,
+      source: "astrolabe",
+    });
+    expect(parsed.cores[0]?.notes).toBe("Primary core");
+
+    // Re-updating replaces the existing metrics block cleanly
+    const secondYaml = applyMetricsUpdateToYaml(updatedYaml, {
+      ...updatePayload,
+      metrics: { decode_c1_tps: 48.9, source: "publisher" },
+    });
+    const parsedSecond = parse(secondYaml, { schema: "core" }) as {
+      cores: Array<{ metrics?: { decode_c1_tps?: number; prefill_tps?: number; source?: string } }>;
+    };
+    expect(parsedSecond.cores[0]?.metrics).toEqual({
+      decode_c1_tps: 48.9,
+      source: "publisher",
+    });
+  });
+
+  it("round-trips update_metrics through issue codec and buildPrefilledIssueUrl", () => {
+    const updatePayload: MetricsUpdateSubmissionPayload = {
+      schemaVersion: 1,
+      mode: "update_metrics",
+      releaseId: "deepseek-v4-1-flash-1214",
+      coreId: targetCoreId,
+      metrics: {
+        decode_c1_tps: 41.5,
+        kv_cache_tokens: 131072,
+        source: "astrolabe",
+      },
+    };
+    const built = buildPrefilledIssueUrl("kyonjova/hyperflare-core-catalogue", updatePayload);
+    expect(built.title).toContain("Metrics update: deepseek-v4-1-flash-1214 (GB10)");
+    expect(built.body).toContain("### Hyperflare Core Metrics Update");
+
+    const extracted = extractAnySubmissionPayloadFromIssueBody(built.body);
+    expect(extracted).toEqual({ ok: true, payload: updatePayload });
+    expect(extractSubmissionPayloadFromIssueBody(built.body).ok).toBe(false);
   });
 });

@@ -25,12 +25,40 @@ export const GET: APIRoute = ({ site }) => {
   const existingReleaseIds = catalogue.releases.map((r) => r.releaseId);
   const root = resolveSiteBaseUrl(site, process.env.BASE_PATH);
 
-  const schema = {
-    $schema: "https://json-schema.org/draft/2020-12/schema",
-    $id: `${root}schema/submission.schema.json`,
-    title: "Hyperflare Core Catalogue Submission Payload",
-    description:
-      "Structured JSON payload embedded between <!-- hyperflare-submission-start --> and <!-- hyperflare-submission-end --> markers in a GitHub Issue on kyonjova/hyperflare-core-catalogue.",
+  const metricsSchema = {
+    type: "object",
+    additionalProperties: false,
+    description: `Reported performance & quality metrics. Note: kld is rejected when quant.method is unquantized (${[...UNQUANTIZED_PRECISION_METHODS].join(", ")}).`,
+    properties: {
+      decode_c1_tps: { type: "number", exclusiveMinimum: 0 },
+      decode_peak_tps: { type: "number", exclusiveMinimum: 0 },
+      decode_peak_concurrency: { type: "integer", minimum: 1 },
+      prefill_tps: { type: "number", exclusiveMinimum: 0 },
+      kld: { type: "number", minimum: 0 },
+      context_tokens: { type: "integer", minimum: 1 },
+      kv_cache_tokens: { type: "integer", minimum: 1 },
+      source: { type: "string", enum: [...METRICS_SOURCES] },
+      notes: {
+        type: "string",
+        minLength: 1,
+        maxLength: MAX_METRICS_NOTES_LENGTH,
+        pattern: "\\S",
+      },
+    },
+    anyOf: [
+      { required: ["decode_c1_tps"] },
+      { required: ["decode_peak_tps"] },
+      { required: ["prefill_tps"] },
+      { required: ["kld"] },
+      { required: ["context_tokens"] },
+      { required: ["kv_cache_tokens"] },
+    ],
+    dependentRequired: {
+      decode_peak_concurrency: ["decode_peak_tps"],
+    },
+  };
+
+  const addCoresPayloadSchema = {
     type: "object",
     additionalProperties: false,
     required: ["schemaVersion", "release", "variant", "cores"],
@@ -61,6 +89,7 @@ export const GET: APIRoute = ({ site }) => {
     ],
     properties: {
       schemaVersion: { const: 1 },
+      mode: { const: "add_cores" },
       release: {
         oneOf: [
           {
@@ -283,42 +312,41 @@ export const GET: APIRoute = ({ site }) => {
               maxLength: MAX_LONG_TEXT_LENGTH,
               pattern: "\\S",
             },
-            metrics: {
-              type: "object",
-              additionalProperties: false,
-              description: `Optional reported performance & quality metrics. Note: kld is rejected when quant.method is unquantized (${[...UNQUANTIZED_PRECISION_METHODS].join(", ")}).`,
-              properties: {
-                decode_c1_tps: { type: "number", exclusiveMinimum: 0 },
-                decode_peak_tps: { type: "number", exclusiveMinimum: 0 },
-                decode_peak_concurrency: { type: "integer", minimum: 1 },
-                prefill_tps: { type: "number", exclusiveMinimum: 0 },
-                kld: { type: "number", minimum: 0 },
-                context_tokens: { type: "integer", minimum: 1 },
-                kv_cache_tokens: { type: "integer", minimum: 1 },
-                source: { type: "string", enum: [...METRICS_SOURCES] },
-                notes: {
-                  type: "string",
-                  minLength: 1,
-                  maxLength: MAX_METRICS_NOTES_LENGTH,
-                  pattern: "\\S",
-                },
-              },
-              anyOf: [
-                { required: ["decode_c1_tps"] },
-                { required: ["decode_peak_tps"] },
-                { required: ["prefill_tps"] },
-                { required: ["kld"] },
-                { required: ["context_tokens"] },
-                { required: ["kv_cache_tokens"] },
-              ],
-              dependentRequired: {
-                decode_peak_concurrency: ["decode_peak_tps"],
-              },
-            },
+            metrics: metricsSchema,
           },
         },
       },
     },
+  };
+
+  const updateMetricsPayloadSchema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["schemaVersion", "mode", "releaseId", "coreId", "metrics"],
+    properties: {
+      schemaVersion: { const: 1 },
+      mode: { const: "update_metrics" },
+      releaseId: {
+        type: "string",
+        enum: existingReleaseIds,
+      },
+      coreId: {
+        type: "string",
+        minLength: 1,
+        pattern: "^[a-z0-9-]+:[^\\s:]+:[a-z0-9-]+:[a-z0-9-]*$",
+        description: "Canonical core identity (`cores[].id` from /catalogue.json).",
+      },
+      metrics: metricsSchema,
+    },
+  };
+
+  const schema = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: `${root}schema/submission.schema.json`,
+    title: "Hyperflare Core Catalogue Submission Payload",
+    description:
+      "Structured JSON payload embedded between <!-- hyperflare-submission-start --> and <!-- hyperflare-submission-end --> markers in a GitHub Issue on kyonjova/hyperflare-core-catalogue.",
+    oneOf: [addCoresPayloadSchema, updateMetricsPayloadSchema],
     "x-vocabularies": {
       hardware: HARDWARE_LIST,
       unquantizedPrecisionMethods: [...UNQUANTIZED_PRECISION_METHODS],

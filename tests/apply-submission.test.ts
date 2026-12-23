@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadCatalogue } from "../src/lib/loader.js";
 import {
   buildIssuePayloadBlock,
+  type MetricsUpdateSubmissionPayload,
   type SubmissionPayload,
 } from "../src/lib/submission.js";
 import {
@@ -596,5 +597,52 @@ describe("applySubmissionFromIssueBody", () => {
     expect(writtenResult.filePath).toBe("cores/amazon/ergo.yml");
     expect(writtenResult.branchName).toBe("submission/issue-55-alice-test");
     expect(writtenResult.prBody).toContain("Closes #55");
+  });
+
+  it("applies mode: 'update_metrics' submissions in-place while preserving YAML comments", () => {
+    const coresDir = createTempCoresDir();
+    const initial = loadCatalogue(coresDir);
+    expect(initial.issues).toEqual([]);
+    const existingCore = initial.catalogue.cores[0]!;
+
+    const updatePayload: MetricsUpdateSubmissionPayload = {
+      schemaVersion: 1,
+      mode: "update_metrics",
+      releaseId: existingCore.releaseId,
+      coreId: existingCore.id,
+      metrics: {
+        decode_c1_tps: 43.2,
+        decode_peak_tps: 215.0,
+        decode_peak_concurrency: 16,
+        prefill_tps: 4600,
+        source: "astrolabe",
+        notes: "4x DGX Spark RoCEv2, Astrolabe standard",
+      },
+    };
+
+    const res = applySubmissionFromIssueBody({
+      issueBody: buildIssuePayloadBlock(updatePayload),
+      issueNumber: 88,
+      author: "benchmarker",
+      coresDir,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.filePath).toBe("cores/deepseek/deepseek-v4-1-flash-1214.yml");
+    expect(res.prTitle).toContain("Update metrics for DeepSeek V4.1 Flash 1214 (GB10)");
+    expect(res.prBody).toContain("Closes #88");
+    expect(res.prBody).toContain("43.2 tok/s");
+
+    const updatedText = fs.readFileSync(
+      path.join(coresDir, "deepseek", "deepseek-v4-1-flash-1214.yml"),
+      "utf8",
+    );
+    expect(updatedText).toContain("# DeepSeek V4.1 Flash 1214 release catalogue");
+
+    const reloaded = loadCatalogue(coresDir);
+    expect(reloaded.issues).toEqual([]);
+    const updatedCore = reloaded.catalogue.cores.find((c) => c.id === existingCore.id);
+    expect(updatedCore?.metrics?.decode_c1_tps).toBe(43.2);
+    expect(updatedCore?.metrics?.source).toBe("astrolabe");
   });
 });

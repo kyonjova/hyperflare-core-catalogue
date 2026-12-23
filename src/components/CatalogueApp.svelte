@@ -1092,6 +1092,14 @@
           <span class="badge model-card-count">
             {sorted.length} {sorted.length === 1 ? "core" : "cores"}
           </span>
+          {#if viewState.filters.release.length === 1 && catalogue.releases.some((r) => r.releaseId === viewState.filters.release[0])}
+            <a
+              class="btn btn-sm btn-ghost"
+              href={`${normalizedBasePath}models/${encodeURIComponent(viewState.filters.release[0]!)}/`}
+            >
+              Model page <span aria-hidden="true">→</span>
+            </a>
+          {/if}
           {#if sorted.length >= 2 && sorted.length <= MAX_COMPARE_CORES}
             <button
               type="button"
@@ -1264,6 +1272,7 @@
   compared={selectedCore ? comparedIds.has(selectedCore.id) : false}
   compareDisabled={compareLimitReached}
   onToggleCompare={handleToggleCompare}
+  basePath={normalizedBasePath}
 />
 
 <!-- Floating Compare Tray -->
@@ -1352,6 +1361,7 @@
       {/if}
     </div>
     <div class="footer-links">
+      <a href={`${normalizedBasePath}feed.xml`}>RSS Feed</a>
       {#if catalogue.hubRefreshedAt}
         <a href={`${normalizedBasePath}hub-metadata.json`}>hub-metadata.json</a>
       {/if}

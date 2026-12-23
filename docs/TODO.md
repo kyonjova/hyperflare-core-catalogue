@@ -6,11 +6,6 @@ system design.
 
 ## Agent, REST API & MCP Extensions
 
-- [ ] **Metrics update submission mode (`mode: "update_metrics"`)**:
-  - Extend `SubmissionPayload` (`src/lib/submission.ts`) and `applySubmissionToYaml`
-    so publishers or Astrolabe/agent pipelines can attach or update `metrics` on
-    an existing core (matched by `(host, publisher, repo, hardware, build)`) via
-    an automated PR without re-submitting the full core entry.
 - [ ] **Local stdio MCP server (`npx` / CLI, zero hosted infrastructure)**:
   - Expose `search_cores`, `list_releases`, `parse_astrolabe`,
     `validate_submission`, and `submit_core` over stdio MCP wrapping
@@ -34,16 +29,12 @@ system design.
 - [ ] **ModelScope (`modelscope.cn`) host support**: Add `modelscope.cn` to
   `ALLOWED_HOSTS`, `src/lib/url.ts`, and `src/lib/hub.ts` (the schema `host`
   field is already extensible).
-- [ ] **Per-release detail pages**: Static routes per release ID for direct
-  SEO/bookmarkable release overviews.
 - [ ] **Saved filter views & hardware landing presets**: Persist custom filter
   presets in `localStorage` and expose quick hardware-focused entry links.
 - [ ] **Component-precision filter facet**: Surface `quant.components` as a
   filterable facet if contributor demand warrants it.
 - [ ] **Additional capability facets**: Filter by `vision`/`multimodal`,
   speculative decoding (`mtp`/`dflash`/`dspark`), and upstream model license.
-- [ ] **RSS / Atom feed**: Emit a static feed of newly added cores during
-  `npm run build`.
 - [ ] **Hub metadata autocomplete in `/submit`**: Optionally prefill repository
   hints from Hugging Face Hub APIs (always confirmed by submitter and
   maintainer before merge).
