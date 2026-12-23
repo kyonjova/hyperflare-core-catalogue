@@ -1,23 +1,17 @@
 ---
 import ReleaseCoresView from "../../components/ReleaseCoresView.svelte";
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { getCoreCapabilities } from "../../lib/filter.js";
 import {
   formatCompactNumber,
-  formatGiB,
   formatHostLabel,
-  formatKld,
   formatLicenseLabel,
   formatParameterCount,
   formatPipelineTag,
-  formatTokens,
-  formatTps,
 } from "../../lib/format.js";
 import { loadProjectCatalogue } from "../../lib/loader.js";
 import type { NormalizedCore, NormalizedRelease } from "../../lib/types.js";
 import { parseBaseModelUrl } from "../../lib/url.js";
 import {
-  CAPABILITY_LABELS,
   HARDWARE_LIST,
   PRECISION_LABELS,
   RELEASE_TYPE_LABELS,
@@ -122,30 +116,6 @@ const parentArxivUrl =
     ? `https://arxiv.org/abs/${encodeURIComponent(parentHub.arxivId)}`
     : null;
 
-// Aggregate verified release-level snapshot stats from cores + manifest/Hub metadata
-const fastestDecodeCore = cores
-  .filter((c) => c.metrics?.decode_c1_tps !== undefined)
-  .sort((a, b) => b.metrics!.decode_c1_tps! - a.metrics!.decode_c1_tps!)[0] ?? null;
-
-const lowestKldCore = cores
-  .filter((c) => c.metrics?.kld !== undefined)
-  .sort((a, b) => a.metrics!.kld! - b.metrics!.kld!)[0] ?? null;
-
-const largestKvCore = cores
-  .filter((c) => c.metrics?.kv_cache_tokens !== undefined)
-  .sort((a, b) => b.metrics!.kv_cache_tokens! - a.metrics!.kv_cache_tokens!)[0] ?? null;
-
-const vramValues = cores
-  .map((c) => c.hub?.staticVramBytes)
-  .filter((v): v is number => typeof v === "number" && v > 0);
-const minVramBytes = vramValues.length > 0 ? Math.min(...vramValues) : null;
-const maxVramBytes = vramValues.length > 0 ? Math.max(...vramValues) : null;
-
-const contextValues = cores
-  .map((c) => c.hub?.maxSequenceTokens ?? c.metrics?.context_tokens)
-  .filter((v): v is number => typeof v === "number" && v > 0);
-const maxContextTokens = contextValues.length > 0 ? Math.max(...contextValues) : null;
-
 const coreLicenses = Array.from(
   new Set(
     cores
@@ -159,14 +129,6 @@ const effectiveLicense = parentHub?.license
     ? formatLicenseLabel(coreLicenses[0])
     : null;
 
-const capabilityLabels = Array.from(
-  new Set([
-    ...cores.flatMap((c) => getCoreCapabilities(c).map((cap) => CAPABILITY_LABELS[cap])),
-    ...(cores.some((c) => c.hub?.tools) ? ["Tools"] : []),
-    ...(cores.some((c) => c.hub?.reasoning) ? ["Reasoning"] : []),
-  ]),
-);
-
 const hasParentMetaStrip = Boolean(
   parentParamLabel ||
     effectiveLicense ||
@@ -177,17 +139,6 @@ const hasParentMetaStrip = Boolean(
     parentUpdatedDate ||
     parentArxivUrl,
 );
-
-const hasCoreSummaryStrip =
-  cores.length > 0 &&
-  Boolean(
-    fastestDecodeCore ||
-      lowestKldCore ||
-      largestKvCore ||
-      minVramBytes !== null ||
-      maxContextTokens !== null ||
-      capabilityLabels.length > 0,
-  );
 ---
 
 <BaseLayout
@@ -268,23 +219,25 @@ const hasCoreSummaryStrip =
           {variantList.length > 0 && (
             <div class="release-header-meta-line">
               <span>Variants:</span>
-              {variantList.map((v, idx) => (
-                <>
-                  {idx > 0 && <span aria-hidden="true">, </span>}
-                  {v.baseModel ? (
-                    <a
-                      class="release-hero-link"
-                      href={v.baseModel}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {v.name} <span aria-hidden="true">↗</span>
-                    </a>
-                  ) : (
-                    <span>{v.name}</span>
-                  )}
-                </>
-              ))}
+              <span class="release-variants-list">
+                {variantList.map((v, idx) => (
+                  <>
+                    {idx > 0 ? ", " : ""}
+                    {v.baseModel ? (
+                      <a
+                        class="release-hero-link"
+                        href={v.baseModel}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {v.name} <span aria-hidden="true">↗</span>
+                      </a>
+                    ) : (
+                      <span>{v.name}</span>
+                    )}
+                  </>
+                ))}
+              </span>
             </div>
           )}
         </div>
@@ -369,76 +322,12 @@ const hasCoreSummaryStrip =
         </a>
       </div>
     ) : (
-      <div class="release-cores-section">
-        <section class="release-cores-summary" aria-label="Compiled Flare cores summary">
-          <div class="release-cores-summary-head">
-            <h2 class="release-cores-summary-title">Compiled Flare Cores</h2>
-            {summaryParts.length > 0 && (
-              <span class="release-cores-summary-sub">{summaryParts.join(" · ")}</span>
-            )}
-          </div>
-
-          {hasCoreSummaryStrip && (
-            <dl class="flat-stat-strip release-snapshot-strip">
-              {maxContextTokens !== null && (
-                <div class="flat-stat">
-                  <dt>Max Context</dt>
-                  <dd class="mono">{formatTokens(maxContextTokens)}</dd>
-                </div>
-              )}
-              {minVramBytes !== null && maxVramBytes !== null && (
-                <div class="flat-stat">
-                  <dt>VRAM / GPU Range</dt>
-                  <dd class="mono">
-                    {formatGiB(minVramBytes) === formatGiB(maxVramBytes)
-                      ? formatGiB(minVramBytes)
-                      : `${formatGiB(minVramBytes)} – ${formatGiB(maxVramBytes)}`}
-                  </dd>
-                </div>
-              )}
-              {fastestDecodeCore && (
-                <div class="flat-stat">
-                  <dt>Fastest Decode C1</dt>
-                  <dd class="mono">
-                    {formatTps(fastestDecodeCore.metrics!.decode_c1_tps!)}
-                    <span class="flat-stat-sub"> · {fastestDecodeCore.hardwareDisplay}</span>
-                  </dd>
-                </div>
-              )}
-              {lowestKldCore && (
-                <div class="flat-stat">
-                  <dt>Lowest KLD</dt>
-                  <dd class="mono">
-                    {formatKld(lowestKldCore.metrics!.kld!)}
-                    {lowestKldCore.metrics!.kld_origin === "upstream" && (
-                      <span class="flat-stat-sub"> upstream</span>
-                    )}
-                  </dd>
-                </div>
-              )}
-              {largestKvCore && (
-                <div class="flat-stat">
-                  <dt>Max KV Cache</dt>
-                  <dd class="mono">{formatTokens(largestKvCore.metrics!.kv_cache_tokens!)}</dd>
-                </div>
-              )}
-              {capabilityLabels.length > 0 && (
-                <div class="flat-stat">
-                  <dt>Capabilities</dt>
-                  <dd>{capabilityLabels.join(" · ")}</dd>
-                </div>
-              )}
-            </dl>
-          )}
-        </section>
-
-        <ReleaseCoresView
-          client:load
-          releaseName={release.name}
-          cores={cores}
-          basePath={import.meta.env.BASE_URL}
-        />
-      </div>
+      <ReleaseCoresView
+        client:load
+        releaseName={release.name}
+        cores={cores}
+        basePath={import.meta.env.BASE_URL}
+      />
     )}
   </div>
 </BaseLayout>
@@ -480,49 +369,6 @@ const hasCoreSummaryStrip =
   }
 
   .release-parent-strip dd {
-    font-size: 0.94rem;
-  }
-
-  .release-cores-section {
-    display: flex;
-    flex-direction: column;
-    gap: 0.85rem;
-  }
-
-  .release-cores-summary {
-    display: flex;
-    flex-direction: column;
-    gap: 0.55rem;
-    padding-bottom: 0.75rem;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-
-  .release-cores-summary-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.45rem 0.85rem;
-  }
-
-  .release-cores-summary-title {
-    margin: 0;
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-
-  .release-cores-summary-sub {
-    font-size: 0.82rem;
-    color: var(--text-secondary);
-  }
-
-  .release-snapshot-strip {
-    margin-top: 0;
-  }
-
-  .release-snapshot-strip dd {
     font-size: 0.94rem;
   }
 
