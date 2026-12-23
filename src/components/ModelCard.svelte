@@ -85,6 +85,14 @@
     return out;
   });
 
+  const quantSummary = $derived(
+    quantMethods.map((m) => PRECISION_LABELS[m]).join(", "),
+  );
+
+  const hardwareSummary = $derived(
+    hardwareItems.map((hw) => hw.display).join(", "),
+  );
+
   const hubStats = $derived.by(() => {
     const seenRepos = new Set<string>();
     let sumDownloads = 0;
@@ -120,29 +128,26 @@
     return latest || "—";
   });
 
-  const publisherSummary = $derived.by(() => {
-    const unique = new Set<string>();
-    for (const core of cores) {
-      if (core.publisher) unique.add(core.publisher);
-    }
-    const list = Array.from(unique);
-    if (list.length === 0) return "";
-    if (list.length === 1) return list[0]!;
-    return `${list.length} publishers`;
-  });
-
   const coreCountLabel = $derived(`${cores.length} ${cores.length === 1 ? "core" : "cores"}`);
 </script>
 
 <article class="model-card">
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div
-    class="model-card-body"
-    onclick={() => onSelectRelease(releaseId)}
-  >
+  <div class="model-card-body" onclick={() => onSelectRelease(releaseId)}>
     <div class="model-card-top">
       <div class="model-card-heading">
-        <h3 class="model-card-title">{releaseName}</h3>
+        <h3 class="model-card-title">
+          <button
+            type="button"
+            class="core-card-title-btn"
+            onclick={(e) => {
+              e.stopPropagation();
+              onSelectRelease(releaseId);
+            }}
+          >
+            {releaseName}
+          </button>
+        </h3>
         <div class="model-card-subtitle">
           <span>{company} · {family}</span>
           {#if derivativeSummary}
@@ -152,93 +157,83 @@
           {/if}
         </div>
       </div>
-      <div class="model-card-top-badges">
-        <span class="badge badge-type">{RELEASE_TYPE_LABELS[type]}</span>
-        <span class="badge model-card-count">{coreCountLabel}</span>
+      <div class="model-card-top-meta">
+        <span class="model-card-type-text">{RELEASE_TYPE_LABELS[type]}</span>
+        <span class="core-spec-sep" aria-hidden="true">·</span>
+        <span class="model-card-count-text">{coreCountLabel}</span>
       </div>
     </div>
 
-    <div class="core-card-badges">
-      {#each hardwareItems as hw (hw.id)}
-        <span
-          class="badge badge-hardware"
-          title={hw.aliases.length > 0
-            ? `${hw.architecture} · ${hw.aliases.join(" / ")}`
-            : hw.architecture}
-        >
-          {hw.display}
-        </span>
-      {/each}
+    <div class="core-card-spec-row">
+      {#if quantSummary}
+        <span class="core-spec-quant">{quantSummary}</span>
+      {/if}
+      {#if hardwareSummary}
+        <span class="core-spec-meta">{hardwareSummary}</span>
+      {/if}
       {#if tpSummary}
-        <span class="badge badge-tp" title={`Supported TP: ${tpSummary.title}`}>
+        <span class="core-spec-sep" aria-hidden="true">·</span>
+        <span class="core-spec-meta" title={`Supported TP: ${tpSummary.title}`}>
           {tpSummary.label}
         </span>
       {/if}
-      {#each quantMethods as method (method)}
-        <span class="badge badge-quant">{PRECISION_LABELS[method]}</span>
-      {/each}
     </div>
+  </div>
 
-    <div class="core-card-stats">
-      <div class="core-card-stat-group">
-        <span
-          class="core-card-stat"
-          title={hubStats.downloads !== undefined
-            ? `${hubStats.downloads.toLocaleString("en-US")} total Hub downloads across ${hubStats.repoCount} ${hubStats.repoCount === 1 ? "repo" : "repos"}`
-            : "Downloads unavailable"}
+  <div class="core-card-footer">
+    <div class="core-card-stat-group">
+      <span
+        class="core-card-stat"
+        title={hubStats.downloads !== undefined
+          ? `${hubStats.downloads.toLocaleString("en-US")} total Hub downloads across ${hubStats.repoCount} ${hubStats.repoCount === 1 ? "repo" : "repos"}`
+          : "Downloads unavailable"}
+      >
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M8 2.5v7.5m0 0-3-3m3 3 3-3M2.5 13h11" />
-          </svg>
-          {formatCompactNumber(hubStats.downloads)}
-        </span>
-        <span
-          class="core-card-stat"
-          title={hubStats.likes !== undefined
-            ? `${hubStats.likes.toLocaleString("en-US")} total Hub likes across ${hubStats.repoCount} ${hubStats.repoCount === 1 ? "repo" : "repos"}`
-            : "Likes unavailable"}
+          <path d="M8 2.5v7.5m0 0-3-3m3 3 3-3M2.5 13h11" />
+        </svg>
+        {formatCompactNumber(hubStats.downloads)}
+      </span>
+      <span
+        class="core-card-stat"
+        title={hubStats.likes !== undefined
+          ? `${hubStats.likes.toLocaleString("en-US")} total Hub likes across ${hubStats.repoCount} ${hubStats.repoCount === 1 ? "repo" : "repos"}`
+          : "Likes unavailable"}
+      >
+        <svg
+          width="12"
+          height="12"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
         >
-          <svg
-            width="13"
-            height="13"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path
-              d="M8 13.4s-4.8-3.1-5.6-6A3.2 3.2 0 0 1 8 4.4a3.2 3.2 0 0 1 5.6 3c-.8 2.9-5.6 6-5.6 6Z"
-            />
-          </svg>
-          {formatCompactNumber(hubStats.likes)}
-        </span>
-      </div>
+          <path
+            d="M8 13.4s-4.8-3.1-5.6-6A3.2 3.2 0 0 1 8 4.4a3.2 3.2 0 0 1 5.6 3c-.8 2.9-5.6 6-5.6 6Z"
+          />
+        </svg>
+        {formatCompactNumber(hubStats.likes)}
+      </span>
       <span class="core-card-stat" title={`Most recently added core: ${latestAdded}`}>
         {latestAdded}
       </span>
     </div>
-  </div>
 
-  <div class="model-card-footer">
-    <span class="model-card-footer-meta mono" title={publisherSummary || undefined}>
-      {publisherSummary}
-    </span>
     <button
       type="button"
-      class="btn btn-sm btn-primary"
+      class="card-text-action is-link"
       aria-label={`View ${coreCountLabel} for ${releaseName}`}
       onclick={() => onSelectRelease(releaseId)}
     >

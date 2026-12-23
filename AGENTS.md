@@ -30,6 +30,7 @@ src/components/                 # Svelte 5 rune islands (CatalogueApp, ModelCard
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
   index.astro                   # Main catalogue page
+  about.astro                   # Dedicated About Hyperflare & repositories page (/about/)
   submit.astro                  # Schema-driven web submission & metrics update form (/submit)
   rss.astro                     # Styled RSS feed preview page with Copy Feed URL & Copy XML (/rss/)
   models/[releaseId].astro      # Static per-release detail pages with OpenGraph embeds (/models/<releaseId>/)

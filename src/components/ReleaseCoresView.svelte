@@ -165,7 +165,8 @@
       </button>
     </div>
   {:else}
-    <div class="core-grid cards-grid">
+    <h2 class="sr-only">Available Cores</h2>
+    <div class="core-grid">
       {#each filteredCores as core (core.id)}
         <CoreCard
           {core}

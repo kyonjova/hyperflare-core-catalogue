@@ -1,0 +1,162 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { loadProjectCatalogue } from "../lib/loader.js";
+
+const catalogue = loadProjectCatalogue({ includeHubMetadata: true });
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+
+const activeReleaseCount = catalogue.releases.filter((r) => r.coreCount > 0).length;
+const hardwareCount = new Set(catalogue.cores.map((c) => c.hardware)).size;
+const publisherCount = new Set(catalogue.cores.map((c) => c.publisher)).size;
+
+const repos = [
+  {
+    name: "Hyperflare-Inference",
+    org: "NVIDIA/hyperflare-inference",
+    url: "https://github.com/NVIDIA/hyperflare-inference",
+    description:
+      "Native Rust local inference server for NVIDIA GPUs (SM80–SM121), built for long conversations, coding agents, and repeated tool use with precompiled kernels and captured CUDA graphs.",
+  },
+  {
+    name: "Hyperflare-Recipes",
+    org: "local-inference-lab/hyperflare-recipes",
+    url: "https://github.com/local-inference-lab/hyperflare-recipes",
+    description:
+      "Blackwell (SM103 / SM120 / SM121) compilation recipes for LLM, vision-language, OCR, and TTS cores.",
+  },
+  {
+    name: "Hyperflare-Diffusion-Recipes",
+    org: "local-inference-lab/hyperflare-diffusion-recipes",
+    url: "https://github.com/local-inference-lab/hyperflare-diffusion-recipes",
+    description:
+      "Compilation recipes for native Hyperflare image generation and editing diffusion cores.",
+  },
+  {
+    name: "Hyperflare-Ampere-Ada-Recipes",
+    org: "local-inference-lab/hyperflare-ampere-ada-recipes",
+    url: "https://github.com/local-inference-lab/hyperflare-ampere-ada-recipes",
+    description:
+      "Compilation recipes targeting NVIDIA Ampere (SM80 / SM86) and Ada Lovelace (SM89) GPUs.",
+  },
+];
+---
+
+<BaseLayout
+  title="About — Hyperflare Core Catalogue"
+  description="About Hyperflare and the community-maintained catalogue of compiled LLM, diffusion, OCR, and TTS cores for NVIDIA GPUs."
+  canonicalPath="about/"
+>
+  <article class="about-page">
+    <nav class="submit-breadcrumb" aria-label="Breadcrumb">
+      <a class="back-link" href={base}>
+        <span aria-hidden="true">←</span>
+        <span>Back to catalogue</span>
+      </a>
+    </nav>
+
+    <header class="page-header-flat">
+      <h1 class="page-title-flat">About Hyperflare Core Catalogue</h1>
+      <p class="page-lead-flat">
+        Hyperflare is a local inference server for NVIDIA GPUs (SM80, SM86, SM87, SM89, SM103,
+        SM120, and SM121), built for long conversations, coding agents, and repeated tool use. Its
+        goal is to make the memory, bandwidth, and compute in workstations and compact systems such
+        as DGX Spark and Jetson Orin go further while keeping generation responsive.
+      </p>
+
+      <dl class="flat-stat-strip" aria-label="Catalogue summary">
+        <div class="flat-stat">
+          <dt>Indexed Cores</dt>
+          <dd class="mono">{catalogue.cores.length}</dd>
+        </div>
+        <div class="flat-stat">
+          <dt>Active Models</dt>
+          <dd class="mono">{activeReleaseCount}</dd>
+        </div>
+        <div class="flat-stat">
+          <dt>GPU Targets</dt>
+          <dd class="mono">{hardwareCount}</dd>
+        </div>
+        <div class="flat-stat">
+          <dt>Publishers</dt>
+          <dd class="mono">{publisherCount}</dd>
+        </div>
+      </dl>
+    </header>
+
+    <section class="about-section" aria-labelledby="about-repos-heading">
+      <h2 id="about-repos-heading" class="about-section-title">Hyperflare Repositories</h2>
+      <ul class="about-repo-list">
+        {repos.map((repo) => (
+          <li class="about-repo-item">
+            <div class="about-repo-head">
+              <a
+                class="about-repo-name"
+                href={repo.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {repo.name} <span aria-hidden="true">↗</span>
+              </a>
+              <span class="about-repo-slug mono">{repo.org}</span>
+            </div>
+            <p class="about-repo-desc">{repo.description}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section class="about-section" aria-labelledby="about-how-heading">
+      <h2 id="about-how-heading" class="about-section-title">How This Catalogue Works</h2>
+      <div class="about-columns">
+        <div class="about-col">
+          <h3 class="about-col-title">Git-Backed &amp; Verified</h3>
+          <p class="about-col-text">
+            Every entry lives in YAML under <code>cores/&#123;company&#125;/&#123;release&#125;.yml</code>.
+            Submissions from the web form or automated agents open a pull request validated by CI
+            before a maintainer merges it to <code>main</code>.
+          </p>
+        </div>
+        <div class="about-col">
+          <h3 class="about-col-title">Daily Hub &amp; Drift Sync</h3>
+          <p class="about-col-text">
+            Scheduled workflows refresh Hugging Face download counts, likes, licenses, vision and
+            speculative metadata, and per-branch link health, while watching trusted publishers for
+            newly published cores.
+          </p>
+        </div>
+        <div class="about-col">
+          <h3 class="about-col-title">Benchmarks &amp; Open Endpoints</h3>
+          <p class="about-col-text">
+            Contributors can attach reproducible throughput metrics from
+            <a href="https://github.com/original-el8/astrolabe" target="_blank" rel="noopener noreferrer">
+              Astrolabe ↗
+            </a>
+            or query static machine-readable endpoints directly with no authentication.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="about-section" aria-labelledby="about-links-heading">
+      <h2 id="about-links-heading" class="about-section-title">Quick Links &amp; Endpoints</h2>
+      <div class="about-inline-links">
+        <a href={`${base}submit/`}>Submit a core or metrics →</a>
+        <a href={`${base}rss/`}>RSS feed preview →</a>
+        <a href={`${base}feed.xml`} target="_blank" rel="noopener noreferrer">feed.xml ↗</a>
+        <a href={`${base}catalogue.json`} target="_blank" rel="noopener noreferrer">catalogue.json ↗</a>
+        <a href={`${base}llms.txt`} target="_blank" rel="noopener noreferrer">llms.txt ↗</a>
+        <a href={`${base}schema/submission.schema.json`} target="_blank" rel="noopener noreferrer">
+          submission.schema.json ↗
+        </a>
+        <a
+          href="https://github.com/kyonjova/hyperflare-core-catalogue"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Catalogue GitHub ↗
+        </a>
+      </div>
+    </section>
+  </article>
+</BaseLayout>

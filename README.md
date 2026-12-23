@@ -2,7 +2,7 @@
 
 A community-maintained, searchable catalogue of compiled [Hyperflare](https://github.com/NVIDIA/hyperflare-inference) cores across NVIDIA GPU architectures (**Blackwell** SM103/SM120/SM121, **Ada Lovelace** SM89, and **Ampere** SM80/SM86/SM87).
 
-- **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/>
+- **Live Catalogue:** <https://kyonjova.github.io/hyperflare-core-catalogue/> · [About (`/about/`)](https://kyonjova.github.io/hyperflare-core-catalogue/about/)
 - **Submit a Core / Metrics:** <https://kyonjova.github.io/hyperflare-core-catalogue/submit/>
 - **RSS Feed:** [Preview & Subscribe (`/rss/`)](https://kyonjova.github.io/hyperflare-core-catalogue/rss/) · [`feed.xml`](https://kyonjova.github.io/hyperflare-core-catalogue/feed.xml)
 - **Agent & API Discovery:** [`llms.txt`](https://kyonjova.github.io/hyperflare-core-catalogue/llms.txt) · [`catalogue.json`](https://kyonjova.github.io/hyperflare-core-catalogue/catalogue.json) · [`submission.schema.json`](https://kyonjova.github.io/hyperflare-core-catalogue/schema/submission.schema.json)

@@ -98,8 +98,12 @@ All vocabularies live in `src/lib/vocab.ts` (and are mirrored in
 ## Static Site & Interactive UI
 
 Built with Astro (`src/layouts/BaseLayout.astro`, `src/pages/`) and Svelte 5
-islands (`src/components/`), styled with a dark-default astral night-sky theme
-and a light/dark toggle (`ThemeToggle.svelte`).
+islands (`src/components/`), styled with a clean de-boxed hierarchy across both
+dark night-sky and light daylight-observatory themes (both featuring subtle
+4-point SVG sparkle starfields and a light/dark toggle via
+`ThemeToggle.svelte`). Header navigation links directly to `/about/`, a `Repos`
+dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
+`/submit/`.
 
 ### Filtering, Search, and Sorting (`src/lib/filter.ts`, `FilterSidebar.svelte`)
 
@@ -109,8 +113,8 @@ and a light/dark toggle (`ThemeToggle.svelte`).
   1. Tokenized AND search across release/variant names, company, family, type,
      publisher, repo, hardware/aliases/SM, quant method/details, techniques, and
      notes.
-  2. Type segmented toggle (`All | LLM | Diffusion | OCR | TTS`; hides empty types
-     unless active).
+  2. Underline type tabs (`All | LLM | Diffusion | OCR | TTS`; hides empty types
+     unless active) plus a `Hide 0` toggle to collapse zero-match facet options.
   3. Hardware die checkboxes (shows dies present in the catalogue or active URL
      filters, with SM and GPU aliases) plus an automatic **Architecture** facet
      (sorted numerically descending `SM121` → `SM80`) whenever multiple catalogued
