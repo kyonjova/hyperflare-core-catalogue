@@ -5,4 +5,34 @@ family: Ergo
 type: llm
 base_model: https://huggingface.co/Amazon-FMR/Ergo
 
-cores: []
+cores:
+  - url: https://huggingface.co/rickybrent/Ergo-EXL3-3.08bpw-v2-HYPERFLARE/tree/gb10
+    hardware: gb10
+    tp: [4]
+    added: 2026-12-23
+    quant:
+      method: exl3
+      bpw: 3.12
+      components:
+        - scope: embeddings
+          method: fp32
+        - scope: lm_head
+          method: bf16
+        - scope: shared_experts
+          method: exl3
+        - scope: mtp_head
+          method: exl3
+          bpw: 4
+        - scope: kv_cache
+          method: nvfp4
+      details: "Mixed-precision EXL3 ergoq-2 (mul1) from HawkBearPig/Ergo-EXL3-3.08bpw-v2 (3.08 bpw class / 3.1158 nominal bpw, 3.1056 stored payload: 2/3/4-bit per-expert routed MoE, 5/6-bit attention and dense/shared projections, FP32 embeddings and final norm, exact BF16 lm_head), paired with EXL3 4-bit pruned-vocab DSpark draft (HawkBearPig/Ergo-dspark-EXL3-4bit-english-code, 6-bit fc tap) and NVFP4 (nvfp4_4o6k) paged KV cache."
+    metrics:
+      decode_c1_tps: 37
+      decode_peak_tps: 46.9
+      decode_peak_concurrency: 2
+      prefill_tps: 760.8
+      context_tokens: 344064
+      kv_cache_tokens: 344064
+      source: astrolabe
+      notes: "4x DGX Spark GB10 RoCEv2 TP4, unmodified flare 0.7.8, Astrolabe standard (C=1,2, T=1.0, top_p=0.99, --memory-limit=-4G, headless ~123.2 GiB RAM): C1 23.2-37.0 (mean 31.7), C2 34.6-46.9 (mean 41.1), 4K-64K cold prefill 717.6-760.8 tok/s, 344K NVFP4 KV."
+    notes: 4x DGX Spark GB10 TP4 over dual-rail CX7 RoCE ring (420.6 GiB); runs on unmodified flare 0.7.8. Packages HawkBearPig/Ergo-EXL3-3.08bpw-v2 + EXL3 4-bit English/code DSpark MTP-8 (152K pruned draft head). Headless Spark UEFI display carveout reduction recommended for 344K KV at -4G reserve.
