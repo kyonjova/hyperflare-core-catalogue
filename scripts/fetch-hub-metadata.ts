@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fetchAllHubMetadata, fetchLiveFallbackMetadata } from "../src/lib/hub.js";
+import { fetchAllHubMetadata, fetchLiveFallbackFile } from "../src/lib/hub.js";
 import { loadCatalogue } from "../src/lib/loader.js";
-import type { HubRepoMetadata } from "../src/lib/types.js";
+import type { HubBaseModelMetadata, HubRepoMetadata } from "../src/lib/types.js";
 
 const DEFAULT_FALLBACK_URL =
   "https://kyonjova.github.io/hyperflare-core-catalogue/hub-metadata.json";
@@ -33,16 +33,24 @@ async function main() {
   }
 
   let fallbackRepos: Record<string, HubRepoMetadata> = {};
+  let fallbackBaseModels: Record<string, HubBaseModelMetadata> = {};
   if (!skipFallback && fallbackUrl) {
-    fallbackRepos = await fetchLiveFallbackMetadata(fallbackUrl);
+    const fb = await fetchLiveFallbackFile(fallbackUrl);
+    fallbackRepos = fb.repos;
+    fallbackBaseModels = fb.baseModels;
     const cachedCount = Object.keys(fallbackRepos).length;
-    if (cachedCount > 0) {
-      console.log(`Loaded ${cachedCount} fallback repo record(s) from ${fallbackUrl}`);
+    const cachedBaseCount = Object.keys(fallbackBaseModels).length;
+    if (cachedCount > 0 || cachedBaseCount > 0) {
+      console.log(
+        `Loaded ${cachedCount} fallback repo record(s) and ${cachedBaseCount} base model record(s) from ${fallbackUrl}`,
+      );
     }
   }
 
   const metadata = await fetchAllHubMetadata(catalogue.cores, {
     fallbackRepos,
+    fallbackBaseModels,
+    releases: catalogue.releases,
     includeManifests: !skipManifests,
   });
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
@@ -54,7 +62,7 @@ async function main() {
   }
 
   console.log(
-    `Wrote ${outFile} for ${Object.keys(metadata.repos).length} repo(s): ` +
+    `Wrote ${outFile} for ${Object.keys(metadata.repos).length} repo(s) and ${Object.keys(metadata.baseModels ?? {}).length} base model(s): ` +
       `ok=${counts.ok}, restricted=${counts.restricted}, missing=${counts.missing}, error=${counts.error}`,
   );
 }

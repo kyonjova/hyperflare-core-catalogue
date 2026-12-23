@@ -8,6 +8,7 @@ import { validateCatalogueFiles, type RawCatalogueFileInput } from "./schema.js"
 import type {
   CatalogueData,
   CoreMetrics,
+  HubBaseModelMetadata,
   HubMetadataFile,
   HubRepoMetadata,
   NormalizedCore,
@@ -16,7 +17,7 @@ import type {
   ValidationIssue,
   VariantEntry,
 } from "./types.js";
-import { coreIdentityKey, parseCoreUrl, resolveSiteBaseUrl } from "./url.js";
+import { coreIdentityKey, parseBaseModelUrl, parseCoreUrl, resolveSiteBaseUrl } from "./url.js";
 import {
   COMPONENT_SCOPE_LABELS,
   HARDWARE_MAP,
@@ -76,6 +77,7 @@ export function loadCatalogue(
   coresDir: string,
   hubMetadataMap: Record<string, HubRepoMetadata> = {},
   hubRefreshedAt: string | null = null,
+  baseModelHubMap: Record<string, HubBaseModelMetadata> = {},
 ): LoadCatalogueResult {
   const files = collectYamlFiles(coresDir);
   const parseIssues: ValidationIssue[] = [];
@@ -124,6 +126,12 @@ export function loadCatalogue(
         }
       }
 
+      const parsedBaseModel = parseBaseModelUrl(release.base_model);
+      const baseModelHub =
+        parsedBaseModel.ok && Object.hasOwn(baseModelHubMap, parsedBaseModel.repoKey)
+          ? baseModelHubMap[parsedBaseModel.repoKey]
+          : undefined;
+
       releases.push({
         releaseId: input.releaseId,
         name: release.name,
@@ -135,6 +143,7 @@ export function loadCatalogue(
         variants,
         filePath: `cores/${input.companySlug}/${input.releaseId}.yml`,
         coreCount: release.cores.length,
+        ...(baseModelHub ? { baseModelHub } : {}),
       });
 
       for (const core of release.cores) {
@@ -276,6 +285,7 @@ export function loadProjectCatalogue(options: LoadProjectCatalogueOptions = {}):
   const projectRoot = path.resolve(options.projectRoot ?? process.cwd());
   const coresDir = path.join(projectRoot, "cores");
   let hubRepos: Record<string, HubRepoMetadata> = {};
+  let baseModelHubMap: Record<string, HubBaseModelMetadata> = {};
   let hubRefreshedAt: string | null = null;
 
   if (options.includeHubMetadata) {
@@ -292,13 +302,21 @@ export function loadProjectCatalogue(options: LoadProjectCatalogueOptions = {}):
       if (parsed && typeof parsed.repos === "object" && parsed.repos !== null && !Array.isArray(parsed.repos)) {
         hubRepos = parsed.repos;
       }
+      if (
+        parsed &&
+        typeof parsed.baseModels === "object" &&
+        parsed.baseModels !== null &&
+        !Array.isArray(parsed.baseModels)
+      ) {
+        baseModelHubMap = parsed.baseModels;
+      }
       if (typeof parsed?.refreshedAt === "string" && parsed.refreshedAt.length > 0) {
         hubRefreshedAt = parsed.refreshedAt;
       }
     }
   }
 
-  const { catalogue, issues } = loadCatalogue(coresDir, hubRepos, hubRefreshedAt);
+  const { catalogue, issues } = loadCatalogue(coresDir, hubRepos, hubRefreshedAt, baseModelHubMap);
   if (issues.length > 0) {
     const details = issues
       .slice(0, 10)

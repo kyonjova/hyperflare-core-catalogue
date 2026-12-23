@@ -8,6 +8,8 @@ import {
   formatHostShortLabel,
   formatKld,
   formatMetricsSource,
+  formatParameterCount,
+  formatPipelineTag,
   formatTimestamp,
   formatTokens,
   formatTps,
@@ -226,6 +228,17 @@ describe("format helpers", () => {
     expect(formatKld(0)).toBe("0");
     expect(formatKld(0.12346)).toBe("0.1235");
     expect(formatKld(10)).toBe("10");
+  });
+
+  it("formats parameter counts and pipeline tags cleanly", () => {
+    expect(formatParameterCount(undefined)).toBe("—");
+    expect(formatParameterCount(671_000_000_000)).toBe("671B");
+    expect(formatParameterCount(35_400_000_000)).toBe("35.4B");
+    expect(formatParameterCount(2_274_069_824)).toBe("2.3B");
+    expect(formatParameterCount(920_000_000)).toBe("920M");
+    expect(formatPipelineTag("image-text-to-text")).toBe("Vision-Language");
+    expect(formatPipelineTag("text-generation")).toBe("Text Generation");
+    expect(formatPipelineTag("document-question-answering")).toBe("Document Question Answering");
   });
 });
 

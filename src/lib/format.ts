@@ -21,6 +21,47 @@ export function formatBpw(bpw: number): string {
   return `${Number(bpw.toFixed(2))} bpw`;
 }
 
+export function formatParameterCount(params: number | undefined): string {
+  if (params === undefined || !Number.isFinite(params) || params <= 0) return "—";
+  if (params >= 1e12) {
+    const val = params / 1e12;
+    return `${(val >= 100 ? Math.round(val) : Number(val.toFixed(1)))}T`;
+  }
+  if (params >= 1e9) {
+    const val = params / 1e9;
+    return `${(val >= 100 ? Math.round(val) : Number(val.toFixed(1)))}B`;
+  }
+  if (params >= 1e6) {
+    const val = params / 1e6;
+    return `${Math.round(val)}M`;
+  }
+  return formatCompactNumber(params);
+}
+
+const PIPELINE_TAG_LABELS: Record<string, string> = {
+  "text-generation": "Text Generation",
+  "image-text-to-text": "Vision-Language",
+  "text-to-image": "Text-to-Image",
+  "image-to-image": "Image Editing",
+  "text-to-speech": "Text-to-Speech",
+  "text-to-audio": "Text-to-Audio",
+  "automatic-speech-recognition": "Speech Recognition",
+};
+
+export function formatPipelineTag(tag: string | undefined): string {
+  if (!tag) return "";
+  const lower = tag.trim().toLowerCase();
+  if (!lower) return "";
+  if (Object.hasOwn(PIPELINE_TAG_LABELS, lower)) {
+    return PIPELINE_TAG_LABELS[lower]!;
+  }
+  return lower
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((p) => p[0]!.toUpperCase() + p.slice(1))
+    .join(" ");
+}
+
 export function formatTimestamp(iso: string | null | undefined): string {
   if (!iso) return "—";
   const date = new Date(iso);

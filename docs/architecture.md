@@ -210,7 +210,10 @@ dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
   `/revisions` when an explicit revision path is present) unauthenticated,
   capturing downloads, likes/stars, `lastModified`, canonicalized `license`,
   `vision`, and `speculative` flags (plus `pipelineTag` on Hugging Face)
-  alongside link health.
+  alongside link health. Also queries each release's upstream `base_model`
+  into `hub-metadata.json`'s `baseModels` map (`parameterCount`, `nativeDtype`,
+  `license`, `pipelineTag`, `modelType`, `arxivId`, upstream downloads/likes,
+  and timestamps) for per-release `/models/<releaseId>/` pages.
 - On Hugging Face cores (`includeManifests: true`, default in `fetch:hub`),
   performs zero-weight-download inspection per target ref (`byRef[ref]`):
   - Queries `/api/models/{owner}/{repo}/tree/{ref}?recursive=true` to sum exact
