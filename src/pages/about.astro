@@ -118,22 +118,23 @@ const repos = [
           </p>
         </div>
         <div class="about-col">
-          <h3 class="about-col-title">Daily Hub &amp; Drift Sync</h3>
+          <h3 class="about-col-title">Daily Hub, Manifest &amp; Drift Sync</h3>
           <p class="about-col-text">
             Scheduled workflows refresh Hugging Face and ModelScope download counts, likes,
-            licenses, vision and speculative metadata, and link health, while watching trusted
+            licenses, link health, package sizes, and bounded <code>model.safetensors</code>
+            <code>flare.manifest</code> VRAM/offload/capability metadata, while watching trusted
             publishers for newly published cores.
           </p>
         </div>
         <div class="about-col">
-          <h3 class="about-col-title">Benchmarks, API &amp; Local MCP</h3>
+          <h3 class="about-col-title">Guided Picker, Pareto Charts &amp; Local MCP</h3>
           <p class="about-col-text">
-            Contributors can attach reproducible throughput metrics from
+            Compare builds on interactive Pareto frontiers, pick verified Good / Better / Best
+            builds for your rig in Guided Mode, attach
             <a href="https://github.com/original-el8/astrolabe" target="_blank" rel="noopener noreferrer">
               Astrolabe ↗
             </a>
-            , query static endpoints directly with no auth, or connect coding agents via the
-            built-in local stdio MCP server.
+            benchmarks, or connect coding agents via the built-in local stdio MCP server.
           </p>
         </div>
       </div>
@@ -149,6 +150,9 @@ const repos = [
         <a href={`${base}llms.txt`} target="_blank" rel="noopener noreferrer">llms.txt ↗</a>
         <a href={`${base}schema/submission.schema.json`} target="_blank" rel="noopener noreferrer">
           submission.schema.json ↗
+        </a>
+        <a href={`${base}schema/export-metadata.schema.json`} target="_blank" rel="noopener noreferrer">
+          export-metadata.schema.json ↗
         </a>
         <a
           href="https://github.com/kyonjova/hyperflare-core-catalogue"

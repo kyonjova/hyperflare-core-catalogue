@@ -9,6 +9,7 @@ import {
 import {
   COMPONENT_SCOPE_IDS,
   HARDWARE_MAP,
+  KLD_ORIGINS,
   METRICS_SOURCES,
   PRECISION_METHODS,
   RELEASE_TYPES,
@@ -60,6 +61,7 @@ export const ALLOWED_METRICS_KEYS: ReadonlySet<string> = new Set([
   "decode_peak_concurrency",
   "prefill_tps",
   "kld",
+  "kld_origin",
   "context_tokens",
   "kv_cache_tokens",
   "source",
@@ -442,6 +444,24 @@ export function validateReleaseFile(
             core.metrics.kld < 0
           ) {
             push(`${mPrefix}.kld`, "`metrics.kld` must be a finite non-negative number");
+          }
+        }
+
+        if (core.metrics.kld_origin !== undefined) {
+          if (core.metrics.kld === undefined) {
+            push(
+              `${mPrefix}.kld_origin`,
+              "`metrics.kld_origin` requires `metrics.kld` to also be present",
+            );
+          }
+          if (
+            typeof core.metrics.kld_origin !== "string" ||
+            !(KLD_ORIGINS as readonly string[]).includes(core.metrics.kld_origin)
+          ) {
+            push(
+              `${mPrefix}.kld_origin`,
+              `\`metrics.kld_origin\` must be one of: ${KLD_ORIGINS.join(", ")}`,
+            );
           }
         }
 

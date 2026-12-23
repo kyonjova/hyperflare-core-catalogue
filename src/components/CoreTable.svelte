@@ -62,6 +62,31 @@
   let hasDecodeC1 = $derived(cores.some((c) => c.metrics?.decode_c1_tps !== undefined));
   let hasKld = $derived(cores.some((c) => c.metrics?.kld !== undefined));
 
+  const tableScale = $derived.by(() => {
+    let maxDecode = 0;
+    let minKld = Infinity;
+    let maxKld = 0;
+    let maxDownloads = 0;
+    for (const c of cores) {
+      const dec = c.metrics?.decode_c1_tps;
+      if (dec !== undefined && dec > maxDecode) maxDecode = dec;
+      const kld = c.metrics?.kld;
+      if (kld !== undefined) {
+        if (kld < minKld) minKld = kld;
+        if (kld > maxKld) maxKld = kld;
+      }
+      const dl = c.hub?.downloads;
+      if (dl !== undefined && dl > maxDownloads) maxDownloads = dl;
+    }
+    return { maxDecode, minKld, maxKld, maxDownloads };
+  });
+
+  function kldBarWidth(kld: number): number {
+    const { minKld, maxKld } = tableScale;
+    if (!Number.isFinite(minKld) || maxKld <= minKld) return 100;
+    return Math.round((0.15 + 0.85 * ((maxKld - kld) / (maxKld - minKld))) * 100);
+  }
+
   let rows = $derived(
     cores.map((core) => ({
       core,
@@ -113,7 +138,9 @@
           <th scope="col" class="table-num">Decode (C1)</th>
         {/if}
         {#if hasKld}
-          <th scope="col" class="table-num">KLD</th>
+          <th scope="col" class="table-num" title="KL Divergence vs reference (lower is better)">
+            KLD ↓
+          </th>
         {/if}
         <th scope="col" class="table-num">Downloads</th>
         <th scope="col" class="table-num">Likes</th>
@@ -217,19 +244,53 @@
                 ? `Decode (C1): ${formatTps(core.metrics.decode_c1_tps)} · ${metricsSourceLabel}`
                 : "Not reported"}
             >
-              {core.metrics?.decode_c1_tps !== undefined
-                ? formatTps(core.metrics.decode_c1_tps)
-                : "—"}
+              {#if core.metrics?.decode_c1_tps !== undefined}
+                <div class="metric-bar-cell">
+                  <span>{formatTps(core.metrics.decode_c1_tps)}</span>
+                  {#if tableScale.maxDecode > 0}
+                    <span class="metric-bar-track" aria-hidden="true">
+                      <span
+                        class={[
+                          "metric-bar-fill",
+                          core.metrics.decode_c1_tps === tableScale.maxDecode && "is-best",
+                        ]}
+                        style={`width: ${Math.max(8, Math.round((core.metrics.decode_c1_tps / tableScale.maxDecode) * 100))}%`}
+                      ></span>
+                    </span>
+                  {/if}
+                </div>
+              {:else}
+                —
+              {/if}
             </td>
           {/if}
           {#if hasKld}
             <td
               class="table-num"
               title={core.metrics?.kld !== undefined
-                ? `KLD: ${formatKld(core.metrics.kld)} · ${metricsSourceLabel}`
+                ? `KLD: ${formatKld(core.metrics.kld)}${core.metrics.kld_origin === "upstream" ? " (upstream quant KLD)" : ""} · ${metricsSourceLabel}`
                 : "Not reported"}
             >
-              {core.metrics?.kld !== undefined ? formatKld(core.metrics.kld) : "—"}
+              {#if core.metrics?.kld !== undefined}
+                <div class="metric-bar-cell">
+                  <span>
+                    {formatKld(core.metrics.kld)}{#if core.metrics.kld_origin === "upstream"}
+                      <span class="kld-origin-tag" title="Upstream checkpoint KLD">up</span>
+                    {/if}
+                  </span>
+                  <span class="metric-bar-track" aria-hidden="true">
+                    <span
+                      class={[
+                        "metric-bar-fill",
+                        core.metrics.kld === tableScale.minKld && "is-best",
+                      ]}
+                      style={`width: ${kldBarWidth(core.metrics.kld)}%`}
+                    ></span>
+                  </span>
+                </div>
+              {:else}
+                —
+              {/if}
             </td>
           {/if}
           <td
@@ -238,7 +299,21 @@
               ? `${core.hub.downloads.toLocaleString("en-US")} repo downloads`
               : "Downloads unavailable"}
           >
-            {formatCompactNumber(core.hub?.downloads)}
+            {#if core.hub?.downloads !== undefined}
+              <div class="metric-bar-cell">
+                <span>{formatCompactNumber(core.hub.downloads)}</span>
+                {#if tableScale.maxDownloads > 0 && core.hub.downloads > 0}
+                  <span class="metric-bar-track" aria-hidden="true">
+                    <span
+                      class="metric-bar-fill is-subtle"
+                      style={`width: ${Math.max(8, Math.round((core.hub.downloads / tableScale.maxDownloads) * 100))}%`}
+                    ></span>
+                  </span>
+                {/if}
+              </div>
+            {:else}
+              —
+            {/if}
           </td>
           <td
             class="table-num"

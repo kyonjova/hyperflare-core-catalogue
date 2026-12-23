@@ -59,6 +59,7 @@ function cloneCoreMetrics(metrics: CoreMetrics | undefined): CoreMetrics | undef
   }
   if (metrics.prefill_tps !== undefined) cloned.prefill_tps = metrics.prefill_tps;
   if (metrics.kld !== undefined) cloned.kld = metrics.kld;
+  if (metrics.kld_origin !== undefined) cloned.kld_origin = metrics.kld_origin;
   if (metrics.context_tokens !== undefined) cloned.context_tokens = metrics.context_tokens;
   if (metrics.kv_cache_tokens !== undefined) cloned.kv_cache_tokens = metrics.kv_cache_tokens;
   if (metrics.source !== undefined) cloned.source = metrics.source;

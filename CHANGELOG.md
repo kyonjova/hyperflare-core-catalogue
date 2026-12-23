@@ -2,6 +2,28 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [10.0.0] — 2026-12-23
+
+### Added
+- **Zero-sidecar `model.safetensors` manifest & package-size extraction (`src/lib/flare-manifest.ts`, `src/lib/hub.ts`, `scripts/fetch-hub-metadata.ts`)**:
+  - Pure TypeScript bounded HTTP `Range` reader decoding `ProtectedCore` and legacy `ProtectedIndex` `flare.manifest` Protobuf metadata directly from Hugging Face without downloading model weights or requiring a GPU.
+  - Extracts per-ref (`byRef[ref]`) static VRAM per GPU (`staticVramBytes`), significant host-RAM allocations (`staticHostBytes`), authoritative RAM-offload detection (`hasDevicePool`), `maxSequenceTokens`, `maxActive`, deployments, `recipe`, `checkpointRepository`, authoritative `vision` / `speculative` / `tools` / `reasoning` flags, and `/tree/{ref}` package disk size (`packageBytes`) plus `astrolabe.json` / `flare-catalogue.json` presence.
+- **Interactive Pareto Frontier Explorer (`src/lib/pareto.ts`, `src/components/ParetoChart.svelte`)**:
+  - Zero-dependency inline SVG scatter plot with 4 axis presets (Speed vs. Footprint/VRAM/BPW, Speed vs. Quality/KLD, Speed vs. Hardware Cost/TP, Speed vs. KV Capacity), Pareto frontier polyline + utopia-knee highlight, auto-log scale toggle, hollow-ring styling & toggle for upstream-origin KLD, keyboard-accessible points, and an honest sparsity coverage banner.
+  - Embedded on every per-release page (`/models/<releaseId>/` in `ReleaseCoresView.svelte`) and as a top-level `Chart` view (`view=chart`) in `CatalogueApp.svelte`.
+- **Artificial Analysis-style proportional metric bars**:
+  - Added clean flat inline proportional bars scaled to visible rows/compared cores in `CoreTable.svelte` (Decode C1, inverted `KLD ↓`, Downloads) and `CompareModal.svelte` (plus Static VRAM/GPU, Package Size, and Memory Mode rows).
+- **Dual-mode Guided Picker (`mode=guided`, `src/lib/recommend.ts`, `src/components/GuidedView.svelte`, `data/recommendations.json`)**:
+  - Added an `Explorer | Guided Picker` mode bar preserving rig/task/release context in URL state (`src/lib/url-state.ts`).
+  - 2-step hardware & task selector separating VRAM-constrained rigs (32 GB RTX 5090 vs. 96 GB RTX PRO 6000) via manifest-extracted VRAM/offload metadata, combining Git-reviewed Good / Better / Best curated tiers (`data/recommendations.json`, strictly validated in `scripts/validate.ts`) with deterministic Layer A objective trade-off callouts (Fastest, Highest Fidelity, Largest Context / KV, Most Adopted) and honest sparsity fallback.
+  - Added single-source plain-English glossary hints (`PRECISION_HINTS`, `TECHNIQUE_HINTS`, `METRIC_HINTS`) in `src/lib/vocab.ts` surfaced across Guided Mode, `DetailDrawer`, and `CompareModal`.
+- **Honest KLD provenance (`metrics.kld_origin: "measured" | "upstream"`)**:
+  - Added `kld_origin` across `src/lib/vocab.ts`, `types.ts`, `schema.ts`, `loader.ts`, `submission.ts`, `SubmissionForm.svelte`, `CoreCard.svelte`, `CoreTable.svelte`, `DetailDrawer.svelte`, `CompareModal.svelte`, `ParetoChart.svelte`, `/schema/submission.schema.json`, and `/llms.txt` (strictly requiring `metrics.kld`).
+- **Optional empirical sidecars, `flare inspect --json` paste, and MCP HF digestion**:
+  - Added `src/lib/flare-inspect.ts` and a collapsible `flare inspect --unverified --memory-map --frontend --json` paste helper in `SubmissionForm.svelte`.
+  - Added `src/lib/export-metadata.ts` and `/schema/export-metadata.schema.json` for optional slim `flare-catalogue.json` + `astrolabe.json` sidecars consumed by `src/lib/hf-hints.ts`, `SubmissionForm.svelte`, and `src/lib/discover.ts`.
+  - Added read-only `inspect_hf_repo` tool (6th MCP tool) in `src/lib/mcp.ts` with strict Hugging Face URL validation (SSRF guard) returning HF hints, sidecars, `/tree/{ref}` stats, `flare.manifest` summary, and matched catalogue release.
+
 ## [9.0.0] — 2026-12-23
 
 ### Added

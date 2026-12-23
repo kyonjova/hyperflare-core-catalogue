@@ -421,6 +421,49 @@ describe("validateReleaseFile", () => {
     ).toBe(true);
   });
 
+  it("validates metrics.kld_origin (allowed with kld on quantized cores, rejected without kld or with invalid enum)", () => {
+    const validUpstream = {
+      ...validRelease,
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          metrics: { kld: 0.042, kld_origin: "upstream" },
+        },
+      ],
+    };
+    expect(validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", validUpstream)).toEqual([]);
+
+    const originWithoutKld = {
+      ...validRelease,
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          metrics: { decode_c1_tps: 100, kld_origin: "upstream" },
+        },
+      ],
+    };
+    expect(
+      validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", originWithoutKld).some(
+        (i) => i.field === "cores[0].metrics.kld_origin",
+      ),
+    ).toBe(true);
+
+    const badOrigin = {
+      ...validRelease,
+      cores: [
+        {
+          ...validRelease.cores[0]!,
+          metrics: { kld: 0.042, kld_origin: "guessed" },
+        },
+      ],
+    };
+    expect(
+      validateReleaseFile("cores/deepseek/x.yml", "deepseek", "x", badOrigin).some(
+        (i) => i.field === "cores[0].metrics.kld_origin",
+      ),
+    ).toBe(true);
+  });
+
   it("accepts Ada Lovelace (SM89) and Ampere (SM80/SM86) hardware dies", () => {
     for (const hardware of [
       "ad102",

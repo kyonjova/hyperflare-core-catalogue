@@ -6,8 +6,8 @@ All catalogue entries live as YAML files under `cores/` and are reviewed by main
 
 ## Ways to Submit a Core
 
-1. **Web Submission Form (recommended)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds at once, includes an optional **Fetch hints from HF** helper (non-destructive metadata check for Hugging Face branches, hardware, TP, and quant) and Astrolabe benchmark parser, and opens a prefilled GitHub Issue that automatically turns into a pull request. You can also switch to **Update benchmarks / metrics** mode to add or refresh metrics on an existing core.
-2. **Local stdio MCP Server**: Connect an MCP client via `npm run --silent mcp` and call `validate_submission` / `submit_core` (attributed to your own `GITHUB_TOKEN` or `gh auth login` account).
+1. **Web Submission Form (recommended)**: Use the **Submit a core** form on the catalogue site. It validates your input against the schema, supports adding multiple hardware targets or builds at once, includes an optional **Fetch hints from HF** helper (non-destructive metadata check for Hugging Face branches, hardware, TP, quant, and optional `flare-catalogue.json`/`astrolabe.json` sidecars), a `flare inspect --json` paste helper, and an Astrolabe benchmark parser, and opens a prefilled GitHub Issue that automatically turns into a pull request. You can also switch to **Update benchmarks / metrics** mode to add or refresh metrics on an existing core.
+2. **Local stdio MCP Server**: Connect an MCP client via `npm run --silent mcp` and call `inspect_hf_repo`, `validate_submission`, and `submit_core` (attributed to your own `GITHUB_TOKEN` or `gh auth login` account).
 3. **Direct Pull Request**: Edit an existing file under `cores/{company}/{release}.yml` (or add a new release file) and open a pull request directly against `main`.
 
 ## Directory Layout & Naming
@@ -70,6 +70,7 @@ All fields in `metrics` are optional—omit the block or any individual field wh
 | `decode_peak_concurrency` | positive integer | Concurrency level (`C#`) for `decode_peak_tps` (requires `decode_peak_tps`). |
 | `prefill_tps` | positive number | Cold prefill throughput in tokens/sec. |
 | `kld` | number `>= 0` | KL divergence vs. unquantized reference weights (**quantized cores only**—disallowed when `quant.method` is `bf16`, `fp16`, or `fp32`). |
+| `kld_origin` | `measured` \| `upstream` | Optional provenance for `kld` (requires `kld`). Use `measured` when measured directly on the compiled Flare core, or `upstream` when inherited from the source quantized checkpoint (e.g. EXL3/TrellisMX). |
 | `context_tokens` | positive integer | Maximum context length in tokens (e.g. `262144` or `1048576`). |
 | `kv_cache_tokens` | positive integer | Concurrent KV cache capacity in tokens (e.g. `131072`). |
 | `source` | `astrolabe` \| `publisher` | Provenance of the reported metrics. |
@@ -216,9 +217,18 @@ Before merging any PR to `main`, verify:
 - [ ] For new releases, the `cores/{company}/{release}.yml` slug is clean and consistent with existing company folders.
 - [ ] Display names, `quant.details`, and `notes` are clear and accurate.
 
-## Trusted Publisher Discovery (`data/trusted-publishers.json`)
+## Optional Empirical Sidecars (`astrolabe.json` & `flare-catalogue.json`)
 
-Maintainers maintain a watchlist of Hugging Face publishers in `data/trusted-publishers.json`. A daily workflow (`.github/workflows/discover.yml`) scans listed publishers for new compiled Hyperflare cores and checks all catalogued repositories for new hardware branches, TP deployments, or unlisted build branches. To add a publisher or dismiss an archived branch (`owner/repo@branch`), open a pull request updating `data/trusted-publishers.json`.
+Every compiled Hyperflare core already carries its structural truth (hardware/SM architecture, deployments, TP, static VRAM per GPU, RAM offload, max sequence, vision/speculative/tools/reasoning flags) inside `model.safetensors`, and `publisher.json` stays strictly cryptographic.
+
+If you publish cores on Hugging Face and want contributors or agents to pick up empirical benchmarks or external pre-quantizer details automatically (without duplicating structural fields), you can optionally place either or both files on the target branch:
+
+- **`astrolabe.json`**: Standard `AstrolabeReport` JSON produced by `astrolabe run --json astrolabe.json`.
+- **`flare-catalogue.json`**: Optional slim empirical sidecar validated against `/schema/export-metadata.schema.json` (accepting only `schema_version: 1`, `base_model`, `variant`, `quant`, `techniques`, `metrics` including `kld_origin`, and `notes` — never shell commands).
+
+## Trusted Publisher Discovery (`data/trusted-publishers.json`) & Curated Picks (`data/recommendations.json`)
+
+Maintainers maintain a watchlist of Hugging Face publishers in `data/trusted-publishers.json` and curated Good / Better / Best Guided Mode recommendations in `data/recommendations.json` (validated in CI so stale `core_id` references are caught immediately). A daily workflow (`.github/workflows/discover.yml`) scans listed publishers for new compiled Hyperflare cores (noting any `flare-catalogue.json` / `astrolabe.json` sidecars) and checks all catalogued repositories for new hardware branches, TP deployments, or unlisted build branches. To add a publisher or dismiss an archived branch (`owner/repo@branch`), open a pull request updating `data/trusted-publishers.json`.
 
 ## Local Development & Validation
 

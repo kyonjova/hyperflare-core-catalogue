@@ -1,8 +1,15 @@
+import { parseAstrolabeInput } from "./astrolabe.js";
+import {
+  MAX_EXPORT_METADATA_BYTES,
+  parseExportMetadataJson,
+  type FlareExportMetadata,
+} from "./export-metadata.js";
 import { formatHostLabel } from "./format.js";
-import type { NormalizedRelease } from "./types.js";
+import type { CoreMetrics, NormalizedRelease, QuantComponent } from "./types.js";
 import { parseBaseModelUrl, parseCoreUrl } from "./url.js";
 import {
   HARDWARE_LIST,
+  UNQUANTIZED_PRECISION_METHODS,
   type HardwareId,
   type PrecisionMethod,
   type TechniqueId,
@@ -17,6 +24,7 @@ export interface HfCoreHints {
   statusMessage: string;
   requestedBranch: string | null;
   branchVerified: boolean | null;
+  inspectedBranch?: string | null;
   branches: string[];
   hardware: HardwareId | null;
   hardwareSource: string | null;
@@ -26,9 +34,16 @@ export interface HfCoreHints {
   quantSource: string | null;
   bpw: number | null;
   bpwSource: string | null;
+  quantDetails?: string | null;
+  quantComponents?: QuantComponent[];
   techniques: TechniqueId[];
   techniquesSource: string | null;
   baseModels: string[];
+  variant?: { id: string; name: string; base_model?: string } | null;
+  metrics?: CoreMetrics | null;
+  metricsSource?: string | null;
+  notes?: string | null;
+  sidecarsDetected?: string[];
 }
 
 const HF_ORIGIN = "https://huggingface.co";
@@ -393,6 +408,8 @@ async function fetchTextSafe(
   url: string,
   fetchImpl: typeof fetch,
   signal?: AbortSignal,
+  maxBytes = MAX_README_BYTES,
+  rejectIfTruncated = false,
 ): Promise<string | null> {
   const res = await fetchWithTimeout(url, fetchImpl, {}, signal);
   if (!res.ok) return null;
@@ -401,30 +418,45 @@ async function fetchTextSafe(
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let totalBytes = 0;
+    let truncated = false;
     let out = "";
     try {
-      while (totalBytes < MAX_README_BYTES) {
+      while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         if (!value) continue;
-        const remaining = MAX_README_BYTES - totalBytes;
-        const chunk = value.byteLength > remaining ? value.subarray(0, remaining) : value;
-        totalBytes += chunk.byteLength;
-        out += decoder.decode(chunk, { stream: totalBytes < MAX_README_BYTES });
-        if (totalBytes >= MAX_README_BYTES) {
+        if (totalBytes + value.byteLength > maxBytes) {
+          if (rejectIfTruncated) {
+            truncated = true;
+            await reader.cancel().catch(() => {});
+            break;
+          }
+          const remaining = maxBytes - totalBytes;
+          if (remaining > 0) {
+            const chunk = value.subarray(0, remaining);
+            totalBytes += chunk.byteLength;
+            out += decoder.decode(chunk, { stream: false });
+          }
           await reader.cancel().catch(() => {});
           break;
         }
+        totalBytes += value.byteLength;
+        out += decoder.decode(value, { stream: true });
       }
-      out += decoder.decode();
+      if (!truncated) {
+        out += decoder.decode();
+      }
     } finally {
       reader.releaseLock();
     }
-    return out;
+    return truncated ? null : out;
   }
 
   const text = await res.text();
-  return text.slice(0, MAX_README_BYTES);
+  if (rejectIfTruncated && new TextEncoder().encode(text).byteLength > maxBytes) {
+    return null;
+  }
+  return text.slice(0, maxBytes);
 }
 
 /**
@@ -632,16 +664,31 @@ export async function fetchHuggingFaceCoreHints(
 
   let deploymentPaths: string[] = [];
   let readmeText: string | null = null;
+  let catalogueSidecar: FlareExportMetadata | null = null;
+  let astrolabeSidecarMetrics: CoreMetrics | null = null;
+  const sidecarsDetected: string[] = [];
+
   const encodedRef = inspectRef ? encodeRefForUrl(inspectRef) : null;
+  const rawBase = `${HF_ORIGIN}/${encodeURIComponent(publisher)}/${encodeURIComponent(repo)}/raw`;
   if (inspectRef && encodedRef) {
     try {
-      const [depRes, branchReadme] = await Promise.all([
+      const [depRes, branchReadme, catalogueJsonText, astrolabeJsonText] = await Promise.all([
         fetchJsonSafe(`${repoApiBase}/tree/${encodedRef}/deployments`, fetchImpl, signal),
+        fetchTextSafe(`${rawBase}/${encodedRef}/README.md`, fetchImpl, signal),
         fetchTextSafe(
-          `${HF_ORIGIN}/${encodeURIComponent(publisher)}/${encodeURIComponent(repo)}/raw/${encodedRef}/README.md`,
+          `${rawBase}/${encodedRef}/flare-catalogue.json`,
           fetchImpl,
           signal,
-        ),
+          MAX_EXPORT_METADATA_BYTES,
+          true,
+        ).catch(() => null),
+        fetchTextSafe(
+          `${rawBase}/${encodedRef}/astrolabe.json`,
+          fetchImpl,
+          signal,
+          MAX_EXPORT_METADATA_BYTES,
+          true,
+        ).catch(() => null),
       ]);
       if (Array.isArray(depRes.data)) {
         deploymentPaths = depRes.data
@@ -657,11 +704,21 @@ export async function fetchHuggingFaceCoreHints(
       }
       readmeText = branchReadme;
       if (!readmeText && inspectRef !== "main") {
-        readmeText = await fetchTextSafe(
-          `${HF_ORIGIN}/${encodeURIComponent(publisher)}/${encodeURIComponent(repo)}/raw/main/README.md`,
-          fetchImpl,
-          signal,
-        );
+        readmeText = await fetchTextSafe(`${rawBase}/main/README.md`, fetchImpl, signal);
+      }
+      if (catalogueJsonText) {
+        const parsedSidecar = parseExportMetadataJson(catalogueJsonText);
+        if (parsedSidecar.ok) {
+          catalogueSidecar = parsedSidecar.data;
+          sidecarsDetected.push("flare-catalogue.json");
+        }
+      }
+      if (astrolabeJsonText) {
+        const parsedAstro = parseAstrolabeInput(astrolabeJsonText);
+        if (parsedAstro.ok) {
+          astrolabeSidecarMetrics = parsedAstro.metrics;
+          sidecarsDetected.push("astrolabe.json");
+        }
       }
     } catch {
       // Non-fatal: still return API/tag/branch hints
@@ -674,6 +731,15 @@ export async function fetchHuggingFaceCoreHints(
     ? parseReadmeHints(readmeText)
     : { bpw: null, quantMethod: null, techniques: [] };
 
+  // Merge sidecar base_model hints ahead of cardData baseModels
+  const mergedBaseModels = Array.from(
+    new Set([
+      ...(catalogueSidecar?.variant?.base_model ? [catalogueSidecar.variant.base_model] : []),
+      ...(catalogueSidecar?.base_model ? [catalogueSidecar.base_model] : []),
+      ...baseModels,
+    ]),
+  );
+
   // When explicit branch is missing, omit hardware/TP/quant/bpw hints until user picks a valid branch
   let hardware: HardwareId | null = null;
   let hardwareSource: string | null = null;
@@ -683,8 +749,13 @@ export async function fetchHuggingFaceCoreHints(
   let quantSource: string | null = null;
   let bpw: number | null = null;
   let bpwSource: string | null = null;
+  let quantDetails: string | null = null;
+  let quantComponents: QuantComponent[] = [];
   let techMerged: TechniqueId[] = [];
   let techniquesSource: string | null = null;
+  let mergedMetrics: CoreMetrics | null = null;
+  let metricsSource: string | null = null;
+  let sidecarNotes: string | null = null;
 
   if (inspectRef) {
     // Hardware priority: deployments -> explicit/single branch -> unique HF tag
@@ -716,24 +787,79 @@ export async function fetchHuggingFaceCoreHints(
       }
     }
 
-    // Quant priority: HF tags -> README prose
-    quantMethod = tagHints.quantMethod ?? readmeHints.quantMethod;
-    quantSource = tagHints.quantMethod
-      ? `HF tag "${tagHints.quantTag}"`
-      : readmeHints.quantMethod
-        ? "README text"
-        : null;
+    // Quant priority: flare-catalogue.json -> HF tags -> README prose
+    if (catalogueSidecar?.quant?.method) {
+      quantMethod = catalogueSidecar.quant.method;
+      quantSource = "flare-catalogue.json";
+    } else {
+      quantMethod = tagHints.quantMethod ?? readmeHints.quantMethod;
+      quantSource = tagHints.quantMethod
+        ? `HF tag "${tagHints.quantTag}"`
+        : readmeHints.quantMethod
+          ? "README text"
+          : null;
+    }
 
-    bpw = readmeHints.bpw;
-    bpwSource = bpw !== null ? "README text" : null;
+    if (catalogueSidecar?.quant?.bpw !== undefined) {
+      bpw = catalogueSidecar.quant.bpw;
+      bpwSource = "flare-catalogue.json";
+    } else {
+      bpw = readmeHints.bpw;
+      bpwSource = bpw !== null ? "README text" : null;
+    }
 
-    techMerged = Array.from(new Set([...tagHints.techniques, ...readmeHints.techniques]));
+    if (catalogueSidecar?.quant?.details) {
+      quantDetails = catalogueSidecar.quant.details;
+    }
+    if (catalogueSidecar?.quant?.components && catalogueSidecar.quant.components.length > 0) {
+      quantComponents = catalogueSidecar.quant.components;
+    }
+
+    const sidecarTechs = catalogueSidecar?.techniques ?? [];
+    techMerged = Array.from(
+      new Set([...sidecarTechs, ...tagHints.techniques, ...readmeHints.techniques]),
+    );
     techniquesSource =
       techMerged.length > 0
-        ? tagHints.techniques.length > 0
-          ? "HF tags / README"
-          : "README text"
+        ? sidecarTechs.length > 0
+          ? "flare-catalogue.json"
+          : tagHints.techniques.length > 0
+            ? "HF tags / README"
+            : "README text"
         : null;
+
+    // Metrics priority: flare-catalogue.json over astrolabe.json (filling gaps from astrolabe.json)
+    if (catalogueSidecar?.metrics || astrolabeSidecarMetrics) {
+      const combined: CoreMetrics = {
+        ...(astrolabeSidecarMetrics ?? {}),
+        ...(catalogueSidecar?.metrics ?? {}),
+      };
+      // Guard: strip KLD if detected quant method is unquantized
+      if (quantMethod && UNQUANTIZED_PRECISION_METHODS.has(quantMethod)) {
+        delete combined.kld;
+        delete combined.kld_origin;
+      }
+      const hasNumericMetric =
+        combined.decode_c1_tps !== undefined ||
+        combined.decode_peak_tps !== undefined ||
+        combined.prefill_tps !== undefined ||
+        combined.kld !== undefined ||
+        combined.context_tokens !== undefined ||
+        combined.kv_cache_tokens !== undefined;
+      if (hasNumericMetric) {
+        mergedMetrics = combined;
+        metricsSource =
+          catalogueSidecar?.metrics && astrolabeSidecarMetrics
+            ? "flare-catalogue.json + astrolabe.json"
+            : catalogueSidecar?.metrics
+              ? "flare-catalogue.json"
+              : "astrolabe.json";
+      }
+    }
+
+    if (catalogueSidecar?.notes) {
+      sidecarNotes = catalogueSidecar.notes;
+    }
   }
 
   let status: HfHintStatus = isGated ? "restricted" : "ok";
@@ -758,6 +884,7 @@ export async function fetchHuggingFaceCoreHints(
     statusMessage,
     requestedBranch,
     branchVerified,
+    inspectedBranch: inspectRef,
     branches: nonMainBranches,
     hardware,
     hardwareSource,
@@ -767,8 +894,14 @@ export async function fetchHuggingFaceCoreHints(
     quantSource,
     bpw,
     bpwSource,
+    ...(quantDetails ? { quantDetails } : {}),
+    ...(quantComponents.length > 0 ? { quantComponents } : {}),
     techniques: techMerged,
     techniquesSource,
-    baseModels,
+    baseModels: mergedBaseModels,
+    ...(catalogueSidecar?.variant ? { variant: catalogueSidecar.variant } : {}),
+    ...(mergedMetrics ? { metrics: mergedMetrics, metricsSource } : {}),
+    ...(sidecarNotes ? { notes: sidecarNotes } : {}),
+    ...(sidecarsDetected.length > 0 ? { sidecarsDetected } : {}),
   };
 }

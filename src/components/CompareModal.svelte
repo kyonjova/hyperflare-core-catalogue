@@ -432,6 +432,14 @@
                               {cell.subtext}
                             </span>
                           {/if}
+                          {#if cell.barRatio !== undefined}
+                            <span class="metric-bar-track" aria-hidden="true">
+                              <span
+                                class={["metric-bar-fill", cell.isBest && "is-best"]}
+                                style={`width: ${Math.round(cell.barRatio * 100)}%`}
+                              ></span>
+                            </span>
+                          {/if}
                         </td>
                       {/each}
                     </tr>

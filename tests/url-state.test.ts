@@ -27,6 +27,7 @@ describe("url-state", () => {
 
   it("round-trips a populated CatalogueViewState with multi-value facets and view controls", () => {
     const state: CatalogueViewState = {
+      mode: "explorer",
       filters: {
         query: "5090 trellismx",
         type: "llm",
@@ -176,6 +177,7 @@ describe("url-state", () => {
     );
 
     expect(parsed).toEqual({
+      mode: "explorer",
       filters: {
         ...DEFAULT_FILTER_STATE,
         hardware: ["gb10"],
@@ -194,6 +196,35 @@ describe("url-state", () => {
       pageSize: 18,
       compare: [],
     });
+  });
+
+  it("round-trips mode=guided (with explicit rig preset or custom) and view=chart cleanly", () => {
+    const guidedState: CatalogueViewState = {
+      ...DEFAULT_VIEW_STATE,
+      mode: "guided",
+      rig: "1x-pro6000",
+      filters: { ...DEFAULT_FILTER_STATE, hardware: ["gb202"], tp: [1] },
+    };
+    const serializedGuided = serializeUrlState(guidedState);
+    expect(serializedGuided).toBe("?mode=guided&rig=1x-pro6000&hardware=gb202&tp=1");
+    expect(parseUrlState(serializedGuided)).toEqual(guidedState);
+
+    const customRigState: CatalogueViewState = {
+      ...DEFAULT_VIEW_STATE,
+      mode: "guided",
+      rig: "custom",
+      filters: { ...DEFAULT_FILTER_STATE, hardware: ["gb202"], tp: [1] },
+    };
+    expect(parseUrlState(serializeUrlState(customRigState))).toEqual(customRigState);
+
+    const chartState: CatalogueViewState = {
+      ...DEFAULT_VIEW_STATE,
+      view: "chart",
+      filters: { ...DEFAULT_FILTER_STATE, release: ["deepseek-v4-1-flash-1214"] },
+    };
+    const serializedChart = serializeUrlState(chartState);
+    expect(serializedChart).toBe("?release=deepseek-v4-1-flash-1214&view=chart");
+    expect(parseUrlState(serializedChart)).toEqual(chartState);
   });
 
   it("rejects non-finite, zero, negative, and non-decimal values for bpwMin, bpwMax, and page", () => {
@@ -232,6 +263,7 @@ describe("url-state", () => {
 
   it("strips invalid values when serializing defensively", () => {
     const dirty: CatalogueViewState = {
+      mode: "explorer",
       filters: {
         ...DEFAULT_FILTER_STATE,
         tp: [0, -1, 2.5, 3, 3],

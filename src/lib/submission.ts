@@ -8,6 +8,7 @@ import { isValidSlug, slugify } from "./slug.js";
 import type {
   CoreEntry,
   CoreMetrics,
+  KldOrigin,
   MetricsSource,
   NormalizedCore,
   NormalizedRelease,
@@ -188,6 +189,16 @@ function cleanMetrics(metrics: CoreMetrics): CoreMetrics | undefined {
   }
   if (metrics.kld !== undefined) {
     cleaned.kld = metrics.kld;
+  }
+  if (metrics.kld_origin !== undefined) {
+    if (typeof metrics.kld_origin === "string") {
+      const origin = metrics.kld_origin.trim();
+      if (origin.length > 0) {
+        cleaned.kld_origin = origin as KldOrigin;
+      }
+    } else {
+      cleaned.kld_origin = metrics.kld_origin;
+    }
   }
   if (metrics.context_tokens !== undefined) {
     cleaned.context_tokens = metrics.context_tokens;
@@ -878,6 +889,7 @@ function buildMetricsNode(doc: Document, metrics: CoreMetrics): YAMLMap | null {
   }
   if (cleaned.prefill_tps !== undefined) map.set("prefill_tps", cleaned.prefill_tps);
   if (cleaned.kld !== undefined) map.set("kld", cleaned.kld);
+  if (cleaned.kld_origin !== undefined) map.set("kld_origin", cleaned.kld_origin);
   if (cleaned.context_tokens !== undefined) map.set("context_tokens", cleaned.context_tokens);
   if (cleaned.kv_cache_tokens !== undefined) map.set("kv_cache_tokens", cleaned.kv_cache_tokens);
   if (cleaned.source !== undefined) map.set("source", cleaned.source);
@@ -1170,7 +1182,9 @@ function summarizeMetricsInline(metrics: CoreMetrics): string[] {
     parts.push(`Peak decode: ${metrics.decode_peak_tps} t/s${conc}`);
   }
   if (metrics.prefill_tps !== undefined) parts.push(`Prefill: ${metrics.prefill_tps} t/s`);
-  if (metrics.kld !== undefined) parts.push(`KLD: ${metrics.kld}`);
+  if (metrics.kld !== undefined) {
+    parts.push(`KLD: ${metrics.kld}${metrics.kld_origin ? ` (${metrics.kld_origin})` : ""}`);
+  }
   if (metrics.context_tokens !== undefined) parts.push(`Context: ${metrics.context_tokens} tokens`);
   if (metrics.kv_cache_tokens !== undefined) {
     parts.push(`KV cache: ${metrics.kv_cache_tokens} tokens`);
@@ -1352,6 +1366,17 @@ function parseMetricsObjectShape(
       }
       parsedMetrics[field] = val;
     }
+  }
+
+  if (rawMetrics.kld_origin !== undefined) {
+    if (typeof rawMetrics.kld_origin !== "string") {
+      return { ok: false, error: `${fieldPrefix}.kld_origin must be a string` };
+    }
+    const trimmedOrigin = rawMetrics.kld_origin.trim();
+    if (trimmedOrigin.length === 0) {
+      return { ok: false, error: `${fieldPrefix}.kld_origin must be a non-empty string` };
+    }
+    parsedMetrics.kld_origin = trimmedOrigin as KldOrigin;
   }
 
   if (rawMetrics.source !== undefined) {

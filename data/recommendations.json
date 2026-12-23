@@ -1,0 +1,82 @@
+{
+  "schema_version": 1,
+  "picks": [
+    {
+      "id": "gb202-tp2-deepseek-v4-1-flash-1214",
+      "rig": { "hardware": "gb202", "tp": 2, "vram_limit_gib": 96 },
+      "use_case": "llm",
+      "release_id": "deepseek-v4-1-flash-1214",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Pure VRAM, Lowest Quality Loss",
+          "core_id": "huggingface:eidonix/deepseek-v4.1-flash-1214-bvt3-2.42bpw-tp2-flare:gb202:",
+          "summary": "Pure-VRAM 2×96 GB build with zero RAM offload, 0.0389 KLD, and 19M KV headroom."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Fast Daily Driver",
+          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-trellismx-2.35bpw-flare:gb202:",
+          "summary": "325 tok/s single-user decode, 32.9k prefill, and 22.3M resident KV cache on 2× RTX PRO 6000."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Lossless Weights (Step-up: 4× GPU)",
+          "core_id": "huggingface:jcartu/warmind-1214-duo-flare-gb202:gb202:",
+          "summary": "Lossless MXFP4-CSF weights at 444 tok/s C1 and up to 89.8M KV when running 3–4× RTX PRO 6000."
+        }
+      ]
+    },
+    {
+      "id": "gb10-tp2-deepseek-v4-1-flash-1214",
+      "rig": { "hardware": "gb10", "tp": 2 },
+      "use_case": "llm",
+      "release_id": "deepseek-v4-1-flash-1214",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Compact 2.35 bpw QAD",
+          "core_id": "huggingface:allenc87/deepseek-v4.1-flash-1214-trellismx-2.35bpw-flare-gb10:gb10:",
+          "summary": "Lightweight 2.35 bpw Hybrid TrellisMX build tailored for 2× DGX Spark with vision & 1M context."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Verified Resident Daily Driver",
+          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-trellismx-2.65bpw-flare:gb10:",
+          "summary": "100% resident 2× DGX Spark TP2 build delivering 73.7 tok/s code decode and 2.32M KV cache."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Lossless MXFP4-CSF (Step-up: 3–4× Spark)",
+          "core_id": "huggingface:kyonjova/deepseek-v4.1-flash-1214-flare:gb10:",
+          "summary": "Lossless MXFP4-CSF unified TP3/TP4 RoCEv2 build reaching 73.3 tok/s C1 and 524.5 tok/s C32."
+        }
+      ]
+    },
+    {
+      "id": "gb202-tp1-ocr-flagship",
+      "rig": { "hardware": "gb202", "tp": 1, "vram_limit_gib": 32 },
+      "use_case": "ocr",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Fastest Structured PDFs",
+          "core_id": "huggingface:local-inference-lab/nemotron-3.5-parse-flare:gb202:",
+          "summary": "Lossless BF16 in 1.3 GB with ~2,079 tok/s end-to-end throughput, bounding boxes, and LaTeX tables."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Universal All-Rounder",
+          "core_id": "huggingface:local-inference-lab/paddleocr-vl-1.8-flare:gb202:",
+          "summary": "Lossless BF16 0.9B workhorse (~974 tok/s C1) handling tough real-world scans, screenshots, and formulas."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Max Scan & Table Robustness",
+          "core_id": "huggingface:local-inference-lab/dots.mocr-flare:gb202:",
+          "summary": "Battle-tested 3B multilingual BF16 OCR core built for noisy scans and dense multi-column tables."
+        }
+      ]
+    }
+  ]
+}

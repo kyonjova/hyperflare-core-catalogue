@@ -68,6 +68,7 @@ export interface DetectedBranchInfo {
   tps: number[];
   hasWeights: boolean;
   deployments: string[];
+  sidecars?: string[];
 }
 
 export interface DiscoveredNewRepo {
@@ -83,6 +84,7 @@ export interface DiscoveredNewRepo {
   branches: DetectedBranchInfo[];
   detectedHardware: HardwareId[];
   detectedTps: number[];
+  sidecars?: string[];
 }
 
 export type DriftKind = "new_hardware" | "new_tp" | "new_build_branch";
@@ -670,6 +672,7 @@ async function inspectBranch(
   hasPublisherJson: boolean;
   hardware: HardwareId | null;
   tps: number[];
+  sidecars: string[];
   error?: string;
 }> {
   const encodedBranch = encodeBranchForUrl(branch);
@@ -692,6 +695,7 @@ async function inspectBranch(
       hasPublisherJson: false,
       hardware: extractHardwareFromName(branch),
       tps: [],
+      sidecars: [],
       ...(isTransient ? { error: `Failed to inspect branch ${branch} tree (${treeRes.error})` } : {}),
     };
   }
@@ -704,6 +708,7 @@ async function inspectBranch(
       hasPublisherJson: false,
       hardware: extractHardwareFromName(branch),
       tps: [],
+      sidecars: [],
       error: `Unexpected non-array tree response on branch ${branch}`,
     };
   }
@@ -715,6 +720,7 @@ async function inspectBranch(
 
   const hasPublisherJson = files.includes("publisher.json");
   const hasDeploymentsDir = files.includes("deployments/");
+  const sidecars = ["flare-catalogue.json", "astrolabe.json"].filter((f) => files.includes(f));
   const hasWeights =
     files.includes("weights/") ||
     files.some((f) => f.endsWith(".safetensors") || f.endsWith(".safetensors/"));
@@ -763,6 +769,7 @@ async function inspectBranch(
     hasPublisherJson,
     hardware,
     tps: Array.from(tpSet).sort((a, b) => a - b),
+    sidecars,
     ...(depError ? { error: depError } : {}),
   };
 }
@@ -956,6 +963,7 @@ export async function runDiscovery(
                   })(),
             hasWeights: true,
             deployments: inspected.deployments,
+            ...(inspected.sidecars.length > 0 ? { sidecars: inspected.sidecars } : {}),
           });
         }
         if (readmeText === null && inspected.files.includes("README.md")) {
@@ -984,9 +992,11 @@ export async function runDiscovery(
 
       const hwSet = new Set<HardwareId>();
       const tpSet = new Set<number>();
+      const sidecarSet = new Set<string>();
       for (const br of detectedBranches) {
         if (br.hardware) hwSet.add(br.hardware);
         for (const tp of br.tps) tpSet.add(tp);
+        for (const sc of br.sidecars ?? []) sidecarSet.add(sc);
       }
 
       newRepos.push({
@@ -1002,6 +1012,7 @@ export async function runDiscovery(
         branches: detectedBranches,
         detectedHardware: Array.from(hwSet),
         detectedTps: Array.from(tpSet).sort((a, b) => a - b),
+        ...(sidecarSet.size > 0 ? { sidecars: Array.from(sidecarSet).sort() } : {}),
       });
     });
 
@@ -1410,8 +1421,12 @@ export function formatDiscoveryMarkdown(
         item.detectedTps.length > 0
           ? ` · ${item.detectedTps.map((t) => `TP${t}`).join(", ")}`
           : "";
+      const sidecarPart =
+        item.sidecars && item.sidecars.length > 0
+          ? ` · sidecars: ${item.sidecars.map((s) => `\`${escapeMarkdownCode(s)}\``).join(", ")}`
+          : "";
       const modDate = formatIsoDate(item.lastModified);
-      return `| ${repoLink} | ${releaseCell} | ${hwPart}${tpPart} | \`${modDate}\` | [Submit](${submitUrl}) |`;
+      return `| ${repoLink} | ${releaseCell} | ${hwPart}${tpPart}${sidecarPart} | \`${modDate}\` | [Submit](${submitUrl}) |`;
     });
     const used = appendCappedRows(lines, rows, Math.max(4_000, Math.floor(charBudget * 0.4)), "new repo(s)");
     charBudget -= used;

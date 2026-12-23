@@ -1,4 +1,5 @@
-import type { HubMetadataFile, HubRepoMetadata, NormalizedCore } from "./types.js";
+import { fetchHfCoreManifest, fetchHfTreeRefStats } from "./flare-manifest.js";
+import type { HubMetadataFile, HubRefMetadata, HubRepoMetadata, NormalizedCore } from "./types.js";
 
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
@@ -15,19 +16,86 @@ export function matchesAnyRef(explicitRefPath: string, refs: readonly string[]):
   return false;
 }
 
+export function resolveRefKey(
+  explicitRefPath: string | null,
+  refs: readonly string[] | undefined,
+): string {
+  if (!explicitRefPath) return "main";
+  if (refs && refs.length > 0) {
+    let longest: string | undefined;
+    for (const ref of refs) {
+      if (explicitRefPath === ref || explicitRefPath.startsWith(`${ref}/`)) {
+        if (longest === undefined || ref.length > longest.length) {
+          longest = ref;
+        }
+      }
+    }
+    if (longest) return longest;
+  }
+  return explicitRefPath.split("/")[0] || "main";
+}
+
 export function resolveCoreHubMetadata(
   hub: HubRepoMetadata,
   explicitRefPath: string | null,
 ): HubRepoMetadata {
+  let resolved: HubRepoMetadata = hub;
   if (
     hub.health === "ok" &&
     explicitRefPath !== null &&
     hub.refs !== undefined &&
     !matchesAnyRef(explicitRefPath, hub.refs)
   ) {
-    return { ...hub, health: "missing" };
+    resolved = { ...hub, health: "missing" };
   }
-  return hub;
+
+  if (hub.byRef && typeof hub.byRef === "object") {
+    const refKey = resolveRefKey(explicitRefPath, hub.refs);
+    const refMeta: HubRefMetadata | undefined = Object.hasOwn(hub.byRef, refKey)
+      ? hub.byRef[refKey]
+      : explicitRefPath === null && Object.hasOwn(hub.byRef, "master")
+        ? hub.byRef["master"]
+        : undefined;
+
+    if (refMeta) {
+      const hasAuthoritativeManifest =
+        Array.isArray(refMeta.deployments) && refMeta.deployments.length > 0;
+      resolved = {
+        ...resolved,
+        ...(refMeta.packageBytes !== undefined ? { packageBytes: refMeta.packageBytes } : {}),
+        ...(refMeta.staticVramBytes !== undefined ? { staticVramBytes: refMeta.staticVramBytes } : {}),
+        ...(refMeta.staticHostBytes !== undefined ? { staticHostBytes: refMeta.staticHostBytes } : {}),
+        ...(refMeta.hasDevicePool !== undefined ? { hasDevicePool: refMeta.hasDevicePool } : {}),
+        ...(refMeta.maxSequenceTokens !== undefined
+          ? { maxSequenceTokens: refMeta.maxSequenceTokens }
+          : {}),
+        ...(refMeta.maxActive !== undefined ? { maxActive: refMeta.maxActive } : {}),
+        ...(refMeta.vision !== undefined ? { vision: refMeta.vision } : {}),
+        ...(refMeta.speculative !== undefined ? { speculative: refMeta.speculative } : {}),
+        ...(refMeta.tools !== undefined ? { tools: refMeta.tools } : {}),
+        ...(refMeta.reasoning !== undefined ? { reasoning: refMeta.reasoning } : {}),
+        ...(refMeta.recipe !== undefined ? { recipe: refMeta.recipe } : {}),
+        ...(refMeta.checkpointRepository !== undefined
+          ? { checkpointRepository: refMeta.checkpointRepository }
+          : {}),
+        ...(refMeta.deployments !== undefined ? { deployments: refMeta.deployments } : {}),
+        ...(refMeta.hasAstrolabeJson !== undefined
+          ? { hasAstrolabeJson: refMeta.hasAstrolabeJson }
+          : {}),
+        ...(refMeta.hasCatalogueJson !== undefined
+          ? { hasCatalogueJson: refMeta.hasCatalogueJson }
+          : {}),
+      };
+      // When flare.manifest decoded authoritatively for this branch, do not leak repo-wide
+      // vision/speculative tags onto sibling branches whose manifest lacks them.
+      if (hasAuthoritativeManifest) {
+        if (!refMeta.vision) delete resolved.vision;
+        if (!refMeta.speculative) delete resolved.speculative;
+      }
+    }
+  }
+
+  return resolved;
 }
 
 async function fetchWithTimeout(
@@ -382,6 +450,7 @@ export interface FetchRepoTarget {
   host: string;
   repoFullName: string;
   needsRefs: boolean;
+  refPaths?: string[];
 }
 
 export interface FetchHubOptions {
@@ -390,6 +459,7 @@ export interface FetchHubOptions {
   timeoutMs?: number;
   concurrency?: number;
   now?: string;
+  includeManifests?: boolean;
 }
 
 export async function fetchRepoMetadata(
@@ -489,6 +559,109 @@ export async function fetchRepoMetadata(
     }
   }
 
+  if (options.includeManifests && !isGated && metadata.health === "ok") {
+    const [publisher, repo] = target.repoFullName.split("/");
+    if (publisher && repo) {
+      const refSet = new Set<string>();
+      const rawPaths = target.refPaths && target.refPaths.length > 0 ? target.refPaths : [""];
+      for (const rp of rawPaths) {
+        refSet.add(resolveRefKey(rp || null, metadata.refs));
+      }
+
+      const byRef: Record<string, HubRefMetadata> = Object.create(null);
+      for (const ref of refSet) {
+        if (metadata.refs && metadata.refs.length > 0 && !metadata.refs.includes(ref)) {
+          continue;
+        }
+        const [treeStats, manifestSummary] = await Promise.all([
+          fetchHfTreeRefStats(publisher, repo, ref, fetchImpl, timeoutMs),
+          fetchHfCoreManifest(publisher, repo, ref, fetchImpl, timeoutMs),
+        ]);
+
+        const prevRef =
+          prev?.byRef && Object.hasOwn(prev.byRef, ref) ? prev.byRef[ref] : undefined;
+
+        // Build fresh tree fields when treeStats succeeded; only fall back to prevRef's tree fields on fetch failure
+        const treePart: HubRefMetadata =
+          treeStats !== null
+            ? {
+                ...(treeStats.packageBytes !== undefined
+                  ? { packageBytes: treeStats.packageBytes }
+                  : {}),
+                ...(treeStats.hasPoolDeployment ? { hasDevicePool: true } : {}),
+                ...(treeStats.hasAstrolabeJson ? { hasAstrolabeJson: true } : {}),
+                ...(treeStats.hasCatalogueJson ? { hasCatalogueJson: true } : {}),
+              }
+            : prevRef
+              ? {
+                  ...(prevRef.packageBytes !== undefined
+                    ? { packageBytes: prevRef.packageBytes }
+                    : {}),
+                  ...(prevRef.hasAstrolabeJson ? { hasAstrolabeJson: true } : {}),
+                  ...(prevRef.hasCatalogueJson ? { hasCatalogueJson: true } : {}),
+                }
+              : {};
+
+        // Build fresh manifest fields when manifestSummary succeeded; only fall back to prevRef's manifest fields on fetch failure
+        const manifestPart: HubRefMetadata =
+          manifestSummary !== null
+            ? manifestSummary
+            : prevRef
+              ? {
+                  ...(prevRef.staticVramBytes !== undefined
+                    ? { staticVramBytes: prevRef.staticVramBytes }
+                    : {}),
+                  ...(prevRef.staticHostBytes !== undefined
+                    ? { staticHostBytes: prevRef.staticHostBytes }
+                    : {}),
+                  ...(prevRef.hasDevicePool !== undefined
+                    ? { hasDevicePool: prevRef.hasDevicePool }
+                    : {}),
+                  ...(prevRef.maxSequenceTokens !== undefined
+                    ? { maxSequenceTokens: prevRef.maxSequenceTokens }
+                    : {}),
+                  ...(prevRef.maxActive !== undefined ? { maxActive: prevRef.maxActive } : {}),
+                  ...(prevRef.vision !== undefined ? { vision: prevRef.vision } : {}),
+                  ...(prevRef.speculative !== undefined
+                    ? { speculative: prevRef.speculative }
+                    : {}),
+                  ...(prevRef.tools !== undefined ? { tools: prevRef.tools } : {}),
+                  ...(prevRef.reasoning !== undefined ? { reasoning: prevRef.reasoning } : {}),
+                  ...(prevRef.recipe !== undefined ? { recipe: prevRef.recipe } : {}),
+                  ...(prevRef.checkpointRepository !== undefined
+                    ? { checkpointRepository: prevRef.checkpointRepository }
+                    : {}),
+                  ...(prevRef.deployments !== undefined
+                    ? { deployments: prevRef.deployments }
+                    : {}),
+                }
+              : {};
+
+        const merged: HubRefMetadata = {
+          ...treePart,
+          ...manifestPart,
+        };
+
+        // If manifest found resident non-pool deployments, keep manifest's authoritative hasDevicePool
+        if (manifestSummary && manifestSummary.deployments && manifestSummary.deployments.length > 0) {
+          if (manifestSummary.hasDevicePool === undefined) {
+            delete merged.hasDevicePool;
+          }
+        }
+
+        if (Object.keys(merged).length > 0) {
+          byRef[ref] = merged;
+        }
+      }
+
+      if (Object.keys(byRef).length > 0) {
+        metadata.byRef = byRef;
+      }
+    }
+  } else if (prev?.byRef) {
+    metadata.byRef = prev.byRef;
+  }
+
   return metadata;
 }
 
@@ -502,14 +675,19 @@ export async function fetchAllHubMetadata(
   const targetsByKey = new Map<string, FetchRepoTarget>();
   for (const core of cores) {
     const existing = targetsByKey.get(core.repoKey);
+    const refPath = core.explicitRefPath ?? "";
     if (existing) {
       if (core.explicitRefPath !== null) existing.needsRefs = true;
+      if (existing.refPaths && !existing.refPaths.includes(refPath)) {
+        existing.refPaths.push(refPath);
+      }
     } else {
       targetsByKey.set(core.repoKey, {
         repoKey: core.repoKey,
         host: core.host,
         repoFullName: core.repoFullName,
         needsRefs: core.explicitRefPath !== null,
+        refPaths: [refPath],
       });
     }
   }

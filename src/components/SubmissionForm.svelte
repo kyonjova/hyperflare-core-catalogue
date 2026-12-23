@@ -13,7 +13,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { parseAstrolabeInput } from "../lib/astrolabe.js";
-  import { copyToClipboard } from "../lib/format.js";
+  import { parseFlareInspectJson } from "../lib/flare-inspect.js";
+  import { copyToClipboard, formatGiB } from "../lib/format.js";
   import {
     fetchHuggingFaceCoreHints,
     matchReleaseByBaseModels,
@@ -48,6 +49,8 @@
     COMPONENT_SCOPES,
     HARDWARE_LIST,
     HARDWARE_MAP,
+    KLD_ORIGIN_LABELS,
+    KLD_ORIGINS,
     METRICS_SOURCES,
     PRECISION_LABELS,
     PRECISION_METHODS,
@@ -58,6 +61,7 @@
     UNQUANTIZED_PRECISION_METHODS,
     type ComponentScope,
     type HardwareId,
+    type KldOrigin,
     type MetricsSource,
     type PrecisionMethod,
     type ReleaseType,
@@ -106,12 +110,16 @@
     metricsContextTokensText: string;
     metricsKvCacheTokensText: string;
     metricsKldText: string;
+    metricsKldOrigin: "" | KldOrigin;
     metricsSource: "" | MetricsSource;
     metricsNotes: string;
     notes: string;
     hfLoading: boolean;
     hfHints: HfCoreHints | null;
     hfAppliedMessage: string | null;
+    inspectRaw: string;
+    inspectFeedback: AstrolabeFeedback | null;
+    inspectMatchedRelease: { releaseId: string; name: string; company: string; variantId: string | null } | null;
   }
 
   const DEFAULT_REPO_SLUG = "kyonjova/hyperflare-core-catalogue";
@@ -215,12 +223,16 @@
       metricsContextTokensText: "",
       metricsKvCacheTokensText: "",
       metricsKldText: "",
+      metricsKldOrigin: "",
       metricsSource: "",
       metricsNotes: "",
       notes: "",
       hfLoading: false,
       hfHints: null,
       hfAppliedMessage: null,
+      inspectRaw: "",
+      inspectFeedback: null,
+      inspectMatchedRelease: null,
     };
   }
 
@@ -240,6 +252,7 @@
   let umContextTokensText = $state<string>("");
   let umKvCacheTokensText = $state<string>("");
   let umKldText = $state<string>("");
+  let umKldOrigin = $state<"" | KldOrigin>("");
   let umSource = $state<"" | MetricsSource>("");
   let umNotes = $state<string>("");
 
@@ -268,10 +281,9 @@
     umPrefillText = m?.prefill_tps !== undefined ? String(m.prefill_tps) : "";
     umContextTokensText = m?.context_tokens !== undefined ? String(m.context_tokens) : "";
     umKvCacheTokensText = m?.kv_cache_tokens !== undefined ? String(m.kv_cache_tokens) : "";
-    umKldText =
-      m?.kld !== undefined && !(core && UNQUANTIZED_PRECISION_METHODS.has(core.quant.method))
-        ? String(m.kld)
-        : "";
+    const canHaveKld = !(core && UNQUANTIZED_PRECISION_METHODS.has(core.quant.method));
+    umKldText = m?.kld !== undefined && canHaveKld ? String(m.kld) : "";
+    umKldOrigin = m?.kld !== undefined && canHaveKld && m?.kld_origin ? m.kld_origin : "";
     umSource = m?.source ?? "";
     umNotes = m?.notes ?? "";
   }
@@ -569,6 +581,9 @@
           : undefined;
         if (kld !== undefined) {
           metrics.kld = kld;
+          if (draft.metricsKldOrigin !== "") {
+            metrics.kld_origin = draft.metricsKldOrigin;
+          }
         }
 
         const hasAnyNumericInput =
@@ -621,7 +636,10 @@
     if (prefill !== undefined) metrics.prefill_tps = prefill;
     if (contextTokens !== undefined) metrics.context_tokens = contextTokens;
     if (kvCacheTokens !== undefined) metrics.kv_cache_tokens = kvCacheTokens;
-    if (kld !== undefined) metrics.kld = kld;
+    if (kld !== undefined) {
+      metrics.kld = kld;
+      if (umKldOrigin !== "") metrics.kld_origin = umKldOrigin;
+    }
     if (umSource !== "") metrics.source = umSource;
     if (umNotes.trim().length > 0) metrics.notes = umNotes;
 
@@ -658,7 +676,7 @@
           return "# Select a catalogued core to preview updated YAML";
         }
         const hasAnyNumericMetric = Object.keys(metricsUpdatePayload.metrics).some(
-          (k) => k !== "source" && k !== "notes",
+          (k) => k !== "source" && k !== "notes" && k !== "kld_origin",
         );
         if (!hasAnyNumericMetric) {
           return "# Enter at least one benchmark metric to preview updated YAML";
@@ -788,6 +806,9 @@
       hfLoading: false,
       hfHints: null,
       hfAppliedMessage: null,
+      inspectRaw: "",
+      inspectFeedback: null,
+      inspectMatchedRelease: null,
     };
     const next = [...coreDrafts];
     next.splice(index + 1, 0, clone);
@@ -869,6 +890,26 @@
     }
   }
 
+  function applyMetricsHintsToDraft(draft: CoreDraft, m: CoreMetrics): void {
+    draft.includeMetrics = true;
+    if (m.decode_c1_tps !== undefined) draft.metricsDecodeC1Text = String(m.decode_c1_tps);
+    if (m.decode_peak_tps !== undefined) draft.metricsDecodePeakText = String(m.decode_peak_tps);
+    if (m.decode_peak_concurrency !== undefined) {
+      draft.metricsDecodePeakConcurrencyText = String(m.decode_peak_concurrency);
+    }
+    if (m.prefill_tps !== undefined) draft.metricsPrefillText = String(m.prefill_tps);
+    if (m.context_tokens !== undefined) draft.metricsContextTokensText = String(m.context_tokens);
+    if (m.kv_cache_tokens !== undefined) {
+      draft.metricsKvCacheTokensText = String(m.kv_cache_tokens);
+    }
+    if (!UNQUANTIZED_PRECISION_METHODS.has(draft.quantMethod) && m.kld !== undefined) {
+      draft.metricsKldText = String(m.kld);
+      draft.metricsKldOrigin = m.kld_origin ?? "";
+    }
+    if (m.source !== undefined) draft.metricsSource = m.source;
+    if (m.notes !== undefined) draft.metricsNotes = m.notes;
+  }
+
   function applyAllHfHints(draft: CoreDraft): void {
     const hints = draft.hfHints;
     if (!hints) return;
@@ -885,6 +926,7 @@
       draft.quantMethod = hints.quantMethod;
       if (UNQUANTIZED_PRECISION_METHODS.has(hints.quantMethod)) {
         draft.metricsKldText = "";
+        draft.metricsKldOrigin = "";
       }
       applied.push(`Quant: ${PRECISION_LABELS[hints.quantMethod]}`);
     }
@@ -892,11 +934,32 @@
       draft.quantBpwText = String(hints.bpw);
       applied.push(`BPW: ${hints.bpw}`);
     }
+    if (hints.quantComponents && hints.quantComponents.length > 0) {
+      draft.quantComponents = hints.quantComponents.map((c) => ({
+        uid: allocUid(),
+        scope: c.scope,
+        method: c.method,
+        bpwText: c.bpw !== undefined ? String(c.bpw) : "",
+      }));
+      applied.push(`Components (${hints.quantComponents.length})`);
+    }
+    if (hints.quantDetails) {
+      draft.quantDetails = hints.quantDetails;
+      applied.push("Quant details");
+    }
     if (hints.techniques.length > 0) {
       draft.techniques = Array.from(new Set([...draft.techniques, ...hints.techniques]));
       applied.push(
         `Techniques: ${hints.techniques.map((t) => TECHNIQUE_LABELS[t]).join(", ")}`,
       );
+    }
+    if (hints.metrics) {
+      applyMetricsHintsToDraft(draft, hints.metrics);
+      applied.push(`Metrics (${hints.metricsSource ?? "sidecar"})`);
+    }
+    if (hints.notes && !draft.notes.trim()) {
+      draft.notes = hints.notes;
+      applied.push("Notes");
     }
     draft.hfAppliedMessage =
       applied.length > 0
@@ -906,7 +969,7 @@
 
   function applySingleHfHint(
     draft: CoreDraft,
-    field: "hardware" | "tp" | "quant" | "bpw" | "techniques",
+    field: "hardware" | "tp" | "quant" | "bpw" | "techniques" | "metrics" | "notes",
   ): void {
     const hints = draft.hfHints;
     if (!hints) return;
@@ -920,6 +983,18 @@
       draft.quantMethod = hints.quantMethod;
       if (UNQUANTIZED_PRECISION_METHODS.has(hints.quantMethod)) {
         draft.metricsKldText = "";
+        draft.metricsKldOrigin = "";
+      }
+      if (hints.quantComponents && hints.quantComponents.length > 0) {
+        draft.quantComponents = hints.quantComponents.map((c) => ({
+          uid: allocUid(),
+          scope: c.scope,
+          method: c.method,
+          bpwText: c.bpw !== undefined ? String(c.bpw) : "",
+        }));
+      }
+      if (hints.quantDetails) {
+        draft.quantDetails = hints.quantDetails;
       }
       draft.hfAppliedMessage = `Applied quantization ${PRECISION_LABELS[hints.quantMethod]}.`;
     } else if (field === "bpw" && hints.bpw !== null) {
@@ -928,7 +1003,61 @@
     } else if (field === "techniques" && hints.techniques.length > 0) {
       draft.techniques = Array.from(new Set([...draft.techniques, ...hints.techniques]));
       draft.hfAppliedMessage = `Applied techniques ${hints.techniques.map((t) => TECHNIQUE_LABELS[t]).join(", ")}.`;
+    } else if (field === "metrics" && hints.metrics) {
+      applyMetricsHintsToDraft(draft, hints.metrics);
+      draft.hfAppliedMessage = `Applied metrics from ${hints.metricsSource ?? "sidecar"}.`;
+    } else if (field === "notes" && hints.notes) {
+      draft.notes = hints.notes;
+      draft.hfAppliedMessage = "Applied notes from flare-catalogue.json.";
     }
+  }
+
+  function handleParseFlareInspect(coreIndex: number): void {
+    const draft = coreDrafts[coreIndex];
+    if (!draft) return;
+    const parsed = parseFlareInspectJson(draft.inspectRaw);
+    if (!parsed.ok) {
+      draft.inspectFeedback = { kind: "warn", message: parsed.error };
+      draft.inspectMatchedRelease = null;
+      return;
+    }
+    const data = parsed.data;
+    const summary: string[] = [];
+    if (data.hardware) {
+      draft.hardware = data.hardware;
+      summary.push(`Hardware: ${HARDWARE_MAP[data.hardware].display}`);
+    }
+    if (data.tp.length > 0) {
+      draft.tpText = data.tp.join(", ");
+      summary.push(`TP: ${data.tp.map((t) => `TP${t}`).join("/")}`);
+    }
+    if (data.maxSequenceTokens !== null) {
+      if (draft.includeMetrics && !draft.metricsContextTokensText.trim()) {
+        draft.metricsContextTokensText = String(data.maxSequenceTokens);
+      }
+      summary.push(`Max Seq: ${data.maxSequenceTokens.toLocaleString()}`);
+    }
+    if (data.staticVramBytes !== null) {
+      summary.push(`VRAM/GPU: ~${formatGiB(data.staticVramBytes)}`);
+    }
+    if (data.hasDevicePool) {
+      summary.push("RAM offload");
+    }
+    const matched = data.checkpointRepository
+      ? matchReleaseByBaseModels([data.checkpointRepository], releases)
+      : null;
+    draft.inspectMatchedRelease = matched
+      ? {
+          releaseId: matched.release.releaseId,
+          name: matched.release.name,
+          company: matched.release.company,
+          variantId: matched.variantId,
+        }
+      : null;
+    draft.inspectFeedback = {
+      kind: "ok",
+      message: `Parsed flare inspect (${summary.join(" · ") || parsed.extractedFields.join(", ")})`,
+    };
   }
 
   function toggleTpValue(coreIndex: number, value: number): void {
@@ -1002,6 +1131,7 @@
     draft.metricsContextTokensText = "";
     draft.metricsKvCacheTokensText = "";
     draft.metricsKldText = "";
+    draft.metricsKldOrigin = "";
     draft.metricsSource = "";
     draft.metricsNotes = "";
   }
@@ -1021,6 +1151,7 @@
     draft.quantMethod = nextMethod;
     if (UNQUANTIZED_PRECISION_METHODS.has(nextMethod)) {
       draft.metricsKldText = "";
+      draft.metricsKldOrigin = "";
     }
   }
 
@@ -1343,8 +1474,32 @@
             {#if selectedMetricsCoreUnquantized}
               <p class="form-hint metrics-kld-note">KLD only applies to quantized cores</p>
             {:else}
-              <p class="form-hint">Measured offline vs unquantized reference weights.</p>
+              <p class="form-hint">Measured on Flare or reported by the upstream quant checkpoint.</p>
             {/if}
+          </div>
+
+          <div class="form-field">
+            <label class="form-label" for="um-kld-origin">
+              KLD provenance <span class="form-optional">(optional)</span>
+            </label>
+            <select
+              id="um-kld-origin"
+              disabled={selectedMetricsCoreUnquantized || !umKldText.trim()}
+              class={[
+                "form-select",
+                invalidFields.has("metrics.kld_origin") && "is-invalid",
+                (selectedMetricsCoreUnquantized || !umKldText.trim()) && "metrics-input-disabled",
+              ]}
+              bind:value={umKldOrigin}
+            >
+              <option value="">Unspecified (optional)</option>
+              {#each KLD_ORIGINS as origin (origin)}
+                <option value={origin}>{KLD_ORIGIN_LABELS[origin]} ({origin})</option>
+              {/each}
+            </select>
+            <p class="form-hint">
+              Choose <code>upstream</code> if KLD is inherited from the source EXL3/TrellisMX checkpoint rather than measured live on Flare.
+            </p>
           </div>
 
           <div class="form-field">
@@ -1907,7 +2062,9 @@
                       hints.tp.length > 0 ||
                       hints.quantMethod ||
                       hints.bpw !== null ||
-                      hints.techniques.length > 0,
+                      hints.techniques.length > 0 ||
+                      hints.metrics ||
+                      hints.notes,
                   )}
                   <div
                     class={[
@@ -1962,6 +2119,17 @@
                             >
                               @{branch}
                             </button>
+                          {/each}
+                        </div>
+                      </div>
+                    {/if}
+
+                    {#if hints.sidecarsDetected && hints.sidecarsDetected.length > 0}
+                      <div class="hf-hints-row">
+                        <span class="hf-hints-row-label">Sidecars found:</span>
+                        <div class="hf-hints-chips">
+                          {#each hints.sidecarsDetected as sc (sc)}
+                            <span class="badge mono">{sc}</span>
                           {/each}
                         </div>
                       </div>
@@ -2033,6 +2201,28 @@
                               </strong>
                             </button>
                           {/if}
+                          {#if hints.metrics}
+                            <button
+                              type="button"
+                              class="hf-hint-chip"
+                              onclick={() => applySingleHfHint(draft, "metrics")}
+                              title={hints.metricsSource ?? undefined}
+                            >
+                              + Metrics
+                              {#if hints.metricsSource}
+                                <span class="hf-hint-source">({hints.metricsSource})</span>
+                              {/if}
+                            </button>
+                          {/if}
+                          {#if hints.notes}
+                            <button
+                              type="button"
+                              class="hf-hint-chip"
+                              onclick={() => applySingleHfHint(draft, "notes")}
+                            >
+                              + Notes <span class="hf-hint-source">(flare-catalogue.json)</span>
+                            </button>
+                          {/if}
                         </div>
                       </div>
                     {/if}
@@ -2065,6 +2255,52 @@
                     </p>
                   </div>
                 {/if}
+
+                <details class="inspect-paste-details">
+                  <summary class="inspect-paste-summary">
+                    Optional: paste <code>flare inspect --unverified --memory-map --frontend --json model.safetensors</code>
+                  </summary>
+                  <div class="astrolabe-paste-box" style="margin-top: 0.5rem;">
+                    <textarea
+                      id={`core-inspect-paste-${draft.uid}`}
+                      class="form-textarea mono astrolabe-textarea"
+                      rows="3"
+                      placeholder="Paste JSON output from flare inspect --json to prefill hardware, TP, and match base release…"
+                      bind:value={draft.inspectRaw}
+                    ></textarea>
+                    <div class="astrolabe-paste-actions">
+                      <button
+                        type="button"
+                        class="btn btn-sm"
+                        disabled={!draft.inspectRaw.trim()}
+                        onclick={() => handleParseFlareInspect(idx)}
+                      >
+                        Parse flare inspect JSON
+                      </button>
+                      {#if draft.inspectFeedback}
+                        <span
+                          class={[
+                            "astrolabe-feedback",
+                            draft.inspectFeedback.kind === "ok" ? "is-ok" : "is-warn",
+                          ]}
+                          role={draft.inspectFeedback.kind === "ok" ? "status" : "alert"}
+                        >
+                          {draft.inspectFeedback.message}
+                        </span>
+                      {/if}
+                      {#if draft.inspectMatchedRelease}
+                        {@const mRel = draft.inspectMatchedRelease}
+                        <button
+                          type="button"
+                          class="hf-hint-chip"
+                          onclick={() => applyMatchedReleaseHint(mRel.releaseId, mRel.variantId)}
+                        >
+                          Select release: <strong>{mRel.name}</strong> ({mRel.company})
+                        </button>
+                      {/if}
+                    </div>
+                  </div>
+                </details>
               </div>
 
               <!-- Hardware -->
@@ -2506,9 +2742,34 @@
                             </p>
                           {:else}
                             <p class="form-hint">
-                              Measured offline vs unquantized reference weights (publisher-reported).
+                              Measured on Flare or inherited from the upstream quantized checkpoint.
                             </p>
                           {/if}
+                        </div>
+
+                        <div class="form-field">
+                          <label class="form-label" for={`core-metrics-kld-origin-${draft.uid}`}>
+                            KLD provenance <span class="form-optional">(optional)</span>
+                          </label>
+                          <select
+                            id={`core-metrics-kld-origin-${draft.uid}`}
+                            disabled={isUnquantized || !draft.metricsKldText.trim()}
+                            class={[
+                              "form-select",
+                              invalidFields.has(`${prefix}.metrics.kld_origin`) && "is-invalid",
+                              (isUnquantized || !draft.metricsKldText.trim()) &&
+                                "metrics-input-disabled",
+                            ]}
+                            bind:value={draft.metricsKldOrigin}
+                          >
+                            <option value="">Unspecified (optional)</option>
+                            {#each KLD_ORIGINS as origin (origin)}
+                              <option value={origin}>{KLD_ORIGIN_LABELS[origin]} ({origin})</option>
+                            {/each}
+                          </select>
+                          <p class="form-hint">
+                            Mark <code>upstream</code> if inherited from source EXL3/TrellisMX checkpoint.
+                          </p>
                         </div>
 
                         <div class="form-field">
@@ -2901,5 +3162,27 @@
   .metrics-kld-note {
     color: var(--text-secondary);
     font-style: italic;
+  }
+
+  .inspect-paste-details {
+    margin-top: 0.45rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .inspect-paste-summary {
+    cursor: pointer;
+    font-size: 0.77rem;
+    color: var(--text-secondary);
+    user-select: none;
+  }
+
+  .inspect-paste-summary:hover {
+    color: var(--text-primary);
+  }
+
+  .inspect-paste-summary code {
+    font-family: var(--font-mono);
+    font-size: 0.73rem;
   }
 </style>

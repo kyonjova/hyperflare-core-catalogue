@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateTrustedPublishersFile } from "../src/lib/discover.js";
 import { loadCatalogue } from "../src/lib/loader.js";
+import { validateRecommendationsData } from "../src/lib/recommend.js";
 import type { ValidationIssue } from "../src/lib/types.js";
 import { parseBaseModelUrl } from "../src/lib/url.js";
 import { RELEASE_TYPES } from "../src/lib/vocab.js";
@@ -79,7 +80,43 @@ function main() {
   const publisherIssues = validateTrustedPublishersFile(publishersPath, {
     allowMissing: Boolean(process.argv[2]),
   });
-  const allIssues = [...issues, ...suggestionIssues, ...publisherIssues];
+
+  const recommendationsPath = path.resolve(path.dirname(coresDir), "data/recommendations.json");
+  let recommendationIssues: ValidationIssue[] = [];
+  const allowMissingRecs = Boolean(process.argv[2]);
+  if (!fs.existsSync(recommendationsPath)) {
+    if (!allowMissingRecs) {
+      recommendationIssues = [
+        {
+          file: path.relative(process.cwd(), recommendationsPath) || recommendationsPath,
+          field: "root",
+          message: "Missing required data/recommendations.json",
+        },
+      ];
+    }
+  } else {
+    try {
+      const parsedRecs: unknown = JSON.parse(fs.readFileSync(recommendationsPath, "utf8"));
+      const liveCoreIds = new Set(catalogue.cores.map((c) => c.id));
+      const liveReleaseIds = new Set(catalogue.releases.map((r) => r.releaseId));
+      recommendationIssues = validateRecommendationsData(
+        parsedRecs,
+        liveCoreIds,
+        liveReleaseIds,
+        path.relative(process.cwd(), recommendationsPath) || recommendationsPath,
+      );
+    } catch (err) {
+      recommendationIssues = [
+        {
+          file: path.relative(process.cwd(), recommendationsPath) || recommendationsPath,
+          field: "root",
+          message: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+        },
+      ];
+    }
+  }
+
+  const allIssues = [...issues, ...suggestionIssues, ...publisherIssues, ...recommendationIssues];
 
   if (allIssues.length > 0) {
     console.error(`Validation failed with ${allIssues.length} error(s):`);
