@@ -7,56 +7,6 @@ const catalogue = loadProjectCatalogue({ includeHubMetadata: true });
 ---
 
 <BaseLayout>
-  <section class="about-banner" id="about-hyperflare" aria-labelledby="about-hyperflare-heading">
-    <div class="about-banner-copy">
-      <h1 class="about-banner-heading" id="about-hyperflare-heading">About Hyperflare</h1>
-      <p class="about-banner-text">
-        Hyperflare is a local inference server for NVIDIA GPUs (SM80, SM86, SM87, SM89, SM103,
-        SM120, and SM121), built for long conversations, coding agents, and repeated tool use. Its
-        goal is to make the memory, bandwidth, and compute in workstations and compact systems such
-        as DGX Spark and Jetson Orin go further while keeping generation responsive.
-      </p>
-    </div>
-    <div class="about-banner-links" aria-label="Hyperflare project repositories">
-      <a
-        class="about-repo-pill"
-        href="https://github.com/NVIDIA/hyperflare-inference"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <span>Hyperflare-Inference</span>
-        <span aria-hidden="true">↗</span>
-      </a>
-      <a
-        class="about-repo-pill"
-        href="https://github.com/local-inference-lab/hyperflare-recipes"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <span>Hyperflare-Recipes</span>
-        <span aria-hidden="true">↗</span>
-      </a>
-      <a
-        class="about-repo-pill"
-        href="https://github.com/local-inference-lab/hyperflare-diffusion-recipes"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <span>Hyperflare-Diffusion-Recipes</span>
-        <span aria-hidden="true">↗</span>
-      </a>
-      <a
-        class="about-repo-pill"
-        href="https://github.com/local-inference-lab/hyperflare-ampere-ada-recipes"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <span>Hyperflare-Ampere-Ada-Recipes</span>
-        <span aria-hidden="true">↗</span>
-      </a>
-    </div>
-  </section>
-
   <CatalogueApp
     client:load
     catalogue={catalogue}

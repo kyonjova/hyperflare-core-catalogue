@@ -35,8 +35,8 @@ export const GET: APIRoute = ({ site }) => {
   \`${root}feed.xml\` and \`${root}rss/\`
 - Per-release pages (with OpenGraph embeds):
   \`${root}models/<releaseId>/\`
-- Human web UI & submission form:
-  \`${root}\` and \`${root}submit/\`
+- Human web UI, About page, & submission form:
+  \`${root}\`, \`${root}about/\`, and \`${root}submit/\`
 
 ## Submitting a Core Programmatically (GitHub API, \`gh\` CLI, or GitHub MCP)
 

@@ -35,6 +35,7 @@
   let { cores, filters, facetCounts, onChange }: FilterSidebarProps = $props();
 
   let releaseSearch = $state("");
+  let hideZero = $state(false);
 
   function toggleString<T extends string>(list: readonly T[], value: T): T[] {
     return list.includes(value)
@@ -88,11 +89,13 @@
     const present = new Set<HardwareId>();
     for (const core of cores) present.add(core.hardware);
     for (const hwId of filters.hardware) present.add(hwId);
-    return HARDWARE_LIST.filter((hw) => present.has(hw.id)).map((hw) => ({
-      ...hw,
-      checked: filters.hardware.includes(hw.id),
-      count: facetCounts.hardware[hw.id] ?? 0,
-    }));
+    return HARDWARE_LIST.filter((hw) => present.has(hw.id))
+      .map((hw) => ({
+        ...hw,
+        checked: filters.hardware.includes(hw.id),
+        count: facetCounts.hardware[hw.id] ?? 0,
+      }))
+      .filter((hw) => !hideZero || hw.checked || hw.count > 0);
   });
 
   const archToDies = $derived.by(() => {
@@ -122,7 +125,8 @@
         arch,
         checked: filters.architecture.includes(arch),
         count: facetCounts.architecture[arch] ?? 0,
-      }));
+      }))
+      .filter((item) => !hideZero || item.checked || item.count > 0);
   });
 
   // 4. TP size options sorted ascending
@@ -138,7 +142,8 @@
         tp,
         active: filters.tp.includes(tp),
         count: facetCounts.tp[tp] ?? 0,
-      }));
+      }))
+      .filter((item) => !hideZero || item.active || item.count > 0);
   });
 
   // 5. Company -> Family -> Release hierarchy
@@ -187,8 +192,10 @@
             name: fam,
             checked: filters.family.includes(fam),
             count: facetCounts.family[fam] ?? 0,
-          })),
-      }));
+          }))
+          .filter((fam) => !hideZero || fam.checked || fam.count > 0),
+      }))
+      .filter((group) => !hideZero || group.checked || group.count > 0 || group.families.length > 0);
   });
 
   const orphanedSelectedFamilies = $derived.by<FamilyItem[]>(() => {
@@ -258,11 +265,13 @@
               rel.company.toLowerCase().includes(needle) ||
               rel.family.toLowerCase().includes(needle),
           );
-    return list.map((rel) => ({
-      ...rel,
-      checked: filters.release.includes(rel.id),
-      count: facetCounts.release[rel.id] ?? 0,
-    }));
+    return list
+      .map((rel) => ({
+        ...rel,
+        checked: filters.release.includes(rel.id),
+        count: facetCounts.release[rel.id] ?? 0,
+      }))
+      .filter((rel) => !hideZero || rel.checked || rel.count > 0);
   });
 
   // 6. Publishers sorted by total catalogue frequency desc, then name asc (stable order)
@@ -282,7 +291,8 @@
         name,
         checked: filters.publisher.includes(name),
         count: facetCounts.publisher[name] ?? 0,
-      }));
+      }))
+      .filter((pub) => !hideZero || pub.checked || pub.count > 0);
   });
 
   // 7. Quantization methods in canonical PRECISION_METHODS order
@@ -290,14 +300,14 @@
     const present = new Set<PrecisionMethod>();
     for (const core of cores) present.add(core.quant.method);
     for (const q of filters.quant) present.add(q);
-    return PRECISION_METHODS.filter((method) => present.has(method)).map(
-      (method) => ({
+    return PRECISION_METHODS.filter((method) => present.has(method))
+      .map((method) => ({
         method,
         label: PRECISION_LABELS[method],
         checked: filters.quant.includes(method),
         count: facetCounts.quant[method] ?? 0,
-      }),
-    );
+      }))
+      .filter((item) => !hideZero || item.checked || item.count > 0);
   });
 
   // 8. Techniques
@@ -306,7 +316,7 @@
       ...tech,
       checked: filters.techniques.includes(tech.id),
       count: facetCounts.techniques[tech.id] ?? 0,
-    })),
+    })).filter((tech) => !hideZero || tech.checked || tech.count > 0),
   );
 
   // 8b. Capabilities (Vision / Multimodal, Speculative Decoding — auto-hidden if none present)
@@ -316,11 +326,13 @@
       for (const cap of getCoreCapabilities(core)) present.add(cap);
     }
     for (const cap of filters.capabilities) present.add(cap);
-    return CAPABILITIES.filter((cap) => present.has(cap.id)).map((cap) => ({
-      ...cap,
-      checked: filters.capabilities.includes(cap.id),
-      count: facetCounts.capabilities[cap.id] ?? 0,
-    }));
+    return CAPABILITIES.filter((cap) => present.has(cap.id))
+      .map((cap) => ({
+        ...cap,
+        checked: filters.capabilities.includes(cap.id),
+        count: facetCounts.capabilities[cap.id] ?? 0,
+      }))
+      .filter((cap) => !hideZero || cap.checked || cap.count > 0);
   });
 
   // 8c. License (Hub-derived, sorted by frequency desc then label asc; auto-hidden when absent)
@@ -344,7 +356,8 @@
         label: formatLicenseLabel(slug),
         checked: filters.license.includes(slug),
         count: facetCounts.license[slug] ?? 0,
-      }));
+      }))
+      .filter((lic) => !hideZero || lic.checked || lic.count > 0);
   });
 
   // 9. BPW max bound
@@ -373,7 +386,7 @@
       ...item,
       checked: filters.lineage.includes(item.id),
       count: facetCounts.lineage[item.id] ?? 0,
-    })),
+    })).filter((item) => !hideZero || item.checked || item.count > 0),
   );
 
   interface VariantItem {
@@ -422,6 +435,7 @@
         checked: filters.variant.includes(id),
         count: facetCounts.variant[id] ?? 0,
       }))
+      .filter((v) => !hideZero || v.checked || v.count > 0)
       .sort((a, b) => a.label.localeCompare(b.label));
   });
 
@@ -437,7 +451,8 @@
         label: formatHostLabel(host),
         checked: filters.host.includes(host),
         count: facetCounts.host[host] ?? 0,
-      }));
+      }))
+      .filter((item) => !hideZero || item.checked || item.count > 0);
   });
 
   function handleReleaseToggle(releaseId: string): void {
@@ -533,62 +548,71 @@
     {/if}
   </div>
 
-  <!-- 2. Type segmented toggle -->
-  <div class="segmented-control" role="group" aria-label="Model type">
-    {#each typeOptions as opt (opt.value)}
-      <button
-        type="button"
-        class={["segmented-btn", opt.active && "is-active"]}
-        aria-pressed={opt.active}
-        title="{opt.label} ({opt.count})"
-        onclick={() => onChange({ type: opt.value })}
-      >
-        {opt.label}
-      </button>
-    {/each}
+  <!-- 2. Type underline tabs + Hide 0 toggle -->
+  <div class="sidebar-top-controls">
+    <div class="segmented-control" role="group" aria-label="Model type">
+      {#each typeOptions as opt (opt.value)}
+        <button
+          type="button"
+          class={["segmented-btn", opt.active && "is-active"]}
+          aria-pressed={opt.active}
+          title="{opt.label} ({opt.count})"
+          onclick={() => onChange({ type: opt.value })}
+        >
+          {opt.label}
+        </button>
+      {/each}
+    </div>
+
+    <label class="hide-zero-toggle" title="Hide filter options with 0 matching cores">
+      <input type="checkbox" class="filter-checkbox" bind:checked={hideZero} />
+      <span>Hide 0</span>
+    </label>
   </div>
 
   <!-- 3. Hardware (with SM & aliases) -->
-  <details class="filter-group" open>
-    <summary class="filter-summary">
-      <span>Hardware</span>
-      <span class="filter-summary-right">
-        {#if filters.hardware.length > 0}
-          <span class="filter-active-dot" aria-hidden="true"></span>
-        {/if}
-        {@render chevron()}
-      </span>
-    </summary>
-    <div class="filter-group-body">
-      <div class="filter-scroll-list">
-        {#each hardwareItems as hw (hw.id)}
-          <label class={["filter-option", hw.count === 0 && !hw.checked && "is-disabled"]}>
-            <span class="filter-option-main">
-              <input
-                type="checkbox"
-                class="filter-checkbox"
-                checked={hw.checked}
-                onchange={() =>
-                  onChange({
-                    hardware: toggleString<HardwareId>(filters.hardware, hw.id),
-                  })}
-              />
-              <span class="filter-option-text">
-                <span class="filter-option-label">{hw.display} · {hw.architecture}</span>
-                {#if hw.aliases.length > 0}
-                  <span class="filter-option-sub">{hw.aliases.join(" / ")}</span>
-                {/if}
+  {#if hardwareItems.length > 0}
+    <details class="filter-group" open>
+      <summary class="filter-summary">
+        <span>Hardware</span>
+        <span class="filter-summary-right">
+          {#if filters.hardware.length > 0}
+            <span class="filter-active-dot" aria-hidden="true"></span>
+          {/if}
+          {@render chevron()}
+        </span>
+      </summary>
+      <div class="filter-group-body">
+        <div class="filter-scroll-list">
+          {#each hardwareItems as hw (hw.id)}
+            <label class={["filter-option", hw.count === 0 && !hw.checked && "is-disabled"]}>
+              <span class="filter-option-main">
+                <input
+                  type="checkbox"
+                  class="filter-checkbox"
+                  checked={hw.checked}
+                  onchange={() =>
+                    onChange({
+                      hardware: toggleString<HardwareId>(filters.hardware, hw.id),
+                    })}
+                />
+                <span class="filter-option-text">
+                  <span class="filter-option-label">{hw.display} · {hw.architecture}</span>
+                  {#if hw.aliases.length > 0}
+                    <span class="filter-option-sub">{hw.aliases.join(" / ")}</span>
+                  {/if}
+                </span>
               </span>
-            </span>
-            <span class="filter-count">{hw.count}</span>
-          </label>
-        {/each}
+              <span class="filter-count">{hw.count}</span>
+            </label>
+          {/each}
+        </div>
       </div>
-    </div>
-  </details>
+    </details>
+  {/if}
 
   <!-- 3b. Architecture (auto-shown ONLY when an SM maps to >1 die in the dataset) -->
-  {#if showArchitectureGroup}
+  {#if showArchitectureGroup && architectureItems.length > 0}
     <details class="filter-group" open>
       <summary class="filter-summary">
         <span>Architecture</span>
@@ -629,36 +653,38 @@
   {/if}
 
   <!-- 4. TP size -->
-  <details class="filter-group" open>
-    <summary class="filter-summary">
-      <span>TP Size</span>
-      <span class="filter-summary-right">
-        {#if filters.tp.length > 0}
-          <span class="filter-active-dot" aria-hidden="true"></span>
-        {/if}
-        {@render chevron()}
-      </span>
-    </summary>
-    <div class="filter-group-body">
-      <div class="tp-pills" role="group" aria-label="Tensor parallel sizes">
-        {#each tpItems as item (item.tp)}
-          <button
-            type="button"
-            class={[
-              "tp-pill",
-              item.active && "is-active",
-              item.count === 0 && !item.active && "is-disabled",
-            ]}
-            aria-pressed={item.active}
-            onclick={() => onChange({ tp: toggleNumber(filters.tp, item.tp) })}
-          >
-            <span>TP{item.tp}</span>
-            <span class="tp-pill-count">{item.count}</span>
-          </button>
-        {/each}
+  {#if tpItems.length > 0}
+    <details class="filter-group" open>
+      <summary class="filter-summary">
+        <span>TP Size</span>
+        <span class="filter-summary-right">
+          {#if filters.tp.length > 0}
+            <span class="filter-active-dot" aria-hidden="true"></span>
+          {/if}
+          {@render chevron()}
+        </span>
+      </summary>
+      <div class="filter-group-body">
+        <div class="tp-pills" role="group" aria-label="Tensor parallel sizes">
+          {#each tpItems as item (item.tp)}
+            <button
+              type="button"
+              class={[
+                "tp-pill",
+                item.active && "is-active",
+                item.count === 0 && !item.active && "is-disabled",
+              ]}
+              aria-pressed={item.active}
+              onclick={() => onChange({ tp: toggleNumber(filters.tp, item.tp) })}
+            >
+              <span>TP{item.tp}</span>
+              <span class="tp-pill-count">{item.count}</span>
+            </button>
+          {/each}
+        </div>
       </div>
-    </div>
-  </details>
+    </details>
+  {/if}
 
   <!-- 5. Company -> Family -> Release nested selector -->
   <details class="filter-group" open>
@@ -791,128 +817,134 @@
   </details>
 
   <!-- 6. Publisher -->
-  <details class="filter-group" open>
-    <summary class="filter-summary">
-      <span>Publisher</span>
-      <span class="filter-summary-right">
-        {#if filters.publisher.length > 0}
-          <span class="filter-active-dot" aria-hidden="true"></span>
-        {/if}
-        {@render chevron()}
-      </span>
-    </summary>
-    <div class="filter-group-body">
-      <div class="filter-scroll-list">
-        {#each publisherItems as pub (pub.name)}
-          <label
-            class={[
-              "filter-option",
-              pub.count === 0 && !pub.checked && "is-disabled",
-            ]}
-          >
-            <span class="filter-option-main">
-              <input
-                type="checkbox"
-                class="filter-checkbox"
-                checked={pub.checked}
-                onchange={() =>
-                  onChange({
-                    publisher: toggleString(filters.publisher, pub.name),
-                  })}
-              />
-              <span class="filter-option-text">
-                <span class="filter-option-label">{pub.name}</span>
+  {#if publisherItems.length > 0}
+    <details class="filter-group" open>
+      <summary class="filter-summary">
+        <span>Publisher</span>
+        <span class="filter-summary-right">
+          {#if filters.publisher.length > 0}
+            <span class="filter-active-dot" aria-hidden="true"></span>
+          {/if}
+          {@render chevron()}
+        </span>
+      </summary>
+      <div class="filter-group-body">
+        <div class="filter-scroll-list">
+          {#each publisherItems as pub (pub.name)}
+            <label
+              class={[
+                "filter-option",
+                pub.count === 0 && !pub.checked && "is-disabled",
+              ]}
+            >
+              <span class="filter-option-main">
+                <input
+                  type="checkbox"
+                  class="filter-checkbox"
+                  checked={pub.checked}
+                  onchange={() =>
+                    onChange({
+                      publisher: toggleString(filters.publisher, pub.name),
+                    })}
+                />
+                <span class="filter-option-text">
+                  <span class="filter-option-label">{pub.name}</span>
+                </span>
               </span>
-            </span>
-            <span class="filter-count">{pub.count}</span>
-          </label>
-        {/each}
+              <span class="filter-count">{pub.count}</span>
+            </label>
+          {/each}
+        </div>
       </div>
-    </div>
-  </details>
+    </details>
+  {/if}
 
   <!-- 7. Quantization method -->
-  <details class="filter-group" open>
-    <summary class="filter-summary">
-      <span>Quantization</span>
-      <span class="filter-summary-right">
-        {#if filters.quant.length > 0}
-          <span class="filter-active-dot" aria-hidden="true"></span>
-        {/if}
-        {@render chevron()}
-      </span>
-    </summary>
-    <div class="filter-group-body">
-      <div class="filter-scroll-list">
-        {#each quantItems as item (item.method)}
+  {#if quantItems.length > 0}
+    <details class="filter-group" open>
+      <summary class="filter-summary">
+        <span>Quantization</span>
+        <span class="filter-summary-right">
+          {#if filters.quant.length > 0}
+            <span class="filter-active-dot" aria-hidden="true"></span>
+          {/if}
+          {@render chevron()}
+        </span>
+      </summary>
+      <div class="filter-group-body">
+        <div class="filter-scroll-list">
+          {#each quantItems as item (item.method)}
+            <label
+              class={[
+                "filter-option",
+                item.count === 0 && !item.checked && "is-disabled",
+              ]}
+            >
+              <span class="filter-option-main">
+                <input
+                  type="checkbox"
+                  class="filter-checkbox"
+                  checked={item.checked}
+                  onchange={() =>
+                    onChange({
+                      quant: toggleString<PrecisionMethod>(filters.quant, item.method),
+                    })}
+                />
+                <span class="filter-option-text">
+                  <span class="filter-option-label">{item.label}</span>
+                </span>
+              </span>
+              <span class="filter-count">{item.count}</span>
+            </label>
+          {/each}
+        </div>
+      </div>
+    </details>
+  {/if}
+
+  <!-- 8. Techniques -->
+  {#if techniqueItems.length > 0}
+    <details class="filter-group" open>
+      <summary class="filter-summary">
+        <span>Techniques</span>
+        <span class="filter-summary-right">
+          {#if filters.techniques.length > 0}
+            <span class="filter-active-dot" aria-hidden="true"></span>
+          {/if}
+          {@render chevron()}
+        </span>
+      </summary>
+      <div class="filter-group-body">
+        {#each techniqueItems as tech (tech.id)}
           <label
             class={[
               "filter-option",
-              item.count === 0 && !item.checked && "is-disabled",
+              tech.count === 0 && !tech.checked && "is-disabled",
             ]}
           >
             <span class="filter-option-main">
               <input
                 type="checkbox"
                 class="filter-checkbox"
-                checked={item.checked}
+                checked={tech.checked}
                 onchange={() =>
                   onChange({
-                    quant: toggleString<PrecisionMethod>(filters.quant, item.method),
+                    techniques: toggleString<TechniqueId>(
+                      filters.techniques,
+                      tech.id,
+                    ),
                   })}
               />
               <span class="filter-option-text">
-                <span class="filter-option-label">{item.label}</span>
+                <span class="filter-option-label">{tech.display}</span>
               </span>
             </span>
-            <span class="filter-count">{item.count}</span>
+            <span class="filter-count">{tech.count}</span>
           </label>
         {/each}
       </div>
-    </div>
-  </details>
-
-  <!-- 8. Techniques -->
-  <details class="filter-group" open>
-    <summary class="filter-summary">
-      <span>Techniques</span>
-      <span class="filter-summary-right">
-        {#if filters.techniques.length > 0}
-          <span class="filter-active-dot" aria-hidden="true"></span>
-        {/if}
-        {@render chevron()}
-      </span>
-    </summary>
-    <div class="filter-group-body">
-      {#each techniqueItems as tech (tech.id)}
-        <label
-          class={[
-            "filter-option",
-            tech.count === 0 && !tech.checked && "is-disabled",
-          ]}
-        >
-          <span class="filter-option-main">
-            <input
-              type="checkbox"
-              class="filter-checkbox"
-              checked={tech.checked}
-              onchange={() =>
-                onChange({
-                  techniques: toggleString<TechniqueId>(
-                    filters.techniques,
-                    tech.id,
-                  ),
-                })}
-            />
-            <span class="filter-option-text">
-              <span class="filter-option-label">{tech.display}</span>
-            </span>
-          </span>
-          <span class="filter-count">{tech.count}</span>
-        </label>
-      {/each}
-    </div>
-  </details>
+    </details>
+  {/if}
 
   <!-- 8b. Capabilities (auto-hidden when none present) -->
   {#if capabilityItems.length > 0}

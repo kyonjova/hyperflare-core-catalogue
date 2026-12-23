@@ -2,6 +2,22 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [8.0.0] — 2026-12-23
+
+### Added
+- **Dedicated About page (`/about/`)** (`src/pages/about.astro`): Clean editorial overview of Hyperflare, live catalogue summary stats, the 4 official Hyperflare repositories, workflow overview, and direct links to all endpoints.
+- **Header `Repos ▾` dropdown** in `src/layouts/BaseLayout.astro`: Quick access to `Hyperflare-Inference`, `Hyperflare-Recipes`, `Hyperflare-Diffusion-Recipes`, and `Hyperflare-Ampere-Ada-Recipes` from every page without occupying permanent above-the-fold space.
+- **`Hide 0` sidebar toggle** in `FilterSidebar.svelte`: One-click checkbox hiding unselected facet options with zero matching cores.
+- **Subtle daylight 4-point sparkle stars in Light Mode** (`src/styles/theme.css`): Replaced `--starfield-opacity: 0` in light mode with soft slate/indigo/amber daylight 4-point star SVGs.
+
+### Changed
+- **Complete de-boxed UI overhaul across dark and light themes**:
+  - Removed the permanent About banner from `src/pages/index.astro` so the catalogue starts immediately above the fold, and flattened header links (`About`, `Repos ▾`, `RSS`, `GitHub`) into clean borderless nav links.
+  - Replaced the boxed sidebar and segmented type toggle with a borderless hairline-separated sidebar, underline type tabs (`All | LLM | Diffusion | OCR | TTS`), and flat TP chips.
+  - Flattened the drill-down header, quick hardware presets / saved views strip, active filter chips (`Filtered by: ... Reset`), and toolbar view switcher (`Models | Cards | Table`) onto the page canvas with crisp hairline dividers.
+  - Simplified `CoreCard.svelte` and `ModelCard.svelte` to a single clean outer card border with zero nested rectangles: one primary quantization tag + inline dot-separated specs, borderless 4-column typographic metrics strip, and a single hairline footer with flat text actions (`Copy pull`, `Details`, `HF ↗`).
+  - Extended the flat, de-boxed editorial layout to `/rss/` (`RssPreview.svelte`) and `/models/<releaseId>/` (`src/pages/models/[releaseId].astro`).
+
 ## [7.0.0] — 2026-12-23
 
 ### Added

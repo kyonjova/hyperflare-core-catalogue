@@ -120,18 +120,20 @@ const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.re
       </a>
     </div>
 
-    <header class="release-hero">
-      <div class="release-hero-main">
-        <div class="release-hero-meta">
-          <span class="badge badge-type">{typeLabel}</span>
-          <span class="badge model-card-count">{coreCountLabel}</span>
-          <span class="release-hero-company">{release.company} · {release.family}</span>
+    <header class="page-header-flat release-header-flat">
+      <div class="release-header-main">
+        <div class="release-header-kicker">
+          <span>{typeLabel}</span>
+          <span aria-hidden="true">·</span>
+          <span>{release.company} · {release.family}</span>
+          <span aria-hidden="true">·</span>
+          <span>{coreCountLabel}</span>
         </div>
 
-        <h1 class="release-hero-title">{release.name}</h1>
+        <h1 class="page-title-flat">{release.name}</h1>
 
-        <div class="release-hero-upstream">
-          <span class="release-hero-label">Upstream base model:</span>
+        <div class="release-header-meta-line">
+          <span>Upstream:</span>
           <a
             class="mono release-hero-link"
             href={release.baseModel}
@@ -140,38 +142,25 @@ const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.re
           >
             {baseModelShort} <span aria-hidden="true">↗</span>
           </a>
+          {summaryParts.length > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{summaryParts.join(" · ")}</span>
+            </>
+          )}
         </div>
 
-        {summaryParts.length > 0 && (
-          <div class="core-card-badges release-hero-badges">
-            {hwList.map((hw) => (
-              <span
-                class="badge badge-hardware"
-                title={hw.aliases.length > 0 ? `${hw.architecture} · ${hw.aliases.join(" / ")}` : hw.architecture}
-              >
-                {hw.display} · {hw.architecture}
-              </span>
-            ))}
-            {tpLabel && <span class="badge badge-tp">{tpLabel}</span>}
-            {quantLabels.map((q) => (
-              <span class="badge badge-quant">{q}</span>
-            ))}
-          </div>
-        )}
-
         {variantList.length > 0 && (
-          <div class="release-hero-variants">
-            <span class="release-hero-label">Variants:</span>
-            {variantList.map((v) => (
-              <span class="badge badge-derivative">{v.name}</span>
-            ))}
+          <div class="release-header-meta-line">
+            <span>Variants:</span>
+            <span>{variantList.map((v) => v.name).join(", ")}</span>
           </div>
         )}
       </div>
 
       <div class="release-hero-actions">
         {cores.length > 0 && (
-          <a class="btn btn-sm" href={fullCatalogueUrl}>
+          <a class="card-text-action" href={fullCatalogueUrl}>
             Open with full filters
           </a>
         )}
@@ -210,73 +199,43 @@ const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.re
     gap: 1.25rem;
   }
 
-  .release-hero {
-    position: relative;
+  .release-header-flat {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem 1.5rem;
-    padding: 1.25rem 1.4rem;
-    border-radius: var(--radius-lg);
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    box-shadow: var(--shadow-sm);
-    overflow: hidden;
   }
 
-  .release-hero::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 2px;
-    background: var(--flare-gradient);
-    opacity: 0.85;
-    pointer-events: none;
-  }
-
-  .release-hero-main {
+  .release-header-main {
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0.4rem;
     min-width: 0;
     flex: 1 1 420px;
   }
 
-  .release-hero-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .release-hero-company {
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-    font-weight: 500;
-  }
-
-  .release-hero-title {
-    margin: 0;
-    font-size: clamp(1.35rem, 2.4vw, 1.85rem);
-    line-height: 1.2;
-    color: var(--text-primary);
-  }
-
-  .release-hero-upstream,
-  .release-hero-variants {
+  .release-header-kicker {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.45rem;
-    font-size: 0.85rem;
-  }
-
-  .release-hero-label {
+    font-size: 0.8rem;
+    font-weight: 600;
     color: var(--text-muted);
   }
 
+  .release-header-meta-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+
   .release-hero-link {
+    color: var(--accent-secondary);
     text-decoration: none;
   }
 
@@ -284,14 +243,10 @@ const submitReleaseUrl = `${base}submit/?release=${encodeURIComponent(release.re
     text-decoration: underline;
   }
 
-  .release-hero-badges {
-    margin-top: 0.15rem;
-  }
-
   .release-hero-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.85rem;
   }
 </style>

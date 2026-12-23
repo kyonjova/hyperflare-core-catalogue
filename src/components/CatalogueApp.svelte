@@ -956,6 +956,50 @@
 
   <!-- Results main column -->
   <section class="results-main" aria-label="Catalogue results">
+    <!-- Drill-down header (clean typographic header when inspecting a release) -->
+    {#if viewState.view === "cards" && viewState.filters.release.length >= 1}
+      <div class="drilldown-header">
+        <div class="drilldown-top-row">
+          <button type="button" class="back-link-flat" onclick={handleBackToModels}>
+            <span aria-hidden="true">←</span>
+            <span>All models</span>
+          </button>
+          <div class="drilldown-actions">
+            {#if viewState.filters.release.length === 1 && catalogue.releases.some((r) => r.releaseId === viewState.filters.release[0])}
+              <a
+                class="card-text-action is-link"
+                href={`${normalizedBasePath}models/${encodeURIComponent(viewState.filters.release[0]!)}/`}
+              >
+                Model page <span aria-hidden="true">↗</span>
+              </a>
+            {/if}
+            {#if sorted.length >= 2 && sorted.length <= MAX_COMPARE_CORES}
+              <button
+                type="button"
+                class="card-text-action is-strong"
+                onclick={handleCompareAllVisible}
+              >
+                Diff all {sorted.length}
+              </button>
+            {/if}
+            {#if comparedCores.length > 0}
+              <button type="button" class="card-text-action" onclick={handleClearCompare}>
+                Clear diff selection
+              </button>
+            {/if}
+          </div>
+        </div>
+        <div class="drilldown-title-row">
+          <h1 class="drilldown-title">{selectedReleaseHeading}</h1>
+          <span class="drilldown-count">
+            {sorted.length} matching {sorted.length === 1 ? "core" : "cores"} · {catalogue.cores.length} total
+          </span>
+        </div>
+      </div>
+    {:else}
+      <h1 class="sr-only">Hyperflare Core Catalogue</h1>
+    {/if}
+
     <!-- Quick hardware presets & saved views bar -->
     {#if availablePresets.length > 0 || savedViews.length > 0 || saveViewOpen}
       <div class="presets-bar" aria-label="Quick hardware presets and saved views">
@@ -1028,7 +1072,7 @@
               </button>
               <button
                 type="button"
-                class="btn btn-ghost btn-sm"
+                class="card-text-action"
                 onclick={() => (saveViewOpen = false)}
               >
                 Cancel
@@ -1037,7 +1081,7 @@
           {:else}
             <button
               type="button"
-              class="btn btn-sm btn-ghost save-view-trigger"
+              class="card-text-action save-view-trigger"
               onclick={openSaveViewForm}
               title="Bookmark current filters, sort, and view mode in this browser"
             >
@@ -1049,7 +1093,7 @@
       </div>
     {/if}
 
-    <!-- Results toolbar -->
+    <!-- Results toolbar (flat hairline bar) -->
     <div class="results-toolbar">
       <div class="toolbar-left">
         <button
@@ -1079,33 +1123,58 @@
           {/if}
         </button>
 
-        <div class="result-count" aria-live="polite">
-          {#if sorted.length === 0}
-            Showing <strong>0</strong> of <strong>{catalogue.cores.length}</strong> cores
-          {:else if viewState.view === "models"}
-            {#if pagedModelGroups.length === modelGroups.length}
-              {#if sorted.length === catalogue.cores.length}
-                Showing <strong>{modelGroups.length}</strong>
-                {modelGroups.length === 1 ? "model" : "models"} (<strong>{sorted.length}</strong>
-                {sorted.length === 1 ? "core" : "cores"})
+        {#if !(viewState.view === "cards" && viewState.filters.release.length >= 1)}
+          <div class="result-count" aria-live="polite">
+            {#if sorted.length === 0}
+              Showing <strong>0</strong> of <strong>{catalogue.cores.length}</strong> cores
+            {:else if viewState.view === "models"}
+              {#if pagedModelGroups.length === modelGroups.length}
+                {#if sorted.length === catalogue.cores.length}
+                  Showing <strong>{modelGroups.length}</strong>
+                  {modelGroups.length === 1 ? "model" : "models"} (<strong>{sorted.length}</strong>
+                  {sorted.length === 1 ? "core" : "cores"})
+                {:else}
+                  Showing <strong>{modelGroups.length}</strong>
+                  {modelGroups.length === 1 ? "model" : "models"} (<strong>{sorted.length}</strong>
+                  matching {sorted.length === 1 ? "core" : "cores"})
+                {/if}
               {:else}
-                Showing <strong>{modelGroups.length}</strong>
-                {modelGroups.length === 1 ? "model" : "models"} (<strong>{sorted.length}</strong>
-                matching {sorted.length === 1 ? "core" : "cores"})
+                Showing <strong>{rangeStart}–{rangeEnd}</strong> of
+                <strong>{modelGroups.length}</strong> models (<strong>{sorted.length}</strong>
+                {sorted.length === 1 ? "core" : "cores"})
               {/if}
+            {:else if sorted.length === catalogue.cores.length}
+              Showing <strong>{rangeStart}–{rangeEnd}</strong> of <strong>{sorted.length}</strong>
+              cores
             {:else}
-              Showing <strong>{rangeStart}–{rangeEnd}</strong> of
-              <strong>{modelGroups.length}</strong> models (<strong>{sorted.length}</strong>
-              {sorted.length === 1 ? "core" : "cores"})
+              Showing <strong>{rangeStart}–{rangeEnd}</strong> of <strong>{sorted.length}</strong>
+              matching cores ({catalogue.cores.length} total)
             {/if}
-          {:else if sorted.length === catalogue.cores.length}
-            Showing <strong>{rangeStart}–{rangeEnd}</strong> of <strong>{sorted.length}</strong>
-            cores
-          {:else}
-            Showing <strong>{rangeStart}–{rangeEnd}</strong> of <strong>{sorted.length}</strong>
-            matching cores ({catalogue.cores.length} total)
-          {/if}
-        </div>
+          </div>
+        {/if}
+
+        {#if activeChips.length > 0}
+          <div class="active-filters" aria-label="Active filters">
+            <span class="active-filters-label">Filtered by:</span>
+            {#each activeChips as chip (chip.id)}
+              <span class="filter-chip">
+                <span class="filter-chip-key">{chip.key}:</span>
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  class="filter-chip-remove"
+                  aria-label={`Remove ${chip.key} filter ${chip.label}`}
+                  onclick={chip.remove}
+                >
+                  ×
+                </button>
+              </span>
+            {/each}
+            <button type="button" class="clear-all-btn" onclick={clearAllFilters}>
+              Reset
+            </button>
+          </div>
+        {/if}
       </div>
 
       <div class="toolbar-right">
@@ -1146,25 +1215,11 @@
             aria-pressed={viewState.groupByModel}
             onclick={handleToggleGroupByModel}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M3 7h18" />
-              <rect x="3" y="11" width="7" height="9" rx="1" />
-              <rect x="14" y="11" width="7" height="9" rx="1" />
-            </svg>
-            <span>Group by model</span>
+            <span>Group</span>
           </button>
         {/if}
+
+        <span class="toolbar-divider" aria-hidden="true"></span>
 
         <div class="view-toggle" role="group" aria-label="View mode">
           <button
@@ -1173,22 +1228,6 @@
             aria-pressed={viewState.view === "models"}
             onclick={() => handleViewChange("models")}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <path d="M12 2 2 7l10 5 10-5-10-5Z" />
-              <path d="m2 17 10 5 10-5" />
-              <path d="m2 12 10 5 10-5" />
-            </svg>
             <span>Models</span>
           </button>
           <button
@@ -1197,24 +1236,7 @@
             aria-pressed={viewState.view === "cards"}
             onclick={() => handleViewChange("cards")}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <rect x="3" y="3" width="7" height="7" rx="1" />
-              <rect x="14" y="3" width="7" height="7" rx="1" />
-              <rect x="3" y="14" width="7" height="7" rx="1" />
-              <rect x="14" y="14" width="7" height="7" rx="1" />
-            </svg>
-            <span>All Cores</span>
+            <span>Cards</span>
           </button>
           <button
             type="button"
@@ -1222,83 +1244,11 @@
             aria-pressed={viewState.view === "table"}
             onclick={() => handleViewChange("table")}
           >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
             <span>Table</span>
           </button>
         </div>
       </div>
     </div>
-
-    <!-- Active filter chips -->
-    {#if activeChips.length > 0}
-      <div class="active-filters" aria-label="Active filters">
-        {#each activeChips as chip (chip.id)}
-          <span class="filter-chip">
-            <span class="filter-chip-key">{chip.key}:</span>
-            <span>{chip.label}</span>
-            <button
-              type="button"
-              class="filter-chip-remove"
-              aria-label={`Remove ${chip.key} filter ${chip.label}`}
-              onclick={chip.remove}
-            >
-              ×
-            </button>
-          </span>
-        {/each}
-        <button type="button" class="clear-all-btn" onclick={clearAllFilters}>
-          Clear all
-        </button>
-      </div>
-    {/if}
-
-    <!-- Back to all models bar (Option A drill-down) -->
-    {#if viewState.view === "cards" && viewState.filters.release.length >= 1}
-      <div class="back-to-models-bar">
-        <button type="button" class="btn btn-sm back-to-models-btn" onclick={handleBackToModels}>
-          <span aria-hidden="true">←</span>
-          <span>Back to all models</span>
-        </button>
-        <div class="back-to-models-context">
-          <span class="back-to-models-name">{selectedReleaseHeading}</span>
-          <span class="badge model-card-count">
-            {sorted.length} {sorted.length === 1 ? "core" : "cores"}
-          </span>
-          {#if viewState.filters.release.length === 1 && catalogue.releases.some((r) => r.releaseId === viewState.filters.release[0])}
-            <a
-              class="btn btn-sm btn-ghost"
-              href={`${normalizedBasePath}models/${encodeURIComponent(viewState.filters.release[0]!)}/`}
-            >
-              Model page <span aria-hidden="true">→</span>
-            </a>
-          {/if}
-          {#if sorted.length >= 2 && sorted.length <= MAX_COMPARE_CORES}
-            <button
-              type="button"
-              class="btn btn-sm btn-compare-quick"
-              onclick={handleCompareAllVisible}
-            >
-              Diff all {sorted.length}
-            </button>
-          {/if}
-        </div>
-      </div>
-    {/if}
 
     <!-- Top pagination -->
     {@render paginationBar("top")}
@@ -1332,6 +1282,7 @@
         </button>
       </div>
     {:else if viewState.view === "models"}
+      <h2 class="sr-only">Model Releases</h2>
       <div class="model-grid">
         {#each pagedModelGroups as group (group.releaseId)}
           <ModelCard
@@ -1365,7 +1316,7 @@
                   {/if}
                 </span>
               </header>
-              <div class="core-grid cards-grid">
+              <div class="core-grid">
                 {#each group.cores as core (core.id)}
                   <CoreCard
                     {core}
@@ -1380,7 +1331,8 @@
           {/each}
         </div>
       {:else}
-        <div class="core-grid cards-grid">
+        <h2 class="sr-only">Matching Cores</h2>
+        <div class="core-grid">
           {#each pagedCores as core (core.id)}
             <CoreCard
               {core}
@@ -1548,6 +1500,7 @@
       {/if}
     </div>
     <div class="footer-links">
+      <a href={`${normalizedBasePath}about/`}>About</a>
       <a href={`${normalizedBasePath}rss/`}>RSS Feed</a>
       {#if catalogue.hubRefreshedAt}
         <a href={`${normalizedBasePath}hub-metadata.json`}>hub-metadata.json</a>
@@ -1560,8 +1513,7 @@
 
 <style>
   .catalogue-footer {
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-md);
+    border-top: 1px solid var(--border-subtle);
   }
 
   .footer-meta {
