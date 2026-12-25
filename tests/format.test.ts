@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildFlareDownloadCommand,
+  buildFlareRunCommand,
   copyToClipboard,
   formatBpw,
   formatCompactNumber,
@@ -250,6 +251,57 @@ describe("format helpers", () => {
     expect(formatPipelineTag("visual question answering")).toBe("Visual Question Answering");
     expect(formatPipelineTag("---")).toBe("");
     expect(formatPipelineTag("   ")).toBe("");
+  });
+
+  it("synthesizes safe flare run commands and rejects unsafe deployment/host/numeric inputs", () => {
+    expect(
+      buildFlareRunCommand({
+        repoFullName: "local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE",
+        explicitRefPath: "gb202",
+      }),
+    ).toBe("flare run local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE@gb202");
+
+    expect(
+      buildFlareRunCommand(
+        {
+          repoFullName: "local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE",
+          explicitRefPath: "gb202",
+        },
+        {
+          deployment: "gb202-tp2-dcp2",
+          host: "0.0.0.0",
+          port: 8080,
+          maxConcurrency: 16,
+        },
+      ),
+    ).toBe(
+      "flare run local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE@gb202 --deployment gb202-tp2-dcp2 --host 0.0.0.0 --port 8080 --max-concurrency 16",
+    );
+
+    // Unsafe deployment IDs, out-of-range ports/concurrency, or non-allowlisted hosts are silently omitted
+    expect(
+      buildFlareRunCommand(
+        {
+          repoFullName: "org/Safe-FLARE",
+          explicitRefPath: null,
+        },
+        {
+          deployment: "bad;rm -rf /",
+          host: "evil.example.com" as "0.0.0.0",
+          port: 99999,
+          maxConcurrency: 0,
+        },
+      ),
+    ).toBe("flare run org/Safe-FLARE");
+
+    // Non-HF hosts return null
+    expect(
+      buildFlareRunCommand({
+        host: "modelscope",
+        repoFullName: "Qwen/Qwen3-FLARE",
+        explicitRefPath: null,
+      }),
+    ).toBeNull();
   });
 });
 

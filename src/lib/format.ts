@@ -5,6 +5,16 @@ export type AlertHealthStatus = "missing" | "restricted" | "error";
 const SAFE_REVISION_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_][A-Za-z0-9._-]*)*$/;
 const SAFE_REPO_FULL_NAME_RE =
   /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,94}[A-Za-z0-9])?\/[A-Za-z0-9](?:[A-Za-z0-9._-]{0,94}[A-Za-z0-9])?$/;
+const SAFE_DEPLOYMENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
+export const ALLOWED_FLARE_RUN_HOSTS = ["127.0.0.1", "0.0.0.0"] as const;
+export type FlareRunHost = (typeof ALLOWED_FLARE_RUN_HOSTS)[number];
+
+export interface FlareRunCommandOptions {
+  deployment?: string;
+  host?: FlareRunHost;
+  port?: number;
+  maxConcurrency?: number;
+}
 
 export function formatCompactNumber(value: number | undefined): string {
   if (value === undefined) return "—";
@@ -122,7 +132,7 @@ export function formatLicenseLabel(slug: string): string {
   return formatted || lower;
 }
 
-export function buildFlareDownloadCommand(
+function resolveSafeFlareTarget(
   core: Pick<NormalizedCore, "repoFullName" | "explicitRefPath" | "hub"> & { host?: string },
 ): string | null {
   if (core.host !== undefined && core.host !== "huggingface") {
@@ -130,7 +140,7 @@ export function buildFlareDownloadCommand(
   }
 
   if (!SAFE_REPO_FULL_NAME_RE.test(core.repoFullName) || core.repoFullName.includes("..")) {
-    throw new Error(`Invalid repository name for flare download: "${core.repoFullName}"`);
+    throw new Error(`Invalid repository name for flare command: "${core.repoFullName}"`);
   }
 
   let revision: string | undefined;
@@ -160,9 +170,59 @@ export function buildFlareDownloadCommand(
     revision = undefined;
   }
 
-  return revision
-    ? `flare download ${core.repoFullName}@${revision}`
-    : `flare download ${core.repoFullName}`;
+  return revision ? `${core.repoFullName}@${revision}` : core.repoFullName;
+}
+
+export function buildFlareDownloadCommand(
+  core: Pick<NormalizedCore, "repoFullName" | "explicitRefPath" | "hub"> & { host?: string },
+): string | null {
+  const target = resolveSafeFlareTarget(core);
+  return target ? `flare download ${target}` : null;
+}
+
+/**
+ * Synthesizes a safe `flare run` command strictly from validated repo/revision
+ * identity and allowlisted numeric/identifier flags — never from scraped README text.
+ */
+export function buildFlareRunCommand(
+  core: Pick<NormalizedCore, "repoFullName" | "explicitRefPath" | "hub"> & { host?: string },
+  options: FlareRunCommandOptions = {},
+): string | null {
+  const target = resolveSafeFlareTarget(core);
+  if (!target) return null;
+
+  const parts = ["flare", "run", target];
+
+  if (options.deployment !== undefined) {
+    const dep = options.deployment.trim();
+    if (dep.length > 0 && !dep.includes("..") && SAFE_DEPLOYMENT_ID_RE.test(dep)) {
+      parts.push("--deployment", dep);
+    }
+  }
+
+  if (options.host !== undefined && (ALLOWED_FLARE_RUN_HOSTS as readonly string[]).includes(options.host)) {
+    parts.push("--host", options.host);
+  }
+
+  if (
+    options.port !== undefined &&
+    Number.isSafeInteger(options.port) &&
+    options.port >= 1 &&
+    options.port <= 65535
+  ) {
+    parts.push("--port", String(options.port));
+  }
+
+  if (
+    options.maxConcurrency !== undefined &&
+    Number.isSafeInteger(options.maxConcurrency) &&
+    options.maxConcurrency >= 1 &&
+    options.maxConcurrency <= 256
+  ) {
+    parts.push("--max-concurrency", String(options.maxConcurrency));
+  }
+
+  return parts.join(" ");
 }
 
 export function formatTokens(tokens: number): string {

@@ -1,3 +1,4 @@
+import { bytesToGiB } from "./format.js";
 import type { NormalizedCore } from "./types.js";
 import {
   CAPABILITIES,
@@ -59,7 +60,207 @@ export function formatComponentPrecisionLabel(key: string): string {
 export type LineageFilter = "base" | "derivative";
 export type SortMode = "newest" | "updated" | "downloads" | "likes" | "name";
 
+export const VRAM_BUDGET_TIERS = [8, 24, 32, 96, 128] as const;
+export type VramBudgetGiB = (typeof VRAM_BUDGET_TIERS)[number];
+export const RECENT_DAYS = 7;
+
 const TEXT_ONLY_RE = /\btext[-\s]?only\b|--no-vision\b/i;
+const RAM_OFFLOAD_FALLBACK_RE =
+  /\btp\d+-pool\b|\btiered\s+moe\s+offload\b|\bhost\s+ram\s+expert\s+offload\b|offload-flare|\bram[-\s]offload\b/i;
+const ZERO_OFFLOAD_RE = /\b(?:zero|no|0(?:\.0)?\s*gib\s+host)\s+(?:ram\s+|host\s+)?(?:offload|spill)\b/i;
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function getScopedDeployments(
+  core: NormalizedCore,
+  activeTps?: readonly number[],
+) {
+  const deps = core.hub?.deployments;
+  if (!deps || deps.length === 0) return [];
+  if (activeTps && activeTps.length > 0) {
+    const matching = deps.filter((d) => d.tp !== undefined && activeTps.includes(d.tp));
+    if (matching.length > 0) return matching;
+  }
+  return deps;
+}
+
+/**
+ * Authoritative host-RAM offload detection:
+ * - When manifest `deployments` exist, a core is RAM-offload-only iff EVERY
+ *   matching deployment (scoped to `activeTps` when specified) sets `hasDevicePool`.
+ * - Otherwise falls back to `hasDevicePool` or conservative repo/notes markers,
+ *   recognizing unified resident+pool packages that ship pure-VRAM deployments.
+ */
+export function isCoreRamOffload(
+  core: NormalizedCore,
+  activeTps?: readonly number[],
+): boolean {
+  const scopedDeps = getScopedDeployments(core, activeTps);
+  if (scopedDeps.length > 0) {
+    return scopedDeps.every((d) => d.hasDevicePool === true);
+  }
+  if (core.hub?.hasDevicePool === true) {
+    return true;
+  }
+
+  const repoAndBuild = `${core.repo} ${core.build ?? ""}`;
+  const notes = core.notes ?? "";
+  const haystack = `${repoAndBuild} ${notes}`;
+  if (!RAM_OFFLOAD_FALLBACK_RE.test(haystack)) {
+    return false;
+  }
+  if (ZERO_OFFLOAD_RE.test(notes) && !/\btp\d+-pool\b|offload-flare/i.test(repoAndBuild)) {
+    return false;
+  }
+
+  // Unified packages (e.g. "gb202-tp2-dcp2, gb202-tp2, gb202-tp1-pool") are pure-VRAM
+  // unless the user specifically scoped to a TP that only appears as `-pool`.
+  const nonPoolTpMatches = Array.from(
+    notes.matchAll(/\b(?:gb\d+-)?tp(\d+)(?!-pool)\b(?:\s*(?:resident|-dcp\d+|\+|,))/gi),
+  ).map((m) => Number(m[1]));
+  if (nonPoolTpMatches.length > 0) {
+    if (activeTps && activeTps.length > 0) {
+      return !activeTps.some((tp) => nonPoolTpMatches.includes(tp));
+    }
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Extracts a monotonic per-GPU VRAM requirement estimate (GiB) from verified YAML
+ * metadata when `flare.manifest` `staticVramBytes` is not present.
+ */
+function estimateFallbackVramGiB(core: NormalizedCore): number {
+  const notes = core.notes ?? "";
+  const metricsNotes = core.metrics?.notes ?? "";
+  const combined = `${notes} ${metricsNotes}`;
+
+  // 1. Explicit MiB fixed VRAM annotations (e.g., "706 MiB fixed VRAM", "764 MiB fixed VRAM")
+  const mibMatch = /(?<![.\d])(\d+(?:\.\d+)?)\s*mib\s+(?:fixed\s+|static\s+)?vram\b/i.exec(combined);
+  if (mibMatch) {
+    return Number(mibMatch[1]) / 1024;
+  }
+
+  // 2. Explicit per-GPU GiB/GB VRAM/loaded/footprint annotations (never matches decimal tails like ".8 GiB")
+  const explicitVramPatterns = [
+    /(?<![.\d])(\d+(?:\.\d+)?)\s*(?:gib|gb)\s*(?:fixed\s+|static\s+)?vram\b/i,
+    /(?<![.\d])(\d+(?:\.\d+)?)\s*(?:gib|gb)\s*\/\s*(?:gpu|rank)\b/i,
+    /(?<![.\d])(\d+(?:\.\d+)?)\s*(?:gib|gb)\s+(?:fixed|loaded|resident|gpu)\b/i,
+    /(?<![.\d])(\d+(?:\.\d+)?)\s*(?:gib|gb)\s+bf16\b/i,
+  ];
+  for (const re of explicitVramPatterns) {
+    const match = re.exec(combined);
+    if (match) {
+      const val = Number(match[1]);
+      if (Number.isFinite(val) && val > 0) return val;
+    }
+  }
+
+  // 3. Hardware & modality defaults (strictly monotonic across all VRAM tiers)
+  if (core.hardware === "ga10b") return 6.5;
+  if (core.hardware === "gb300") return 192;
+  if (core.type === "ocr" || core.type === "tts") return 4;
+
+  if (core.hardware === "gb10") {
+    return 100;
+  }
+
+  const lower = `${core.repo} ${core.build ?? ""} ${notes}`.toLowerCase();
+  if (/\b5090\b|\b32\s*(?:gb|gib)\b/.test(lower)) return 28;
+  if (/\b24\s*(?:gb|gib)\b/.test(lower)) return 22;
+  return 64;
+}
+
+/**
+ * Checks whether a core fits within a per-GPU VRAM budget (GiB).
+ * Strictly monotonic: if a core fits `X GiB`, it always fits any `Y > X GiB`.
+ * Uses exact `flare.manifest` per-deployment static VRAM when available.
+ */
+export function coreFitsVramBudget(
+  core: NormalizedCore,
+  vramLimitGiB?: number | null,
+  activeTps?: readonly number[],
+): boolean {
+  if (vramLimitGiB === undefined || vramLimitGiB === null) return true;
+  if (!Number.isFinite(vramLimitGiB) || vramLimitGiB <= 0) return false;
+
+  const reserveGiB =
+    core.type === "llm" ? (vramLimitGiB <= 12 ? 1 : 2) : 0.5;
+  const usableGiB = Math.min(vramLimitGiB, Math.max(0.5, vramLimitGiB - reserveGiB));
+
+  const scopedDeps = getScopedDeployments(core, activeTps).filter(
+    (d) => d.staticVramBytes !== undefined && d.staticVramBytes > 0,
+  );
+  if (scopedDeps.length > 0) {
+    return scopedDeps.some((d) => bytesToGiB(d.staticVramBytes!) <= usableGiB);
+  }
+
+  const staticVramBytes = core.hub?.staticVramBytes;
+  if (staticVramBytes !== undefined && staticVramBytes > 0) {
+    return bytesToGiB(staticVramBytes) <= usableGiB;
+  }
+
+  return estimateFallbackVramGiB(core) <= usableGiB;
+}
+
+function parseIsoDateUtcMs(isoDate: string): number | null {
+  const match = ISO_DATE_RE.exec(isoDate.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const ms = Date.UTC(year, month - 1, day);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+export function isCoreAddedWithinDays(
+  added: string,
+  days: number,
+  referenceDateIso?: string,
+): boolean {
+  if (!Number.isFinite(days) || days <= 0) return false;
+  const addedMs = parseIsoDateUtcMs(added);
+  if (addedMs === null) return false;
+  const refIso = referenceDateIso ?? new Date().toISOString().slice(0, 10);
+  const refMs = parseIsoDateUtcMs(refIso);
+  if (refMs === null) return false;
+  const diffDays = (refMs - addedMs) / 86_400_000;
+  // Allow +1 day grace for timezone differences across UTC boundaries
+  return diffDays >= -1 && diffDays <= days;
+}
+
+export function coreHasBenchmarkMetrics(core: NormalizedCore): boolean {
+  const m = core.metrics;
+  if (!m) return false;
+  return (
+    m.decode_c1_tps !== undefined ||
+    m.decode_peak_tps !== undefined ||
+    m.prefill_tps !== undefined ||
+    m.kld !== undefined
+  );
+}
+
+/**
+ * Returns catalogued cores still missing speed/KLD benchmark metrics,
+ * prioritized by repository downloads, likes, and recency so Astrolabe
+ * contributors can target the highest-impact cores first.
+ */
+export function getCoresMissingBenchmarks(
+  cores: readonly NormalizedCore[],
+  limit = 12,
+): NormalizedCore[] {
+  return cores
+    .filter((c) => !coreHasBenchmarkMetrics(c) && c.hub?.health !== "missing")
+    .sort(
+      (a, b) =>
+        compareNullableDesc(a.hub?.downloads, b.hub?.downloads) ||
+        compareNullableDesc(a.hub?.likes, b.hub?.likes) ||
+        b.added.localeCompare(a.added) ||
+        a.id.localeCompare(b.id),
+    )
+    .slice(0, Math.max(0, limit));
+}
 
 export function getCoreCapabilities(core: NormalizedCore): CapabilityId[] {
   const caps: CapabilityId[] = [];
@@ -101,6 +302,9 @@ export interface FilterState {
   bpwMin: number | null;
   bpwMax: number | null;
   includeUnlistedBpw: boolean;
+  vramMaxGiB: number | null;
+  pureVramOnly: boolean;
+  recentDays: number | null;
   lineage: LineageFilter[];
   variant: string[];
   host: string[];
@@ -124,6 +328,9 @@ export const DEFAULT_FILTER_STATE: FilterState = {
   bpwMin: null,
   bpwMax: null,
   includeUnlistedBpw: true,
+  vramMaxGiB: null,
+  pureVramOnly: false,
+  recentDays: null,
   lineage: [],
   variant: [],
   host: [],
@@ -145,6 +352,9 @@ type DimensionKey =
   | "capabilities"
   | "license"
   | "bpw"
+  | "vram"
+  | "pureVram"
+  | "recent"
   | "lineage"
   | "variant"
   | "host";
@@ -159,6 +369,7 @@ function matchesFilter(
   state: FilterState,
   queryTokens: readonly string[],
   exclude?: DimensionKey,
+  referenceDateIso?: string,
 ): boolean {
   if (exclude !== "query" && queryTokens.length > 0) {
     for (const token of queryTokens) {
@@ -209,7 +420,7 @@ function matchesFilter(
   if (
     exclude !== "publisher" &&
     state.publisher.length > 0 &&
-    !state.publisher.includes(core.publisher)
+    !state.publisher.some((p) => p.toLowerCase() === core.publisher.toLowerCase())
   ) {
     return false;
   }
@@ -260,6 +471,18 @@ function matchesFilter(
     }
   }
 
+  if (exclude !== "vram" && state.vramMaxGiB !== null) {
+    if (!coreFitsVramBudget(core, state.vramMaxGiB, state.tp)) return false;
+  }
+
+  if (exclude !== "pureVram" && state.pureVramOnly) {
+    if (isCoreRamOffload(core, state.tp)) return false;
+  }
+
+  if (exclude !== "recent" && state.recentDays !== null) {
+    if (!isCoreAddedWithinDays(core.added, state.recentDays, referenceDateIso)) return false;
+  }
+
   if (exclude !== "lineage" && state.lineage.length > 0) {
     const kind: LineageFilter = core.isDerivative ? "derivative" : "base";
     if (!state.lineage.includes(kind)) return false;
@@ -280,9 +503,13 @@ function matchesFilter(
   return true;
 }
 
-export function filterCores(cores: readonly NormalizedCore[], state: FilterState): NormalizedCore[] {
+export function filterCores(
+  cores: readonly NormalizedCore[],
+  state: FilterState,
+  referenceDateIso?: string,
+): NormalizedCore[] {
   const tokens = tokenizeQuery(state.query);
-  return cores.filter((core) => matchesFilter(core, state, tokens));
+  return cores.filter((core) => matchesFilter(core, state, tokens, undefined, referenceDateIso));
 }
 
 export interface FacetCounts {
@@ -299,6 +526,9 @@ export interface FacetCounts {
   techniques: Record<string, number>;
   capabilities: Record<CapabilityId, number>;
   license: Record<string, number>;
+  vram: Record<number, number>;
+  pureVram: number;
+  recent7d: number;
   lineage: Record<LineageFilter, number>;
   variant: Record<string, number>;
   host: Record<string, number>;
@@ -315,10 +545,13 @@ function createCountMap<K extends string | number = string>(): Record<K, number>
 export function computeFacetCounts(
   cores: readonly NormalizedCore[],
   state: FilterState,
+  referenceDateIso?: string,
 ): FacetCounts {
   const tokens = tokenizeQuery(state.query);
   const typeCounts = createCountMap<ReleaseType>();
   for (const t of RELEASE_TYPES) typeCounts[t] = 0;
+  const vramCounts = createCountMap<number>();
+  for (const tier of VRAM_BUDGET_TIERS) vramCounts[tier] = 0;
   const counts: FacetCounts = {
     type: typeCounts,
     hardware: createCountMap(),
@@ -333,48 +566,89 @@ export function computeFacetCounts(
     techniques: createCountMap(),
     capabilities: { vision: 0, speculative: 0 },
     license: createCountMap(),
+    vram: vramCounts,
+    pureVram: 0,
+    recent7d: 0,
     lineage: { base: 0, derivative: 0 },
     variant: createCountMap(),
     host: createCountMap(),
   };
 
   for (const core of cores) {
-    if (matchesFilter(core, state, tokens, "type") && Object.hasOwn(counts.type, core.type)) {
+    if (
+      matchesFilter(core, state, tokens, "type", referenceDateIso) &&
+      Object.hasOwn(counts.type, core.type)
+    ) {
       counts.type[core.type] += 1;
     }
-    if (matchesFilter(core, state, tokens, "hardware")) inc(counts.hardware, core.hardware);
-    if (matchesFilter(core, state, tokens, "architecture")) {
+    if (matchesFilter(core, state, tokens, "hardware", referenceDateIso)) {
+      inc(counts.hardware, core.hardware);
+    }
+    if (matchesFilter(core, state, tokens, "architecture", referenceDateIso)) {
       inc(counts.architecture, core.architecture);
     }
-    if (matchesFilter(core, state, tokens, "tp")) {
+    if (matchesFilter(core, state, tokens, "tp", referenceDateIso)) {
       for (const t of core.tp) counts.tp[t] = (counts.tp[t] ?? 0) + 1;
     }
-    if (matchesFilter(core, state, tokens, "company")) inc(counts.company, core.company);
-    if (matchesFilter(core, state, tokens, "family")) inc(counts.family, core.family);
-    if (matchesFilter(core, state, tokens, "release")) inc(counts.release, core.releaseId);
-    if (matchesFilter(core, state, tokens, "publisher")) inc(counts.publisher, core.publisher);
-    if (matchesFilter(core, state, tokens, "quant")) inc(counts.quant, core.quant.method);
-    if (matchesFilter(core, state, tokens, "components")) {
+    if (matchesFilter(core, state, tokens, "company", referenceDateIso)) {
+      inc(counts.company, core.company);
+    }
+    if (matchesFilter(core, state, tokens, "family", referenceDateIso)) {
+      inc(counts.family, core.family);
+    }
+    if (matchesFilter(core, state, tokens, "release", referenceDateIso)) {
+      inc(counts.release, core.releaseId);
+    }
+    if (matchesFilter(core, state, tokens, "publisher", referenceDateIso)) {
+      inc(counts.publisher, core.publisher);
+    }
+    if (matchesFilter(core, state, tokens, "quant", referenceDateIso)) {
+      inc(counts.quant, core.quant.method);
+    }
+    if (matchesFilter(core, state, tokens, "components", referenceDateIso)) {
       for (const comp of getCoreComponentPrecisions(core)) {
         inc(counts.components, comp);
       }
     }
-    if (matchesFilter(core, state, tokens, "techniques")) {
+    if (matchesFilter(core, state, tokens, "techniques", referenceDateIso)) {
       for (const tech of core.techniques) inc(counts.techniques, tech);
     }
-    if (matchesFilter(core, state, tokens, "capabilities")) {
+    if (matchesFilter(core, state, tokens, "capabilities", referenceDateIso)) {
       for (const cap of getCoreCapabilities(core)) {
         counts.capabilities[cap] += 1;
       }
     }
-    if (matchesFilter(core, state, tokens, "license") && core.hub?.license) {
+    if (matchesFilter(core, state, tokens, "license", referenceDateIso) && core.hub?.license) {
       inc(counts.license, core.hub.license);
     }
-    if (matchesFilter(core, state, tokens, "lineage")) {
+    if (matchesFilter(core, state, tokens, "vram", referenceDateIso)) {
+      for (const tier of VRAM_BUDGET_TIERS) {
+        if (coreFitsVramBudget(core, tier, state.tp)) {
+          counts.vram[tier] = (counts.vram[tier] ?? 0) + 1;
+        }
+      }
+    }
+    if (
+      matchesFilter(core, state, tokens, "pureVram", referenceDateIso) &&
+      !isCoreRamOffload(core, state.tp)
+    ) {
+      counts.pureVram += 1;
+    }
+    if (
+      matchesFilter(core, state, tokens, "recent", referenceDateIso) &&
+      isCoreAddedWithinDays(core.added, RECENT_DAYS, referenceDateIso)
+    ) {
+      counts.recent7d += 1;
+    }
+    if (matchesFilter(core, state, tokens, "lineage", referenceDateIso)) {
       counts.lineage[core.isDerivative ? "derivative" : "base"] += 1;
     }
-    if (matchesFilter(core, state, tokens, "variant")) inc(counts.variant, core.variantId);
-    if (matchesFilter(core, state, tokens, "host")) inc(counts.host, core.host);
+    if (matchesFilter(core, state, tokens, "variant", referenceDateIso)) {
+      inc(counts.variant, core.variantId);
+    }
+    if (matchesFilter(core, state, tokens, "host", referenceDateIso)) {
+      inc(counts.host, core.host);
+    }
   }
 
   return counts;

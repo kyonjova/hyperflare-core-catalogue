@@ -218,5 +218,39 @@ describe("recommend engine", () => {
         releaseId: null,
       }),
     ).toEqual([]);
+
+    // 96 GB PRO 6000 deduplicates overlapping (use_case, release_id) so a 96 GB pick shadows a 32 GB pick
+    const smallLlm = makeCore({
+      id: "huggingface:org/small-llm:gb202:",
+      type: "llm",
+      hub: { health: "ok", errorCount: 0, checkedAt: "2026-12-23T00:00:00Z", staticVramBytes: 24 * GiB },
+    });
+    const dedupePicks: CuratedRecommendationPick[] = [
+      {
+        id: "llm-32gb",
+        rig: { hardware: "gb202", tp: 1, vram_limit_gib: 32 },
+        use_case: "llm",
+        tiers: [{ tier: "best", label: "Best 32GB", core_id: smallLlm.id, summary: "32 GB" }],
+      },
+      {
+        id: "llm-96gb",
+        rig: { hardware: "gb202", tp: 1, vram_limit_gib: 96 },
+        use_case: "llm",
+        tiers: [{ tier: "best", label: "Best 96GB", core_id: bigCore.id, summary: "96 GB" }],
+      },
+    ];
+    const dedupeMap = new Map([
+      [smallLlm.id, smallLlm],
+      [bigCore.id, bigCore],
+    ]);
+    expect(
+      matchCuratedRecommendations(dedupePicks, dedupeMap, {
+        hardware: "gb202",
+        tp: 1,
+        vramLimitGiB: 96,
+        task: "llm",
+        releaseId: null,
+      }).map((r) => r.pick.id),
+    ).toEqual(["llm-96gb"]);
   });
 });

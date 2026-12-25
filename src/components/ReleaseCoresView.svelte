@@ -374,6 +374,7 @@
       {#each filteredCores as core (core.id)}
         <CoreCard
           {core}
+          {basePath}
           onSelect={(c) => (selectedCore = c)}
           compared={comparedIdSet.has(core.id)}
           compareDisabled={compareLimitReached}

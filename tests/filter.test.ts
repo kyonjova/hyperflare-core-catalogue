@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   computeFacetCounts,
+  coreFitsVramBudget,
   DEFAULT_FILTER_STATE,
   filterCores,
   formatComponentPrecisionLabel,
   getCoreComponentPrecisions,
+  getCoresMissingBenchmarks,
+  isCoreAddedWithinDays,
+  isCoreRamOffload,
   parseComponentPrecisionKey,
   sortCores,
   type FilterState,
@@ -449,5 +453,149 @@ describe("sortCores", () => {
     expect(counts.components["mtp_head:nvfp4"]).toBe(1);
     expect(counts.components["constructor"]).toBeUndefined();
     expect(Object.getPrototypeOf(counts.components)).toBeNull();
+  });
+
+  it("filters by VRAM budget, pure VRAM only, and recentDays with disjunctive facet counts", () => {
+    const GIB = 1024 ** 3;
+    const jetson = makeCore({
+      id: "j1",
+      hardware: "ga10b",
+      added: "2026-12-24",
+      hub: {
+        staticVramBytes: Math.round(6.07 * GIB),
+        hasDevicePool: false,
+        downloads: 120,
+        health: "ok",
+        errorCount: 0,
+        checkedAt: "2026-12-25T00:00:00Z",
+      },
+    });
+    const rtx5090 = makeCore({
+      id: "r5090",
+      hardware: "gb202",
+      added: "2026-12-22",
+      notes: "Pure-VRAM 32 GB RTX 5090 build with zero offload",
+      hub: {
+        staticVramBytes: 27 * GIB,
+        hasDevicePool: false,
+        downloads: 400,
+        health: "ok",
+        errorCount: 0,
+        checkedAt: "2026-12-25T00:00:00Z",
+      },
+    });
+    const pro6000Pool = makeCore({
+      id: "p6000-pool",
+      hardware: "gb202",
+      added: "2026-12-10",
+      repo: "Model-Offload-FLARE",
+      hub: {
+        staticVramBytes: 76 * GIB,
+        hasDevicePool: true,
+        downloads: 900,
+        health: "ok",
+        errorCount: 0,
+        checkedAt: "2026-12-25T00:00:00Z",
+      },
+    });
+    const pureVramNoManifest = makeCore({
+      id: "pure-text",
+      hardware: "gb202",
+      added: "2026-12-25",
+      notes: "2x 96 GB pure VRAM, zero RAM offload",
+    });
+
+    expect(coreFitsVramBudget(jetson, 8)).toBe(true);
+    expect(coreFitsVramBudget(rtx5090, 32)).toBe(true);
+    expect(coreFitsVramBudget(rtx5090, 24)).toBe(false);
+    expect(coreFitsVramBudget(pro6000Pool, 96)).toBe(true);
+    expect(coreFitsVramBudget(pro6000Pool, 32)).toBe(false);
+
+    expect(isCoreRamOffload(rtx5090)).toBe(false);
+    expect(isCoreRamOffload(pro6000Pool)).toBe(true);
+    expect(isCoreRamOffload(pureVramNoManifest)).toBe(false);
+
+    expect(isCoreAddedWithinDays("2026-12-24", 7, "2026-12-25")).toBe(true);
+    expect(isCoreAddedWithinDays("2026-12-10", 7, "2026-12-25")).toBe(false);
+
+    const list = [jetson, rtx5090, pro6000Pool, pureVramNoManifest];
+    expect(
+      filterCores(list, { ...DEFAULT_FILTER_STATE, vramMaxGiB: 32 }, "2026-12-25").map((c) => c.id),
+    ).toEqual(["j1", "r5090"]);
+    expect(
+      filterCores(list, { ...DEFAULT_FILTER_STATE, pureVramOnly: true }, "2026-12-25").map(
+        (c) => c.id,
+      ),
+    ).toEqual(["j1", "r5090", "pure-text"]);
+    expect(
+      filterCores(list, { ...DEFAULT_FILTER_STATE, recentDays: 7 }, "2026-12-25").map((c) => c.id),
+    ).toEqual(["j1", "r5090", "pure-text"]);
+
+    const counts = computeFacetCounts(list, DEFAULT_FILTER_STATE, "2026-12-25");
+    expect(counts.vram[8]).toBe(1);
+    expect(counts.vram[32]).toBe(2);
+    expect(counts.pureVram).toBe(3);
+    expect(counts.recent7d).toBe(3);
+
+    // Missing benchmarks queue sorts by downloads desc and skips cores that already have speed/KLD
+    const benchmarked = makeCore({
+      id: "bench",
+      metrics: { decode_c1_tps: 100 },
+      hub: { downloads: 5000, health: "ok", errorCount: 0, checkedAt: "2026-12-25T00:00:00Z" },
+    });
+    expect(getCoresMissingBenchmarks([jetson, rtx5090, pro6000Pool, benchmarked], 3).map((c) => c.id)).toEqual([
+      "p6000-pool",
+      "r5090",
+      "j1",
+    ]);
+
+    // Regression checks from Carbon audit:
+    // 1. Decimal tails like "96.8 GiB/rank" or "+2.8 GiB host RAM" must NEVER match <= 8 GB
+    const bigGb10 = makeCore({
+      id: "big-gb10",
+      hardware: "gb10",
+      notes: "2x DGX Spark (96.8 GiB/rank)",
+    });
+    expect(coreFitsVramBudget(bigGb10, 8)).toBe(false);
+    expect(coreFitsVramBudget(bigGb10, 96)).toBe(false);
+    expect(coreFitsVramBudget(bigGb10, 128)).toBe(true);
+
+    // 2. OCR core benchmarked on RTX PRO 6000 still fits <= 8, <= 24, <= 32, <= 96 GB monotonically
+    const ocrOn6000 = makeCore({
+      id: "ocr-6000",
+      type: "ocr",
+      hardware: "gb202",
+      notes: "1.3 GB BF16 OCR core benchmarked on RTX PRO 6000",
+    });
+    for (const tier of [8, 24, 32, 96, 128]) {
+      expect(coreFitsVramBudget(ocrOn6000, tier)).toBe(true);
+    }
+
+    // 3. Small URL budget (?vramMax=2) must NOT floor upward to 4 GiB
+    const threeGbCore = makeCore({
+      id: "three-gb",
+      hub: { staticVramBytes: 3 * GIB, health: "ok", errorCount: 0, checkedAt: "2026-12-25T00:00:00Z" },
+    });
+    expect(coreFitsVramBudget(threeGbCore, 2)).toBe(false);
+
+    // 4. Unified resident+pool package is NOT treated as RAM-offload-only at TP2
+    const unifiedCore = makeCore({
+      id: "unified",
+      hardware: "gb202",
+      tp: [1, 2],
+      notes: "Unified 3-deployment core (gb202-tp2-dcp2, gb202-tp2, gb202-tp1-pool)",
+      hub: {
+        health: "ok",
+        errorCount: 0,
+        checkedAt: "2026-12-25T00:00:00Z",
+        deployments: [
+          { id: "gb202-tp2-dcp2", tp: 2, staticVramBytes: 84 * GIB, hasDevicePool: false },
+          { id: "gb202-tp1-pool", tp: 1, staticVramBytes: 64 * GIB, hasDevicePool: true },
+        ],
+      },
+    });
+    expect(isCoreRamOffload(unifiedCore, [2])).toBe(false);
+    expect(isCoreRamOffload(unifiedCore, [1])).toBe(true);
+    expect(isCoreRamOffload(unifiedCore)).toBe(false);
   });
 });

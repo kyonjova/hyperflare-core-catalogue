@@ -106,9 +106,9 @@ Built with Astro (`src/layouts/BaseLayout.astro`, `src/pages/`) and Svelte 5
 islands (`src/components/`), styled with a clean de-boxed hierarchy across both
 dark night-sky and light daylight-observatory themes (both featuring subtle
 4-point SVG sparkle starfields and a light/dark toggle via
-`ThemeToggle.svelte`). Header navigation links directly to `/about/`, a `Repos`
+`ThemeToggle.svelte`). Header navigation links directly to `/publishers/`, `/about/`, a `Repos`
 dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
-`/submit/`.
+`/submit/`, while the version tag links directly to `CHANGELOG.md`.
 
 ### Filtering, Search, and Sorting (`src/lib/filter.ts`, `FilterSidebar.svelte`)
 
@@ -118,6 +118,7 @@ dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
   1. Tokenized AND search across release/variant names, company, family, type,
      host, publisher, repo, hardware/aliases/SM, quant method/details, component
      precision scopes/methods (`scope:method`), techniques, Hub license,
+     VRAM & memory fit (`≤ 8/24/32/96/128 GB`, `Pure VRAM only`), `New (7d)`,
      capabilities, and notes.
   2. Underline type tabs (`All | LLM | Diffusion | OCR | TTS`; hides empty types
      unless active) plus a `Hide 0` toggle to collapse zero-match facet options.

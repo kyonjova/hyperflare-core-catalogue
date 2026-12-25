@@ -2,54 +2,27 @@
   "schema_version": 1,
   "picks": [
     {
-      "id": "gb202-tp2-deepseek-v4-1-flash-1214",
-      "rig": { "hardware": "gb202", "tp": 2, "vram_limit_gib": 96 },
+      "id": "gb202-tp1-32gb-llm-flagship",
+      "rig": { "hardware": "gb202", "tp": 1, "vram_limit_gib": 32 },
       "use_case": "llm",
-      "release_id": "deepseek-v4-1-flash-1214",
       "tiers": [
         {
           "tier": "good",
-          "label": "Good · Pure VRAM, 19M KV Headroom",
-          "core_id": "huggingface:eidonix/deepseek-v4.1-flash-1214-bvt3-2.42bpw-tp2-flare:gb202:",
-          "summary": "Pure-VRAM 2×96 GB build with zero RAM offload, 0.0389 KLD, and 19M KV headroom."
+          "label": "Good · Ultra-Fast 35B MoE",
+          "core_id": "huggingface:jmni-labs/qwen4-35b-a3b-cobalt-flare:gb202:",
+          "summary": "32 GB RTX 5090 build delivering 618 tok/s C1, 1,840 tok/s C8, and 618K VRAM KV (1M with host VMM) with optional Cobalt DUO steering."
         },
         {
           "tier": "better",
-          "label": "Better · Fast Daily Driver",
-          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-trellismx-2.35bpw-flare:gb202:",
-          "summary": "325 tok/s single-user decode, 32.9k prefill, and 22.3M resident KV cache on 2× RTX PRO 6000."
+          "label": "Better · Multimodal 30B Daily Driver",
+          "core_id": "huggingface:jmni-labs/muse-glimmer-1.5-30b-cobalt-duo-flare:gb202:",
+          "summary": "Full multimodal text + vision in 32 GB VRAM at 329 tok/s C1, 957 tok/s peak, and 1.14M KV cache."
         },
         {
           "tier": "best",
-          "label": "Best · Lossless Weights (Step-up: 4× GPU)",
-          "core_id": "huggingface:jcartu/warmind-1214-duo-flare-gb202:gb202:",
-          "summary": "Lossless MXFP4-CSF weights at 444 tok/s C1 and up to 89.8M KV when running 3–4× RTX PRO 6000."
-        }
-      ]
-    },
-    {
-      "id": "gb10-tp2-deepseek-v4-1-flash-1214",
-      "rig": { "hardware": "gb10", "tp": 2 },
-      "use_case": "llm",
-      "release_id": "deepseek-v4-1-flash-1214",
-      "tiers": [
-        {
-          "tier": "good",
-          "label": "Good · Compact 2.35 bpw QAD",
-          "core_id": "huggingface:allenc87/deepseek-v4.1-flash-1214-trellismx-2.35bpw-flare-gb10:gb10:",
-          "summary": "Lightweight 2.35 bpw Hybrid TrellisMX build tailored for 2× DGX Spark with vision & 1M context."
-        },
-        {
-          "tier": "better",
-          "label": "Better · Verified Resident Daily Driver",
-          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-trellismx-2.65bpw-flare:gb10:",
-          "summary": "100% resident 2× DGX Spark TP2 build delivering 73.7 tok/s code decode and 2.32M KV cache."
-        },
-        {
-          "tier": "best",
-          "label": "Best · Lossless MXFP4-CSF (Step-up: 3–4× Spark)",
-          "core_id": "huggingface:kyonjova/deepseek-v4.1-flash-1214-flare:gb10:",
-          "summary": "Lossless MXFP4-CSF unified TP3/TP4 RoCEv2 build reaching 73.3 tok/s C1 and 524.5 tok/s C32."
+          "label": "Best · 95B MoE in Pure 32 GB VRAM",
+          "core_id": "huggingface:eidonix/nemochonk-nano-95b-a7b-preview-bvt22-1.78bpw-tp1-rtx5090-flare:gb202:",
+          "summary": "1.78 bpw BVT compresses 95B parameters into 27.0 GiB static VRAM at 165 tok/s C1 and 0.0789 KLD."
         }
       ]
     },
@@ -75,6 +48,348 @@
           "label": "Best · Max Scan & Table Robustness",
           "core_id": "huggingface:local-inference-lab/dots.mocr-flare:gb202:",
           "summary": "Battle-tested 3B multilingual BF16 OCR core built for noisy scans and dense multi-column tables."
+        }
+      ]
+    },
+    {
+      "id": "gb202-tp1-32gb-diffusion-flagship",
+      "rig": { "hardware": "gb202", "tp": 1, "vram_limit_gib": 32 },
+      "use_case": "diffusion",
+      "tiers": [
+        {
+          "tier": "best",
+          "label": "Best · Fits Single 32 GB RTX 5090",
+          "core_id": "huggingface:jcartu/z-image-turbo-flare-gb202:gb202:",
+          "summary": "Lossless BF16 Z-Image Turbo (~30.9 GiB VRAM) compiled natively for single-card 32 GB SM120 Blackwell."
+        }
+      ]
+    },
+    {
+      "id": "gb202-tp1-96gb-diffusion-flagship",
+      "rig": { "hardware": "gb202", "tp": 1, "vram_limit_gib": 96 },
+      "use_case": "diffusion",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Fast 4-Step Generation",
+          "core_id": "huggingface:jcartu/flux.1-schnell-flare-gb202:gb202:",
+          "summary": "Lossless BF16 FLUX.1-schnell (~42.9 GiB VRAM) on 96 GB SM120 for crisp 4-step text-to-image synthesis."
+        },
+        {
+          "tier": "better",
+          "label": "Better · High-Speed Turbo",
+          "core_id": "huggingface:jcartu/z-image-turbo-flare-gb202:gb202:",
+          "summary": "Lossless BF16 Z-Image Turbo (~30.9 GiB VRAM) compiled natively for single-card SM120 Blackwell."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Typography & Prompt Following",
+          "core_id": "huggingface:jcartu/qwen-image-2.1-turbo-flare-gb202:gb202:",
+          "summary": "Lossless BF16 Qwen Image 2.1 Turbo build excelling at complex prompt adherence and in-image text on 96 GB SM120."
+        }
+      ]
+    },
+    {
+      "id": "gb202-tp1-96gb-llm-flagship",
+      "rig": { "hardware": "gb202", "tp": 1, "vram_limit_gib": 96 },
+      "use_case": "llm",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · 11.6M KV Multimodal Workhorse",
+          "core_id": "huggingface:jcartu/warmind-muse-glimmer-1.5-30b-nvfp4-duo-flare-gb202:gb202:pro6000-multimodal",
+          "summary": "Single 96 GB PRO 6000 multimodal build at 257.5 tok/s C1, 1,571 tok/s peak, and 11.6M resident KV."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Lossless 95B MoE",
+          "core_id": "huggingface:eidonix/nemochonk-nano-95b-a7b-preview-flare:gb202:",
+          "summary": "Stock MXFP4 95B MoE with 0.0099 KLD, Pixtral vision, and unified TP1/TP2 support on 96 GB SM120."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Flagship 95B Speed + DUO Steering",
+          "core_id": "huggingface:jcartu/warmind-nemochonk-nano-95b-duo-flare-gb202:gb202:",
+          "summary": "268.7 tok/s C1 on 1× PRO 6000 (408.3 tok/s at TP2) with 6.91M KV and per-request WARMIND DUO steering."
+        }
+      ]
+    },
+    {
+      "id": "gb202-tp2-deepseek-v4-1-flash-1214",
+      "rig": { "hardware": "gb202", "tp": 2, "vram_limit_gib": 96 },
+      "use_case": "llm",
+      "release_id": "deepseek-v4-1-flash-1214",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Pure VRAM, 19M KV Headroom",
+          "core_id": "huggingface:eidonix/deepseek-v4.1-flash-1214-bvt3-2.42bpw-tp2-flare:gb202:",
+          "summary": "Pure-VRAM 2×96 GB build with zero RAM offload, 0.0389 KLD, and 19M KV headroom."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Lowest KLD 2×96 GB Flagship",
+          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-bvt33-pair8k-2.60bpw-flare:gb202:",
+          "summary": "2.60 bpw BVT v3.3 QAD delivering 0.0258 KLD, 269.8 tok/s C1, 1,429 tok/s C16, and 4.31M pure-VRAM KV."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Lossless Weights (Step-up: 3–4× GPU)",
+          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-flare:gb202:",
+          "summary": "Lossless MXFP4-CSF weights at 453.8 tok/s C1, 4,294 tok/s C64, 0.0149 KLD, and 23.1M KV on 3–4× PRO 6000."
+        }
+      ]
+    },
+    {
+      "id": "gb202-tp2-nemochonk-flash-422b",
+      "rig": { "hardware": "gb202", "tp": 2, "vram_limit_gib": 96 },
+      "use_case": "llm",
+      "release_id": "nemochonk-flash-422b-a24b-preview",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Lowest KLD (0.0208)",
+          "core_id": "huggingface:eidonix/nemochonk-flash-422b-a24b-preview-cptc-2.55bpw-tp2-flare:gb202:",
+          "summary": "Pure PTQ 2.55 bpw CPTC-E2M1 achieving 0.0208 measured KLD and 1.65M KV in 2×96 GB VRAM."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Stock BVT v3.1 Pure VRAM",
+          "core_id": "huggingface:eidonix/nemochonk-flash-422b-a24b-preview-bvt3-2.50bpw-tp2-flare:gb202:",
+          "summary": "Production-signed 2.50 bpw BVT v3.1 with 0.0308 KLD, 2.70M pure-VRAM KV, and Pixtral vision."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Fast BVT v3.1 + WARMIND DUO",
+          "core_id": "huggingface:jcartu/warmind-nemochonk-flash-422b-bvt3-duo-tp2-flare-gb202:gb202:",
+          "summary": "199.3 tok/s C1, 1,334 tok/s C24, and 2.82M pure-VRAM KV with per-request WARMIND DUO steering."
+        }
+      ]
+    },
+    {
+      "id": "gb202-tp4-llm-flagship",
+      "rig": { "hardware": "gb202", "tp": 4, "vram_limit_gib": 96 },
+      "use_case": "llm",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · 422B Multimodal Reasoning",
+          "core_id": "huggingface:jcartu/warmind-nemochonk-flash-422b-mxfp8-duo-flare-gb202:gb202:",
+          "summary": "Lossless 512-expert MXFP4 NemoChonk 422B at 259.5 tok/s C1, 1,624 tok/s C16, and 13.2M pure HBM KV."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Lossless DeepSeek Flagship",
+          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-flare:gb202:",
+          "summary": "453.8 tok/s C1, 4,294 tok/s C64, 88K prefill, 0.0149 KLD, and 23.1M KV across 4× RTX PRO 6000."
+        },
+        {
+          "tier": "best",
+          "label": "Best · 89.8M KV + WARMIND DUO",
+          "core_id": "huggingface:jcartu/warmind-1214-duo-flare-gb202:gb202:",
+          "summary": "Lossless MXFP4-CSF with 444.4 tok/s C1, 4,157 tok/s C64, up to 89.8M DCP=4 KV, and per-request DUO steering."
+        }
+      ]
+    },
+    {
+      "id": "gb10-tp1-llm-flagship",
+      "rig": { "hardware": "gb10", "tp": 1 },
+      "use_case": "llm",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Compact Multimodal 35B MoE",
+          "core_id": "huggingface:jmni-labs/qwen4-35b-a3b-flare:gb10:",
+          "summary": "NVFP4 Qwen4-35B-A3B QAD build leaving generous unified memory for long context on 1× DGX Spark."
+        },
+        {
+          "tier": "better",
+          "label": "Better · 5.17M KV Looped MoE",
+          "core_id": "huggingface:jmni-labs/inkling-2-mini-flare:gb10:",
+          "summary": "NVFP4-CSF Inkling 2 Mini with 7-draft DFlash2 speculation, vision, and 5.17M KV tokens in 18.6 GiB weights."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Lossless 95B MoE in Single Spark",
+          "core_id": "huggingface:eidonix/nemochonk-nano-95b-a7b-preview-flare:gb10:",
+          "summary": "Stock MXFP4 95B MoE with 0.0088 KLD, Pixtral vision, and unified TP1/TP2 RoCE scaling."
+        }
+      ]
+    },
+    {
+      "id": "gb10-tp1-ocr-flagship",
+      "rig": { "hardware": "gb10", "tp": 1 },
+      "use_case": "ocr",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Structured PDF & Tables",
+          "core_id": "huggingface:local-inference-lab/nemotron-3.5-parse-flare:gb10:",
+          "summary": "Lossless BF16 Nemotron 3.5 Parse compiled natively for DGX Spark GB10 (SM121)."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Universal Real-World OCR",
+          "core_id": "huggingface:local-inference-lab/paddleocr-vl-1.8-flare:gb10:",
+          "summary": "Lossless BF16 PaddleOCR-VL 1.8 for scans, screenshots, formulas, and multilingual pages on GB10."
+        },
+        {
+          "tier": "best",
+          "label": "Best · 3B Dense Table Robustness",
+          "core_id": "huggingface:local-inference-lab/dots.mocr-flare:gb10:",
+          "summary": "Lossless BF16 dots.mocr 3B full-page layout and Markdown/HTML table parser for DGX Spark."
+        }
+      ]
+    },
+    {
+      "id": "gb10-tp1-diffusion-flagship",
+      "rig": { "hardware": "gb10", "tp": 1 },
+      "use_case": "diffusion",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Fast Turbo Image Gen",
+          "core_id": "huggingface:kyonjova/z-image-turbo-flare:gb10:",
+          "summary": "Lossless BF16 Z-Image Turbo core compiled for single DGX Spark GB10."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Qwen Image 2.1 Turbo",
+          "core_id": "huggingface:kyonjova/qwen-image-2.1-turbo-flare:gb10:",
+          "summary": "Fast distilled Qwen Image 2.1 Turbo in lossless BF16 on 1× DGX Spark."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Full Qwen Image 2.1",
+          "core_id": "huggingface:kyonjova/qwen-image-2.1-flare:gb10:",
+          "summary": "Full lossless BF16 Qwen Image 2.1 core taking advantage of DGX Spark's 128 GB unified memory."
+        }
+      ]
+    },
+    {
+      "id": "gb10-tp2-deepseek-v4-1-flash-1214",
+      "rig": { "hardware": "gb10", "tp": 2 },
+      "use_case": "llm",
+      "release_id": "deepseek-v4-1-flash-1214",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · 3.05 bpw EXL3 + 3.66M FP4 KV",
+          "core_id": "huggingface:superbolt-labs/deepseek-v4.1-flash-1214-exl3-flare-2xgb10:gb10:",
+          "summary": "SM121-autotuned 3.05 bpw EXL3 (0.0406 upstream KLD) with 42.1 tok/s C1 and 3.66M native FP4 KV."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Verified Resident Daily Driver",
+          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-trellismx-2.65bpw-flare:gb10:",
+          "summary": "100% resident 2× DGX Spark TP2 build delivering 73.7 tok/s code decode and 2.32M KV cache."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Lossless MXFP4-CSF (Step-up: 3–4× Spark)",
+          "core_id": "huggingface:kyonjova/deepseek-v4.1-flash-1214-flare:gb10:",
+          "summary": "Lossless MXFP4-CSF unified TP3/TP4 RoCEv2 build reaching 73.3 tok/s C1 and 524.5 tok/s C32."
+        }
+      ]
+    },
+    {
+      "id": "gb10-tp4-llm-flagship",
+      "rig": { "hardware": "gb10", "tp": 4 },
+      "use_case": "llm",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Lossless Stock Universal RoCEv2",
+          "core_id": "huggingface:kyonjova/deepseek-v4.1-flash-1214-flare:gb10:",
+          "summary": "Unified TP3/TP4 RoCEv2 core at 73.3 tok/s C1, 524.5 tok/s C32, 13.8K prefill, and up to 29.7M disk-Engram KV."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Cobalt v2.1 + Atlas Guardrails",
+          "core_id": "huggingface:kyonjova/deepseek-v4.1-flash-1214-apsis-flare:gb10:",
+          "summary": "Unified TP3/TP4 RoCEv2 core at 80.9 tok/s C1, 583.1 tok/s C32 coding, and 14.8K 131K prefill with cache-invariant guardrails."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Fastest 4× Spark Throughput",
+          "core_id": "huggingface:jmni-labs/deepseek-v4.1-flash-1214-cobalt-flare:gb10:",
+          "summary": "92.6 tok/s deep-context C1 (116–125 coding), 899.8 tok/s C32, and 5.87M hybrid-Engram KV with opt-in Cobalt v2.1."
+        }
+      ]
+    },
+    {
+      "id": "gb300-tp1-llm-flagship",
+      "rig": { "hardware": "gb300", "tp": 1 },
+      "use_case": "llm",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Single-Chip 422B Multimodal",
+          "core_id": "huggingface:local-inference-lab/nemochonk-flash-422b-a24b-preview:gb300:",
+          "summary": "Lossless MXFP4-CSF NemoChonk 422B at 386.6 tok/s C1, 1,871 tok/s C16, and 3.35M HBM KV on 1× GB300."
+        },
+        {
+          "tier": "better",
+          "label": "Better · 13.1M KV + WARMIND DUO",
+          "core_id": "huggingface:jcartu/warmind-1214-duo-flare-gb300:gb300:",
+          "summary": "Single-chip GB300 DeepSeek 1214 at 293.5 tok/s C1, 74.5K prefill, and 13.1M KV with WARMIND v3.5 DUO."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Fastest Single-Chip Frontier LLM",
+          "core_id": "huggingface:local-inference-lab/deepseek-v4.1-flash-1214-flare:gb300:",
+          "summary": "Lossless MXFP4-CSF DeepSeek 1214 hitting 486 tok/s C1, 3,620 tok/s C32, and 94.2K prefill on 1× GB300."
+        }
+      ]
+    },
+    {
+      "id": "ga10b-tp1-llm-flagship",
+      "rig": { "hardware": "ga10b", "tp": 1 },
+      "use_case": "llm",
+      "tiers": [
+        {
+          "tier": "good",
+          "label": "Good · Fastest 8 GB Edge Chat",
+          "core_id": "huggingface:fujitsupolycom/bonsai-2-4b-jetson-flare:ga10b:c1",
+          "summary": "89.5 tok/s warm decode and 237K KV tokens on an 8 GB Jetson Orin Nano Super."
+        },
+        {
+          "tier": "better",
+          "label": "Better · Balanced 9B Edge Workhorse",
+          "core_id": "huggingface:fujitsupolycom/bonsai-2-9b-jetson-flare:ga10b:c1",
+          "summary": "78.9 tok/s C1 and 149.6K KV in 8 GB unified RAM for capable offline chat & coding."
+        },
+        {
+          "tier": "best",
+          "label": "Best · Multimodal Vision + Looped MoE",
+          "core_id": "huggingface:fujitsupolycom/inkling-2-mini-jetson-flare:ga10b:vision",
+          "summary": "49.3 tok/s C1, 783 tok/s prefill, and 58.2K stock KV (up to 91.1K tuned) with full vision on 8 GB Orin Nano."
+        }
+      ]
+    },
+    {
+      "id": "ga10b-tp1-ocr-flagship",
+      "rig": { "hardware": "ga10b", "tp": 1 },
+      "use_case": "ocr",
+      "tiers": [
+        {
+          "tier": "best",
+          "label": "Best · 706 MiB Co-Resident Edge OCR",
+          "core_id": "huggingface:fujitsupolycom/paddleocr-vl-1.8-jetson-flare:ga10b:",
+          "summary": "Runs solo or side-by-side with an LLM on an 8 GB Jetson Orin Nano in just 706 MiB fixed VRAM."
+        }
+      ]
+    },
+    {
+      "id": "ga10b-tp1-tts-flagship",
+      "rig": { "hardware": "ga10b", "tp": 1 },
+      "use_case": "tts",
+      "tiers": [
+        {
+          "tier": "best",
+          "label": "Best · Real-Time Streaming Edge TTS",
+          "core_id": "huggingface:fujitsupolycom/qwen3-tts-0.6b-jetson-flare:ga10b:",
+          "summary": "764 MiB fixed VRAM, ~182 ms time-to-first-audio, and zero-shot voice cloning on Jetson Orin."
         }
       ]
     }

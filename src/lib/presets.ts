@@ -125,6 +125,15 @@ export function makeDefaultSavedViewName(state: CatalogueViewState): string {
   if (f.tp.length > 0) {
     parts.push(f.tp.map((t) => `TP${t}`).join("/"));
   }
+  if (f.vramMaxGiB !== null) {
+    parts.push(`≤${f.vramMaxGiB}GB`);
+  }
+  if (f.pureVramOnly) {
+    parts.push("Pure VRAM");
+  }
+  if (f.recentDays !== null) {
+    parts.push(`New ${f.recentDays}d`);
+  }
   if (f.quant.length > 0) {
     parts.push(f.quant.map((q) => PRECISION_LABELS[q]).join("/"));
   }

@@ -2,6 +2,7 @@
   import { CAPABILITY_LABELS, getCoreCapabilities } from "../lib/filter.js";
   import {
     buildFlareDownloadCommand,
+    buildFlareRunCommand,
     copyToClipboard,
     formatGiB,
     formatHostLabel,
@@ -13,6 +14,7 @@
     formatTps,
     lockBodyScroll,
   } from "../lib/format.js";
+  import { buildPublisherPageUrl } from "../lib/publishers.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import {
     COMPONENT_SCOPE_LABELS,
@@ -59,6 +61,11 @@
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let copiedCmd = $state(false);
   let cmdCopyTimer: ReturnType<typeof setTimeout> | undefined;
+  let cmdTab = $state<"download" | "run">("download");
+  let selectedDeployment = $state<string>("");
+  let runPort = $state<number | null>(8000);
+  let exposeLan = $state(false);
+  let runConcurrencyText = $state("");
   let closeButton = $state<HTMLButtonElement | undefined>(undefined);
 
   function formatExactNumber(value: number | undefined): string {
@@ -94,12 +101,46 @@
 
   let healthDisplay = $derived(core?.hub ? getHealthDisplay(core.hub) : null);
   let flareDownloadCmd = $derived(core ? buildFlareDownloadCommand(core) : null);
+  let availableDeployments = $derived(core?.hub?.deployments ?? []);
+  let activeDeploymentMeta = $derived(
+    availableDeployments.find((d) => d.id === selectedDeployment) ?? availableDeployments[0] ?? null,
+  );
+  let parsedRunPort = $derived.by<number | undefined>(() => {
+    if (runPort === null || runPort === 8000) return undefined;
+    const n = Number(runPort);
+    return Number.isSafeInteger(n) && n >= 1 && n <= 65535 ? n : undefined;
+  });
+  let parsedRunConcurrency = $derived.by<number | undefined>(() => {
+    const trimmed = runConcurrencyText.trim();
+    if (!trimmed) return undefined;
+    const n = Number(trimmed);
+    return Number.isSafeInteger(n) && n >= 1 && n <= 256 ? n : undefined;
+  });
+  let flareRunCmd = $derived(
+    core
+      ? buildFlareRunCommand(core, {
+          ...(selectedDeployment ? { deployment: selectedDeployment } : {}),
+          ...(exposeLan ? { host: "0.0.0.0" } : {}),
+          ...(parsedRunPort !== undefined ? { port: parsedRunPort } : {}),
+          ...(parsedRunConcurrency !== undefined ? { maxConcurrency: parsedRunConcurrency } : {}),
+        })
+      : null,
+  );
+  let activeQuickCmd = $derived(cmdTab === "run" ? flareRunCmd : flareDownloadCmd);
+  let publisherPageUrl = $derived(
+    core ? buildPublisherPageUrl(normalizedBase, core.publisher) : normalizedBase,
+  );
   let hasMetrics = $derived(Boolean(core?.metrics));
 
   $effect(() => {
     const activeCore = core;
     copied = false;
     copiedCmd = false;
+    cmdTab = "download";
+    selectedDeployment = activeCore?.hub?.deployments?.[0]?.id ?? "";
+    runPort = 8000;
+    exposeLan = false;
+    runConcurrencyText = "";
     if (copyTimer !== undefined) {
       clearTimeout(copyTimer);
       copyTimer = undefined;
@@ -169,8 +210,8 @@
   }
 
   async function handleCopyCmd() {
-    if (!flareDownloadCmd) return;
-    const ok = await copyToClipboard(flareDownloadCmd);
+    if (!activeQuickCmd) return;
+    const ok = await copyToClipboard(activeQuickCmd);
     if (!ok) {
       copiedCmd = false;
       return;
@@ -227,18 +268,128 @@
       <div class="drawer-body">
         {#if flareDownloadCmd}
           <section class="drawer-section">
-            <h3 class="drawer-section-title">Quick Download</h3>
-            <div class="drawer-command-box">
-              <pre class="drawer-command-code"><span class="drawer-command-prompt" aria-hidden="true">$</span> <code>{flareDownloadCmd}</code></pre>
-              <button
-                type="button"
-                class={copiedCmd ? "btn btn-sm btn-copied drawer-command-copy" : "btn btn-sm drawer-command-copy"}
-                onclick={handleCopyCmd}
-                aria-label={`Copy command: ${flareDownloadCmd}`}
-              >
-                {copiedCmd ? "Copied!" : "Copy"}
-              </button>
+            <div class="drawer-section-header">
+              <h3 class="drawer-section-title">Quick Commands</h3>
+              <div class="drawer-cmd-tabs" role="group" aria-label="Flare CLI command mode">
+                <button
+                  type="button"
+                  class={["drawer-cmd-tab", cmdTab === "download" && "is-active"]}
+                  aria-pressed={cmdTab === "download"}
+                  onclick={() => {
+                    cmdTab = "download";
+                    copiedCmd = false;
+                  }}
+                >
+                  flare download
+                </button>
+                <button
+                  type="button"
+                  class={["drawer-cmd-tab", cmdTab === "run" && "is-active"]}
+                  aria-pressed={cmdTab === "run"}
+                  onclick={() => {
+                    cmdTab = "run";
+                    copiedCmd = false;
+                  }}
+                >
+                  flare run
+                </button>
+              </div>
             </div>
+
+            {#if cmdTab === "run"}
+              <div class="drawer-run-builder">
+                {#if availableDeployments.length > 0}
+                  <div class="drawer-run-row">
+                    <span class="drawer-kv-label">Deployment</span>
+                    <div class="tp-pills" role="group" aria-label="Manifest deployments">
+                      {#each availableDeployments as dep (dep.id)}
+                        <button
+                          type="button"
+                          class={["tp-pill", selectedDeployment === dep.id && "is-active"]}
+                          aria-pressed={selectedDeployment === dep.id}
+                          onclick={() => {
+                            selectedDeployment = dep.id;
+                            if (dep.maxActive && Number(runConcurrencyText) > dep.maxActive) {
+                              runConcurrencyText = "";
+                            }
+                            copiedCmd = false;
+                          }}
+                        >
+                          <span class="mono">{dep.id}</span>
+                          {#if dep.staticVramBytes}
+                            <span class="tp-pill-count">{formatGiB(dep.staticVramBytes)}</span>
+                          {:else if dep.hasDevicePool}
+                            <span class="tp-pill-count">pool</span>
+                          {/if}
+                        </button>
+                      {/each}
+                    </div>
+                  </div>
+                {/if}
+
+                <div class="drawer-run-options">
+                  <label class="drawer-run-field">
+                    <span>Port</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="65535"
+                      class="toolbar-select mono drawer-port-input"
+                      bind:value={runPort}
+                      oninput={() => (copiedCmd = false)}
+                    />
+                  </label>
+
+                  <label class="drawer-run-field">
+                    <span>Concurrency</span>
+                    <select
+                      class="toolbar-select mono"
+                      bind:value={runConcurrencyText}
+                      onchange={() => (copiedCmd = false)}
+                    >
+                      <option value="">Default{activeDeploymentMeta?.maxActive ? ` (max ${activeDeploymentMeta.maxActive})` : ""}</option>
+                      {#each [1, 2, 4, 8, 16, 32, 64] as c (c)}
+                        {#if !activeDeploymentMeta?.maxActive || c <= activeDeploymentMeta.maxActive}
+                          <option value={String(c)}>C={c}</option>
+                        {/if}
+                      {/each}
+                    </select>
+                  </label>
+
+                  <label class="pareto-mini-check">
+                    <input
+                      type="checkbox"
+                      class="filter-checkbox"
+                      bind:checked={exposeLan}
+                      onchange={() => (copiedCmd = false)}
+                    />
+                    <span>Expose LAN (0.0.0.0)</span>
+                  </label>
+                </div>
+              </div>
+            {/if}
+
+            {#if activeQuickCmd}
+              <div class="drawer-command-box">
+                <pre class="drawer-command-code"><span class="drawer-command-prompt" aria-hidden="true">$</span> <code>{activeQuickCmd}</code></pre>
+                <button
+                  type="button"
+                  class={copiedCmd ? "btn btn-sm btn-copied drawer-command-copy" : "btn btn-sm drawer-command-copy"}
+                  onclick={handleCopyCmd}
+                  aria-label={`Copy command: ${activeQuickCmd}`}
+                >
+                  {copiedCmd ? "Copied!" : "Copy"}
+                </button>
+              </div>
+            {/if}
+
+            {#if cmdTab === "run"}
+              <div class="drawer-footnote">
+                Synthesized safely from validated repository &amp; manifest metadata. Check the
+                {formatHostLabel(core.host)} model card for optional model-specific runtime flags
+                (such as Engram disk cache or Jetson memory limits).
+              </div>
+            {/if}
           </section>
         {/if}
 
@@ -275,7 +426,9 @@
 
             <div class="drawer-kv">
               <span class="drawer-kv-label">Publisher</span>
-              <span class="drawer-kv-value mono">{core.publisher}</span>
+              <span class="drawer-kv-value mono">
+                <a href={publisherPageUrl}>{core.publisher} <span aria-hidden="true">→</span></a>
+              </span>
             </div>
 
             {#if core.build}

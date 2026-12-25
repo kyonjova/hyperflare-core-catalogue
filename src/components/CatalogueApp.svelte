@@ -14,6 +14,7 @@
     computeFacetCounts,
     filterCores,
     formatComponentPrecisionLabel,
+    RECENT_DAYS,
     sortCores,
     type FilterState,
     type SortMode,
@@ -39,6 +40,7 @@
     type SavedFilterView,
   } from "../lib/presets.js";
   import {
+    GUIDED_RIG_PRESETS,
     type CuratedRecommendationPick,
     type GuidedTaskId,
   } from "../lib/recommend.js";
@@ -550,6 +552,7 @@
     updateViewState(
       {
         ...viewState,
+        rig: undefined,
         filters: createDefaultFilterState(),
         page: 1,
       },
@@ -585,7 +588,48 @@
   function handleModeChange(nextMode: CatalogMode): void {
     if (viewState.mode === nextMode) return;
     mobileFiltersOpen = false;
-    updateViewState({ ...viewState, mode: nextMode, page: 1 }, "push");
+    if (nextMode === "explorer") {
+      const activeRigPreset = viewState.rig
+        ? GUIDED_RIG_PRESETS.find((r) => r.id === viewState.rig)
+        : undefined;
+      updateViewState(
+        {
+          ...viewState,
+          mode: "explorer",
+          rig: undefined,
+          filters: {
+            ...viewState.filters,
+            vramMaxGiB: activeRigPreset?.vramLimitGiB ?? viewState.filters.vramMaxGiB,
+          },
+          page: 1,
+        },
+        "push",
+      );
+      return;
+    }
+
+    // Entering Guided Mode: match a rig preset when Explorer already selected hardware + TP (+ optional VRAM cap)
+    let matchedRig: string | undefined = viewState.rig ?? undefined;
+    const hw = viewState.filters.hardware[0];
+    const tp = viewState.filters.tp[0];
+    if (!matchedRig && hw && tp) {
+      const candidates = GUIDED_RIG_PRESETS.filter((r) => r.hardware === hw && r.tp === tp);
+      if (candidates.length === 1) {
+        matchedRig = candidates[0]!.id;
+      } else if (candidates.length > 1 && viewState.filters.vramMaxGiB !== null) {
+        const byVram = candidates.find((r) => r.vramLimitGiB === viewState.filters.vramMaxGiB);
+        if (byVram) matchedRig = byVram.id;
+      }
+    }
+    updateViewState(
+      {
+        ...viewState,
+        mode: "guided",
+        ...(matchedRig ? { rig: matchedRig } : { rig: undefined }),
+        page: 1,
+      },
+      "push",
+    );
   }
 
   const guidedTask = $derived.by<GuidedTaskId>(() => {
@@ -598,6 +642,7 @@
     rig?: string | null;
     hardware?: HardwareId | null;
     tp?: number | null;
+    pureVramOnly?: boolean;
     task?: GuidedTaskId;
     releaseId?: string | null;
     resetAll?: boolean;
@@ -610,6 +655,7 @@
           ...base,
           hardware: viewState.filters.hardware.slice(0, 1),
           tp: viewState.filters.tp.slice(0, 1),
+          pureVramOnly: viewState.filters.pureVramOnly,
           type: viewState.filters.type,
           capabilities: viewState.filters.capabilities.includes("vision") ? ["vision"] : [],
           release: viewState.filters.release.slice(0, 1),
@@ -619,6 +665,9 @@
     }
     if (patch.tp !== undefined) {
       nextFilters.tp = patch.tp !== null ? [patch.tp] : [];
+    }
+    if (patch.pureVramOnly !== undefined) {
+      nextFilters.pureVramOnly = patch.pureVramOnly;
     }
     if (patch.task !== undefined) {
       if (patch.task === "vision") {
@@ -653,11 +702,16 @@
   }
 
   function handleExploreAllFromGuided(): void {
-    // Carry only the active Guided filters into Explorer so result counts match cleanly
+    // Carry active Guided filters (incl. rig VRAM ceiling & pure-VRAM toggle) into Explorer
+    const activeRigPreset = viewState.rig
+      ? GUIDED_RIG_PRESETS.find((r) => r.id === viewState.rig)
+      : undefined;
     const guidedFilters: FilterState = {
       ...createDefaultFilterState(),
       hardware: viewState.filters.hardware.slice(0, 1),
       tp: viewState.filters.tp.slice(0, 1),
+      vramMaxGiB: activeRigPreset?.vramLimitGiB ?? null,
+      pureVramOnly: viewState.filters.pureVramOnly,
       type: viewState.filters.type,
       capabilities: viewState.filters.capabilities.includes("vision") ? ["vision"] : [],
       release: viewState.filters.release.slice(0, 1),
@@ -666,6 +720,7 @@
       {
         ...viewState,
         mode: "explorer",
+        rig: undefined,
         filters: guidedFilters,
         view: guidedFilters.release.length > 0 ? "cards" : "models",
         page: 1,
@@ -972,6 +1027,33 @@
       });
     }
 
+    if (f.vramMaxGiB !== null) {
+      chips.push({
+        id: `vram:${f.vramMaxGiB}`,
+        key: "VRAM",
+        label: `≤ ${f.vramMaxGiB} GB/GPU`,
+        remove: () => handleFilterChange({ vramMaxGiB: null }),
+      });
+    }
+
+    if (f.pureVramOnly) {
+      chips.push({
+        id: "vram:pure",
+        key: "Memory",
+        label: "Pure VRAM only",
+        remove: () => handleFilterChange({ pureVramOnly: false }),
+      });
+    }
+
+    if (f.recentDays !== null) {
+      chips.push({
+        id: `recent:${f.recentDays}`,
+        key: "Added",
+        label: `Last ${f.recentDays}d`,
+        remove: () => handleFilterChange({ recentDays: null }),
+      });
+    }
+
     for (const lin of f.lineage) {
       chips.push({
         id: `lineage:${lin}`,
@@ -1092,10 +1174,13 @@
     selectedRigId={viewState.rig ?? null}
     selectedHardware={viewState.filters.hardware[0] ?? null}
     selectedTp={viewState.filters.tp[0] ?? null}
+    vramMaxGiB={viewState.filters.vramMaxGiB}
+    pureVramOnly={viewState.filters.pureVramOnly}
     selectedTask={guidedTask}
     selectedReleaseId={viewState.filters.release[0] ?? null}
     {comparedIds}
     {compareLimitReached}
+    basePath={normalizedBasePath}
     onUpdateSelection={handleGuidedSelection}
     onSelectCore={(c) => (selectedCore = c)}
     onToggleCompare={handleToggleCompare}
@@ -1176,6 +1261,24 @@
               <span class="preset-pill-count">{preset.count}</span>
             </button>
           {/each}
+
+          {#if facetCounts.recent7d > 0 || viewState.filters.recentDays !== null}
+            {@const recentActive = viewState.filters.recentDays === RECENT_DAYS}
+            <span class="presets-bar-divider" aria-hidden="true"></span>
+            <button
+              type="button"
+              class={["preset-pill", recentActive && "is-active"]}
+              aria-pressed={recentActive}
+              title="Show cores added in the last 7 days"
+              onclick={() =>
+                handleFilterChange({
+                  recentDays: recentActive ? null : RECENT_DAYS,
+                })}
+            >
+              <span>New ({RECENT_DAYS}d)</span>
+              <span class="preset-pill-count">{facetCounts.recent7d}</span>
+            </button>
+          {/if}
 
           {#if savedViews.length > 0}
             <span class="presets-bar-divider" aria-hidden="true"></span>
@@ -1489,6 +1592,7 @@
                 {#each group.cores as core (core.id)}
                   <CoreCard
                     {core}
+                    basePath={normalizedBasePath}
                     onSelect={(c) => (selectedCore = c)}
                     compared={comparedIds.has(core.id)}
                     compareDisabled={compareLimitReached}
@@ -1505,6 +1609,7 @@
           {#each pagedCores as core (core.id)}
             <CoreCard
               {core}
+              basePath={normalizedBasePath}
               onSelect={(c) => (selectedCore = c)}
               compared={comparedIds.has(core.id)}
               compareDisabled={compareLimitReached}
@@ -1526,6 +1631,7 @@
     {:else}
       <CoreTable
         cores={pagedCores}
+        basePath={normalizedBasePath}
         onSelect={(c) => (selectedCore = c)}
         {comparedIds}
         {compareLimitReached}

@@ -11,7 +11,7 @@ import {
   type SortMode,
 } from "./filter.js";
 import { fetchHfCoreManifest, fetchHfTreeRefStats } from "./flare-manifest.js";
-import { buildFlareDownloadCommand } from "./format.js";
+import { buildFlareDownloadCommand, buildFlareRunCommand } from "./format.js";
 import { fetchHuggingFaceCoreHints, matchReleaseByBaseModels } from "./hf-hints.js";
 import {
   buildPrefilledIssueUrl,
@@ -39,7 +39,7 @@ import {
 } from "./vocab.js";
 
 export const MCP_SERVER_NAME = "hyperflare-core-catalogue";
-export const MCP_SERVER_VERSION = "10.3.0";
+export const MCP_SERVER_VERSION = "11.0.0";
 export const DEFAULT_GITHUB_REPO = "kyonjova/hyperflare-core-catalogue";
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"] as const;
 
@@ -142,6 +142,23 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
         bpwMin: { type: "number", exclusiveMinimum: 0 },
         bpwMax: { type: "number", exclusiveMinimum: 0 },
         includeUnlistedBpw: { type: "boolean", default: true },
+        vramMaxGiB: {
+          type: "number",
+          exclusiveMinimum: 0,
+          maximum: 1024,
+          description: "Maximum per-GPU VRAM budget in GiB (e.g. 32 for RTX 5090, 96 for RTX PRO 6000).",
+        },
+        pureVramOnly: {
+          type: "boolean",
+          default: false,
+          description: "When true, exclude host-RAM offload (-pool) cores.",
+        },
+        recentDays: {
+          type: "integer",
+          minimum: 1,
+          maximum: 365,
+          description: "Only return cores added within the last N days (e.g. 7).",
+        },
         sort: {
           type: "string",
           enum: ["newest", "updated", "downloads", "likes", "name"],
@@ -379,10 +396,14 @@ function resolveCaseInsensitiveValues(
 
 function summarizeCore(core: NormalizedCore) {
   let downloadCommand: string | null = null;
+  let runCommand: string | null = null;
   try {
     downloadCommand = buildFlareDownloadCommand(core);
+    const defaultDep = core.hub?.deployments?.[0]?.id;
+    runCommand = buildFlareRunCommand(core, defaultDep ? { deployment: defaultDep } : {});
   } catch {
     downloadCommand = null;
+    runCommand = null;
   }
   return {
     id: core.id,
@@ -426,6 +447,7 @@ function summarizeCore(core: NormalizedCore) {
       : {}),
     added: core.added,
     downloadCommand,
+    runCommand,
     notes: core.notes,
   };
 }
@@ -633,6 +655,43 @@ async function handleToolCall(
         filters.includeUnlistedBpw = args.includeUnlistedBpw;
       }
 
+      if (args.vramMaxGiB !== undefined) {
+        if (
+          typeof args.vramMaxGiB !== "number" ||
+          !Number.isFinite(args.vramMaxGiB) ||
+          args.vramMaxGiB <= 0 ||
+          args.vramMaxGiB > 1024
+        ) {
+          return makeTextResult(
+            { error: "`vramMaxGiB` must be a number between 0 (exclusive) and 1024" },
+            true,
+          );
+        }
+        filters.vramMaxGiB = args.vramMaxGiB;
+      }
+
+      if (args.pureVramOnly !== undefined) {
+        if (typeof args.pureVramOnly !== "boolean") {
+          return makeTextResult({ error: "`pureVramOnly` must be a boolean" }, true);
+        }
+        filters.pureVramOnly = args.pureVramOnly;
+      }
+
+      if (args.recentDays !== undefined) {
+        if (
+          typeof args.recentDays !== "number" ||
+          !Number.isSafeInteger(args.recentDays) ||
+          args.recentDays < 1 ||
+          args.recentDays > 365
+        ) {
+          return makeTextResult(
+            { error: "`recentDays` must be an integer between 1 and 365" },
+            true,
+          );
+        }
+        filters.recentDays = args.recentDays;
+      }
+
       let sort: SortMode = "newest";
       if (args.sort !== undefined) {
         if (typeof args.sort !== "string" || !VALID_SORT_MODES.has(args.sort.trim().toLowerCase())) {
@@ -654,7 +713,7 @@ async function handleToolCall(
         limit = args.limit;
       }
 
-      const matched = sortCores(filterCores(catalogue.cores, filters), sort);
+      const matched = sortCores(filterCores(catalogue.cores, filters, todayIso), sort);
       const sliced = matched.slice(0, limit).map(summarizeCore);
 
       return makeTextResult({
