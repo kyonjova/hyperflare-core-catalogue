@@ -17,6 +17,7 @@ interface Props {
 }
 
 const REPO_URL = "https://github.com/kyonjova/hyperflare-core-catalogue";
+const CHANGELOG_URL = `${REPO_URL}/blob/main/CHANGELOG.md`;
 const HYPERFLARE_REPOS = [
   {
     name: "Hyperflare-Inference",
@@ -113,32 +114,41 @@ const faviconSvg =
     <div class="site-shell">
       <header class="site-header">
         <div class="site-header-inner">
-          <a class="brand" href={normalizedBase}>
-            <span class="brand-mark" aria-hidden="true">
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                focusable="false"
-              >
-                <path
-                  d="M12 2.5L14.3 9.7L21.5 12L14.3 14.3L12 21.5L9.7 14.3L2.5 12L9.7 9.7L12 2.5Z"
-                  fill="currentColor"
-                />
-                <circle cx="18.5" cy="5.5" r="1.2" fill="currentColor" opacity="0.7" />
-              </svg>
-            </span>
-            <span class="brand-text">
-              <span class="brand-title-row">
+          <div class="brand">
+            <a class="brand-home" href={normalizedBase}>
+              <span class="brand-mark" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  focusable="false"
+                >
+                  <path
+                    d="M12 2.5L14.3 9.7L21.5 12L14.3 14.3L12 21.5L9.7 14.3L2.5 12L9.7 9.7L12 2.5Z"
+                    fill="currentColor"
+                  />
+                  <circle cx="18.5" cy="5.5" r="1.2" fill="currentColor" opacity="0.7" />
+                </svg>
+              </span>
+              <span class="brand-text">
                 <span class="brand-title">Hyperflare Core Catalogue</span>
-                <span class="brand-version">{displayVersion}</span>
+                <span class="brand-subtitle">
+                  LLM, Diffusion, OCR, TTS Cores
+                </span>
               </span>
-              <span class="brand-subtitle">
-                LLM, Diffusion, OCR, TTS Cores
-              </span>
-            </span>
-          </a>
+            </a>
+            <a
+              class="brand-version"
+              href={CHANGELOG_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={`View changelog (${displayVersion})`}
+              aria-label={`Version ${displayVersion} — view changelog`}
+            >
+              {displayVersion}
+            </a>
+          </div>
 
           <nav class="header-nav" aria-label="Primary navigation">
             <a class="header-link" href={`${normalizedBase}about/`}>

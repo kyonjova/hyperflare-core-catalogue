@@ -7,6 +7,10 @@ base_model: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 variants:
   warmind-duo:
     name: Warmind Duo 1214
+  apsis:
+    name: Apsis 1214
+  cobalt:
+    name: Cobalt 1214
 
 cores:
   - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/blob/gb10/README.md
@@ -30,6 +34,17 @@ cores:
       method: mxfp4
       details: MXFP4 routed experts with losslessly compressed inline CSF expert scales
     techniques: [csf]
+    metrics:
+      decode_c1_tps: 453.8
+      decode_peak_tps: 4294.1
+      decode_peak_concurrency: 64
+      prefill_tps: 88000
+      kld: 0.01485
+      kld_origin: measured
+      context_tokens: 1048576
+      kv_cache_tokens: 23080000
+      source: publisher
+      notes: "4x RTX PRO 6000 (gb202-tp4): 453.8 C=1, 4,294.1 C=64, 88.0K prefill, 23.08M KV, OOD15 KL 0.01485. 3x GPU (gb202-tp3 DCP=3): 391.3 C=1, 2,386.0 C=32, 66.6K 128K prefill, 5.59M KV, OOD15 KL 0.01342."
     notes: Unified TP3/TP4 v3 package for 3x or 4x RTX PRO 6000 Blackwell 96 GB; text + vision, 1M context.
 
   - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE/tree/gb300
@@ -45,6 +60,15 @@ cores:
           method: mxfp8
       details: Tiled MXFP4 routed experts with inline 1-bit CSF scales and shared MXFP8 lm_head and draft_head
     techniques: [csf]
+    metrics:
+      decode_c1_tps: 486
+      decode_peak_tps: 3620
+      decode_peak_concurrency: 32
+      prefill_tps: 94200
+      context_tokens: 1048576
+      kv_cache_tokens: 5340000
+      source: publisher
+      notes: "1x NVIDIA GB300 (SM103): 486 C=1, 3,620 C=32, 94.2K prefill, 5.34M KV."
     notes: Single-GPU GB300 (SM103) core with persistent 8-SM expert mover over NVLink-C2C; text + vision, 1M context, adaptive MTP-7.
 
   - url: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-FLARE
@@ -155,6 +179,17 @@ cores:
         - scope: embeddings
           method: fp8
       details: 3.05 bpw EXL3-SC routed experts with native FP8 attention, shared experts, vision, and SSD Engrams, native MXFP4 MTP-0..2 draft heads, and native FP4 KV cache
+    metrics:
+      decode_c1_tps: 42.1
+      decode_peak_tps: 131.6
+      decode_peak_concurrency: 8
+      prefill_tps: 3969
+      kld: 0.0406
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 3655424
+      source: publisher
+      notes: "2x DGX Spark GB10 TP2 (flare v0.7.5, C=8 autotuned, DSpark MTP-7, SSD Engrams): 42.1 C=1, 131.6 C=8, 3,969 128K prefill, 3.66M native FP4 KV; 0.0406 KLD reported on upstream superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3."
     notes: Built from superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3 for 2x DGX Spark; C=8 autotuned, DSpark MTP-7, 1M context.
 
   - url: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-WARMIND-DUO-FLARE-GB10
@@ -490,3 +525,88 @@ cores:
       source: publisher
       notes: "2x RTX PRO 6000 Server 600W (gb202-tp2 DCP=2): 136.4 coding / 111.4 2K random C=1, 120.4 common-span (154.9 sum) C=4, 12,913 8K prefill, 5.56M KV, 0.0506 macro KL (92.0% T1)."
     notes: Research preview 2x 96 GB SM120 TP2/DCP2 VLC-E8 (2.42 bpw) core (@gb202, ~370 GiB); vision, MTP-7 + MTP-0.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-BVT33-PAIR8K-2.60bpw-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-25
+    quant:
+      method: bvt
+      bpw: 2.6
+      details: 2.600 bpw BVT v3.3 PAIR8K (single-plane E4M3xE4M3 Pure-CuTeDSL SM120) distilled with full-weight 543.6B On-Policy T=1.0 QAD v2.2 (268.44M tokens)
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 269.8
+      decode_peak_tps: 1428.5
+      decode_peak_concurrency: 16
+      prefill_tps: 31900
+      kld: 0.02582
+      kld_origin: measured
+      context_tokens: 1048576
+      kv_cache_tokens: 4310784
+      source: publisher
+      notes: "2x RTX PRO 6000 (flare v0.7.8): gb202-tp2-dcp2 269.8 C=1 (403.9-408.1 coding) / 1,428.5 C=16 / 31.9K prefill / 4.31M KV / OOD15 KL 0.02582; gb202-tp2 265.4 C=1 / 1,472.3 C=16 / 32.0K prefill / 2.13M KV."
+    notes: "Unified LCM=2 2-deployment BVT v3.3 PAIR8K core (@gb202, 372.64 GiB: gb202-tp2-dcp2 + gb202-tp2); pure-VRAM 2x 96 GB SM120, vision, 1M context (flare >= v0.7.7 for DCP=2)."
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.50bpw-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1, 2]
+    added: 2026-12-25
+    quant:
+      method: trellismx
+      bpw: 2.5
+      details: 2.500 bpw nominal / 2.5542 bpw effective v8 On-Policy T=1.0 QAD 4-rate {k2, p25, k3, k4} Hybrid TrellisMX with lossless inline CSF scales, all 384 routed experts/layer, and full multimodal Vision
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 251.1
+      decode_peak_tps: 992.0
+      decode_peak_concurrency: 16
+      prefill_tps: 31000
+      kld: 0.03321
+      kld_origin: measured
+      context_tokens: 1048576
+      kv_cache_tokens: 6844672
+      source: publisher
+      notes: "2x RTX PRO 6000 (flare v0.7.8): gb202-tp2-dcp2 251.1 C=1 / 992.0 C=16 / 31.0K prefill / 6.84M resident KV / OOD15 KL 0.03321; gb202-tp2 251.8 C=1 / 1,011.1 C=16 / 3.55M KV / KL 0.03154; gb202-tp1-pool (1x 96 GB) 90.5 C=1 / 223.2 C=16 / 10.38M KV."
+    notes: "Unified LCM=2 3-deployment v8 QAD core (@gb202, 380.74 GiB: gb202-tp2-dcp2, gb202-tp2, gb202-tp1-pool); 1x or 2x 96 GB SM120, vision, 1M context (flare >= v0.7.7 for DCP=2)."
+
+  - url: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE/tree/gb10
+    hardware: gb10
+    variant: apsis
+    tp: [3, 4]
+    added: 2026-12-25
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: MXFP4 base weights with 1-bit CSF routed-expert scales (w4a8_resident_repack), NVFP4 draft head, FP8 Markov head, and BF16 MLA; embeds Cobalt v2.1 steering + cache-invariant Atlas Guardrails v1
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 80.9
+      decode_peak_tps: 583.1
+      decode_peak_concurrency: 32
+      prefill_tps: 14773
+      context_tokens: 1048576
+      source: publisher
+      notes: "4x DGX Spark TP4 (24GiB hybrid Engram, switchless ring): RigMark 80.9 C=1 (105.97 code / 65.79 prose), 14,773 131K cold prefill; Astrolabe 113.3 C=1 / 583.1 C=32 coding, 11,942 32K prefill; ~29.7M KV at 2GiB disk Engram. 3x Spark TP3 (1GiB disk): RigMark 61.4 C=1, 11,186 65K prefill."
+    notes: Unified LCM=12 TP3/TP4 universal RoCEv2 core (@gb10, 481.17 GiB) with per-request Cobalt v2.1 steering and cache-invariant Atlas Guardrails v1; text + vision, --prompt-logprobs, 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-Cobalt-FLARE
+    hardware: gb10
+    variant: cobalt
+    tp: [4]
+    added: 2026-12-25
+    quant:
+      method: mxfp4
+      details: Stock DeepSeek-V4.1-Flash-1214 MXFP4 weights with fused Cobalt v2.1 runtime steering sidecar (steering_scale 0.0 = bit-exact stock, 1.0 = Cobalt)
+    metrics:
+      decode_c1_tps: 92.6
+      decode_peak_tps: 899.8
+      decode_peak_concurrency: 32
+      prefill_tps: 13363
+      context_tokens: 1048576
+      kv_cache_tokens: 5870000
+      source: publisher
+      notes: "4x DGX Spark GB10 TP4 (25GiB hybrid Engram, -6GiB reserve, Cobalt scale=1.0): 92.6 deep-context / 116.6-125.4 coding C=1, 899.8 C=32 coding (914.2 stock), 13,363 128K cold prefill (14,180 stock), 5.87M KV."
+    notes: 4x DGX Spark GB10 TP4 core with fused Cobalt v2.1 per-request steering sidecar (sidecar/cobalt-ds41-1214.safetensors); text + vision, C=32, MTP-7, 1M context.

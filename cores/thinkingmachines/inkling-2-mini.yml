@@ -193,15 +193,15 @@ cores:
           method: int4
         - scope: embeddings
           method: int4
-      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, Q4_0 attention/vision/DSpark MTP, K4V8 paged KV, and Q4_0 GPU embedding cache over NVMe-offloaded embeddings
+      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, b4b_10_u8s / Q4_0 attention, vision & DSpark MTP, K4V4 paged KV, and NVMe-offloaded embeddings
     techniques: [qad]
     metrics:
-      decode_c1_tps: 46.3
-      prefill_tps: 795
-      kv_cache_tokens: 43000
+      decode_c1_tps: 49.3
+      prefill_tps: 783
+      kv_cache_tokens: 58200
       source: publisher
-      notes: "Jetson Orin Nano Super 8 GB (MAXN_SUPER, D=3): 46.3 tok/s warm C=1, 753/795/761 tok/s 2K/8K/16K cold prefill, 24.2K-43.0K KV (up to 53.0K w/ --memory-limit 0.95)."
-    notes: SM87 / Jetson Orin Nano 8 GB default Vision + Text looped MoE core (@ga10b, ~6.4 GiB); requires local NVMe for offloaded embeddings.
+      notes: "Jetson Orin Nano Super 8 GB (MAXN_SUPER, D=3, 6.07 GiB VRAM): 49.3 tok/s warm C=1, 783/773/671 tok/s 2K/8K/16K cold prefill, 58.2K stock KV (up to 91.1K w/ --memory-limit 0.95 + #1272 heap trimming)."
+    notes: SM87 / Jetson Orin Nano 8 GB default Vision + Text looped MoE core (@ga10b, ~6.2 GiB); requires local NVMe for offloaded embeddings.
 
   - url: https://huggingface.co/FujitsuPolycom/Inkling-2-Mini-Jetson-Flare/tree/c2
     hardware: ga10b
@@ -217,16 +217,16 @@ cores:
           method: int4
         - scope: embeddings
           method: int4
-      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, Q4_0 attention/vision/DSpark MTP, K4V8 paged KV, and Q4_0 GPU embedding cache over NVMe-offloaded embeddings
+      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, b4b_10_u8s / Q4_0 attention, vision & DSpark MTP, K4V4 paged KV, and NVMe-offloaded embeddings
     techniques: [qad]
     metrics:
-      decode_c1_tps: 46.8
-      decode_peak_tps: 67.7
+      decode_c1_tps: 55.9
+      decode_peak_tps: 63.3
       decode_peak_concurrency: 2
-      prefill_tps: 794
-      kv_cache_tokens: 29400
+      prefill_tps: 783
+      kv_cache_tokens: 51300
       source: publisher
-      notes: "Jetson Orin Nano Super 8 GB (C=2 Vision): 46.8 C=1 / 67.7 C=2 aggregate, 765/794/765 tok/s 2K/8K/16K prefill, 27.1K-29.4K KV (up to 37.1K w/ 0.95)."
+      notes: "Jetson Orin Nano Super 8 GB (C=2 Vision, 6.08 GiB VRAM): 55.9 C=1 / 63.3 C=2 aggregate, 783/773/671 tok/s 2K/8K/16K prefill, 51.3K stock KV (up to 80.0K w/ --memory-limit 0.95 + #1272)."
     notes: SM87 / Jetson Orin Nano 8 GB concurrent C=2 Vision + Text build (@c2); shares weights via Xet deduplication.
 
   - url: https://huggingface.co/FujitsuPolycom/Inkling-2-Mini-Jetson-Flare/tree/text-only
@@ -241,14 +241,14 @@ cores:
           method: int4
         - scope: embeddings
           method: int4
-      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, Q4_0 attention/DSpark MTP (text-only, vision omitted), K4V8 paged KV, and NVMe-offloaded embeddings
+      details: block_ptq1_0 + FWHT-128 ternary QAD MoE experts, b4b_10_u8s / Q4_0 attention & DSpark MTP (text-only, vision omitted), K4V4 paged KV, and NVMe-offloaded embeddings
     techniques: [qad]
     metrics:
-      decode_c1_tps: 44.8
-      prefill_tps: 793
-      kv_cache_tokens: 64100
+      decode_c1_tps: 63.6
+      prefill_tps: 783
+      kv_cache_tokens: 85000
       source: publisher
-      notes: "Jetson Orin Nano Super 8 GB (text-only, D=5): 44.8 tok/s warm C=1, 767/793/762 tok/s 2K/8K/16K prefill, 44.2K-64.1K KV (up to 66.9K w/ 0.95)."
+      notes: "Jetson Orin Nano Super 8 GB (text-only, D=5, 5.88 GiB VRAM): 63.6 tok/s warm C=1, 783/773/671 tok/s 2K/8K/16K prefill, 85.0K stock KV (up to 116.5K w/ --memory-limit 0.95 + #1272)."
     notes: SM87 / Jetson Orin Nano 8 GB long-context text-only build (@text-only); vision omitted for expanded KV headroom.
 
   - url: https://huggingface.co/local-inference-lab/Inkling-2-Mini-Jetson-Nano-Flare/tree/ga10b
