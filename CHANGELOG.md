@@ -2,6 +2,20 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [10.3.0] — 2026-12-25
+
+### Added
+- **Clickable changelog link in site header (`src/layouts/BaseLayout.astro`, `src/styles/theme.css`)**:
+  - Turned the header version tag (`v10.3`) into an accessible, non-nested external link pointing directly to `CHANGELOG.md` on GitHub (`target="_blank" rel="noopener noreferrer"`).
+- **Trusted-publisher catalogue refresh (+5 newly published cores across 2 releases)**:
+  - `cores/deepseek/deepseek-v4-1-flash-1214.yml`: Added `apsis` (`Apsis 1214`) and `cobalt` (`Cobalt 1214`) variants plus 4 new cores — `local-inference-lab/DeepSeek-V4.1-Flash-1214-BVT33-PAIR8K-2.60bpw-FLARE` (`@gb202`, TP2, BVT v3.3 QAD), `local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.50bpw-FLARE` (`@gb202`, TP1/TP2, v8 QAD TrellisMX + CSF), `kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE` (`@gb10`, TP3/TP4, Cobalt v2.1 + Atlas Guardrails), and `JMNI-Labs/DeepSeek-V4.1-Flash-1214-Cobalt-FLARE` (`@main`, GB10 TP4, Cobalt v2.1 sidecar).
+  - `cores/mistral/nemochonk-flash-422b-a24b-preview.yml`: Added `jcartu/WARMIND-NemoChonk-Flash-422B-BVT3-DUO-TP2-FLARE-gb202` (`@gb202`, TP2, BVT v3.1 + WARMIND DUO).
+
+### Changed
+- **Refreshed verified publisher benchmarks on recently updated cores**:
+  - `cores/deepseek/deepseek-v4-1-flash-1214.yml`: Populated verified publisher metrics on `local-inference-lab/DeepSeek-V4.1-Flash-1214-FLARE` (`@gb202` & `@gb300`) and `superbolt-labs/DeepSeek-V4.1-Flash-1214-EXL3-Flare-2xGB10` (with `kld_origin: upstream`).
+  - `cores/thinkingmachines/inkling-2-mini.yml`: Updated `FujitsuPolycom/Inkling-2-Mini-Jetson-Flare` (`@ga10b`, `@c2`, `@text-only`) to the `K4V4` + `b4b_10_u8s` rebuild benchmarks and expanded KV capacities.
+
 ## [10.2.0] — 2026-12-23
 
 ### Added

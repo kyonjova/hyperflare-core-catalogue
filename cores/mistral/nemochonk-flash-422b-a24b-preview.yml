@@ -282,3 +282,28 @@ cores:
           method: mxfp4
       details: 2.55 bpw mixed-precision VLC-E8 routed MoE with lossless BF16 non-MoE spine, native MXFP4 MTP-5, and full Pixtral vision
     notes: Research preview 2x DGX Spark GB10 RoCE TP2/DCP2 VLC-E8 (2.55 bpw) core (@gb10); Pixtral vision, MTP-5.
+
+  - url: https://huggingface.co/jcartu/WARMIND-NemoChonk-Flash-422B-BVT3-DUO-TP2-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-nemochonk-flash-422b-duo
+    tp: [2]
+    added: 2026-12-25
+    quant:
+      method: bvt
+      bpw: 2.5
+      components:
+        - scope: mtp_head
+          method: nvfp4
+        - scope: other
+          method: mxfp8
+      details: Eidonix BVT v3.1 (2.501 eff bpw, zero QAD) routed MoE weights with MXFP8 GDP (other component), NVFP4 MTP-5 draft head, Pixtral vision, PDL barrier fix, and WARMIND DUO steering + opt-in precision guardrails
+    metrics:
+      decode_c1_tps: 199.3
+      decode_peak_tps: 1334.1
+      decode_peak_concurrency: 24
+      prefill_tps: 9929
+      context_tokens: 1048576
+      kv_cache_tokens: 2818048
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 pure VRAM 81.27 GiB/GPU, flare v0.7.10, lil-bench): 199.3 stock / 185.1 WARMIND C=1 @ 0K, 1,333.0 C=16 / 1,334.1 C=24 sustained, 9,929 32K / 9,821 128K prefill, 2.82M pure-VRAM KV, GPQA Diamond 90.91% (180/198)."
+    notes: Pure-VRAM 2x 96 GB SM120 core pairing Eidonix BVT v3.1 (2.50 bpw) with WARMIND DUO per-request steering & opt-in guardrails; C=24, MTP-5, Pixtral vision, 1M context.

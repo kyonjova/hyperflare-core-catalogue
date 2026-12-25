@@ -9,7 +9,7 @@
       "tiers": [
         {
           "tier": "good",
-          "label": "Good · Pure VRAM, Lowest Quality Loss",
+          "label": "Good · Pure VRAM, 19M KV Headroom",
           "core_id": "huggingface:eidonix/deepseek-v4.1-flash-1214-bvt3-2.42bpw-tp2-flare:gb202:",
           "summary": "Pure-VRAM 2×96 GB build with zero RAM offload, 0.0389 KLD, and 19M KV headroom."
         },
