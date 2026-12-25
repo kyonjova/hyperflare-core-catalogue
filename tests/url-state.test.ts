@@ -46,6 +46,9 @@ describe("url-state", () => {
         bpwMin: 2.25,
         bpwMax: 4.5,
         includeUnlistedBpw: false,
+        vramMaxGiB: 96,
+        pureVramOnly: true,
+        recentDays: 7,
         lineage: ["base", "derivative"],
         variant: ["warmind-duo"],
         host: ["huggingface"],
@@ -298,6 +301,26 @@ describe("url-state", () => {
       compare: ["id1", "id2", "id1", "id3", "id4", "id5"],
     });
     expect(serialized).toBe("?compare=id1,id2,id3,id4");
+  });
+
+  it("round-trips vramMax, pureVram, and recent filters and rejects out-of-range values", () => {
+    const state: CatalogueViewState = {
+      ...DEFAULT_VIEW_STATE,
+      filters: {
+        ...DEFAULT_FILTER_STATE,
+        vramMaxGiB: 32,
+        pureVramOnly: true,
+        recentDays: 7,
+      },
+    };
+    const serialized = serializeUrlState(state);
+    expect(serialized).toBe("?vramMax=32&pureVram=1&recent=7");
+    expect(parseUrlState(serialized)).toEqual(state);
+
+    const invalid = parseUrlState("?vramMax=9999&pureVram=0&recent=500");
+    expect(invalid.filters.vramMaxGiB).toBeNull();
+    expect(invalid.filters.pureVramOnly).toBe(false);
+    expect(invalid.filters.recentDays).toBeNull();
   });
 
   it("swaps inverted bpwMin and bpwMax in parseUrlState", () => {

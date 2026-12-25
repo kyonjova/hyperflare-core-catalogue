@@ -201,6 +201,12 @@ export function parseUrlState(search: string): CatalogueViewState {
     [bpwMin, bpwMax] = [bpwMax, bpwMin];
   }
   const includeUnlistedBpw = parseIncludeUnlistedBpw(params.get("unlistedBpw"));
+  const rawVramMax = parsePositiveNumber(params.get("vramMax"));
+  const vramMaxGiB = rawVramMax !== null && rawVramMax <= 1024 ? rawVramMax : null;
+  const rawPureVram = params.get("pureVram");
+  const pureVramOnly = rawPureVram === "1" || rawPureVram === "true";
+  const rawRecent = parsePositiveInt(params.get("recent"));
+  const recentDays = rawRecent !== null && rawRecent <= 365 ? rawRecent : null;
   const lineage = readEnumList<LineageFilter>(params, "lineage", VALID_LINEAGE);
   const variant = readRawList(params, "variant");
   const host = dedupe(
@@ -261,6 +267,9 @@ export function parseUrlState(search: string): CatalogueViewState {
       bpwMin,
       bpwMax,
       includeUnlistedBpw,
+      vramMaxGiB,
+      pureVramOnly,
+      recentDays,
       lineage,
       variant,
       host,
@@ -363,6 +372,25 @@ export function serializeUrlState(state: CatalogueViewState): string {
   }
   if (!filters.includeUnlistedBpw) {
     params.set("unlistedBpw", "0");
+  }
+  if (
+    filters.vramMaxGiB !== null &&
+    Number.isFinite(filters.vramMaxGiB) &&
+    filters.vramMaxGiB > 0 &&
+    filters.vramMaxGiB <= 1024
+  ) {
+    params.set("vramMax", String(filters.vramMaxGiB));
+  }
+  if (filters.pureVramOnly) {
+    params.set("pureVram", "1");
+  }
+  if (
+    filters.recentDays !== null &&
+    Number.isSafeInteger(filters.recentDays) &&
+    filters.recentDays > 0 &&
+    filters.recentDays <= 365
+  ) {
+    params.set("recent", String(filters.recentDays));
   }
 
   setListParam(

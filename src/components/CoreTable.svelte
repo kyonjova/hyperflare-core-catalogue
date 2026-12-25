@@ -10,6 +10,7 @@
     formatTps,
     getAlertHealth,
   } from "../lib/format.js";
+  import { buildPublisherPageUrl } from "../lib/publishers.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import { PRECISION_LABELS, TECHNIQUE_LABELS } from "../lib/vocab.js";
 
@@ -19,6 +20,7 @@
     comparedIds?: ReadonlySet<string>;
     compareLimitReached?: boolean;
     onToggleCompare?: (core: NormalizedCore) => void;
+    basePath?: string;
   }
 
   let {
@@ -27,6 +29,7 @@
     comparedIds,
     compareLimitReached = false,
     onToggleCompare,
+    basePath = "/",
   }: Props = $props();
 
   let copiedId = $state<string | null>(null);
@@ -199,7 +202,14 @@
             </div>
           </td>
           <td>
-            <div class="table-repo-cell" title={core.repoFullName}>{core.repoFullName}</div>
+            <div class="table-repo-cell" title={core.repoFullName}>
+              <a
+                class="inline-publisher-link"
+                href={buildPublisherPageUrl(basePath, core.publisher)}
+                onclick={(e) => e.stopPropagation()}
+                title={`View all cores by ${core.publisher}`}
+              >{core.publisher}</a>/{core.repo}
+            </div>
           </td>
           <td>
             <span

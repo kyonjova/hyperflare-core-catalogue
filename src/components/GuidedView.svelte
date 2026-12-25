@@ -6,6 +6,7 @@
     formatBpw,
     formatHostShortLabel,
   } from "../lib/format.js";
+  import { buildPublisherPageUrl } from "../lib/publishers.js";
   import {
     computeAutoTradeoffPicks,
     filterCoresForGuided,
@@ -35,14 +36,18 @@
     selectedRigId?: string | null;
     selectedHardware: HardwareId | null;
     selectedTp: number | null;
+    vramMaxGiB?: number | null;
+    pureVramOnly?: boolean;
     selectedTask: GuidedTaskId;
     selectedReleaseId: string | null;
     comparedIds: ReadonlySet<string>;
     compareLimitReached: boolean;
+    basePath?: string;
     onUpdateSelection: (patch: {
       rig?: string | null;
       hardware?: HardwareId | null;
       tp?: number | null;
+      pureVramOnly?: boolean;
       task?: GuidedTaskId;
       releaseId?: string | null;
       resetAll?: boolean;
@@ -58,10 +63,13 @@
     selectedRigId = null,
     selectedHardware,
     selectedTp,
+    vramMaxGiB = null,
+    pureVramOnly = false,
     selectedTask,
     selectedReleaseId,
     comparedIds,
     compareLimitReached,
+    basePath = "/",
     onUpdateSelection,
     onSelectCore,
     onToggleCompare,
@@ -90,6 +98,10 @@
       // When multiple presets share (hardware, tp) (e.g., 1x RTX 5090 32GB vs 1x PRO 6000 96GB)
       // and no explicit rig ID was specified, prefer the highest-VRAM preset so 96 GB builds aren't hidden.
       if (matches.length > 1) {
+        if (vramMaxGiB !== null) {
+          const exactVram = matches.find((r) => r.vramLimitGiB === vramMaxGiB);
+          if (exactVram) return exactVram;
+        }
         return [...matches].sort(
           (a, b) => (b.vramLimitGiB ?? Infinity) - (a.vramLimitGiB ?? Infinity),
         )[0]!;
@@ -110,6 +122,7 @@
       hardware: selectedHardware,
       tp: selectedTp,
       vramLimitGiB,
+      pureVramOnly,
       task: selectedTask,
       releaseId: selectedReleaseId,
     }),
@@ -121,6 +134,7 @@
       hardware: selectedHardware,
       tp: selectedTp,
       vramLimitGiB,
+      pureVramOnly,
       task: selectedTask,
       releaseId: null,
     });
@@ -143,6 +157,7 @@
       hardware: selectedHardware,
       tp: selectedTp,
       vramLimitGiB,
+      pureVramOnly,
       task: selectedTask,
       releaseId: selectedReleaseId,
     }),
@@ -311,6 +326,19 @@
           </select>
         </label>
       {/if}
+
+      <label
+        class="pareto-mini-check"
+        title="Hide cores that offload routed experts or KV cache to host RAM (-pool)"
+      >
+        <input
+          type="checkbox"
+          class="filter-checkbox"
+          checked={pureVramOnly}
+          onchange={(e) => onUpdateSelection({ pureVramOnly: e.currentTarget.checked })}
+        />
+        <span>Pure VRAM only</span>
+      </label>
     </div>
   </section>
 
@@ -363,6 +391,11 @@
                 <span class="guided-section-sub">
                   · {group.tiers[0]?.core.releaseName ?? group.pick.release_id}
                 </span>
+              {:else if selectedTask === "all"}
+                {@const taskLabel = GUIDED_TASKS.find((t) => t.id === group.pick.use_case)?.label}
+                {#if taskLabel}
+                  <span class="guided-section-sub">· {taskLabel}</span>
+                {/if}
               {/if}
             </h3>
             <span class="guided-section-note">Maintainer-reviewed picks</span>
@@ -407,7 +440,12 @@
                       <span title={TECHNIQUE_HINTS[tech]}>{TECHNIQUE_LABELS[tech]}</span>
                     {/each}
                     <span aria-hidden="true">·</span>
-                    <span class="mono">{item.core.publisher}</span>
+                    <a
+                      class="mono inline-publisher-link"
+                      href={buildPublisherPageUrl(basePath, item.core.publisher)}
+                    >
+                      {item.core.publisher}
+                    </a>
                   </div>
                 </div>
 
@@ -508,7 +546,12 @@
                     <span title={TECHNIQUE_HINTS[tech]}>{TECHNIQUE_LABELS[tech]}</span>
                   {/each}
                   <span aria-hidden="true">·</span>
-                  <span class="mono">{c.publisher}</span>
+                  <a
+                    class="mono inline-publisher-link"
+                    href={buildPublisherPageUrl(basePath, c.publisher)}
+                  >
+                    {c.publisher}
+                  </a>
                 </div>
               </div>
 

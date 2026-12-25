@@ -2,6 +2,24 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [11.0.0] — 2026-12-25
+
+### Added
+- **VRAM Fit & "Pure VRAM Only" filtering (`src/lib/filter.ts`, `src/lib/url-state.ts`, `FilterSidebar.svelte`, `GuidedView.svelte`, `src/lib/mcp.ts`)**:
+  - Added per-GPU VRAM ceiling pills (`≤ 8 GB`, `≤ 24 GB`, `≤ 32 GB`, `≤ 96 GB`, `≤ 128 GB`) and a **Pure VRAM only** toggle (hiding host-RAM `-pool` offload cores using authoritative `flare.manifest` `hasDevicePool` metadata with conservative fallback) across Explorer, Guided Mode, shareable URLs (`?vramMax=32&pureVram=1`), and the MCP `search_cores` tool.
+  - Jumping from Guided Mode into Explorer now preserves the selected rig's VRAM limit and Pure VRAM preference.
+- **Expanded curated rig picks (`data/recommendations.json`)**:
+  - Expanded Git-reviewed Good / Better / Best tiers from 3 starter picks to 16 curated picks covering `1× RTX 5090 (32 GB)`, `1× / 2× / 4× RTX PRO 6000 (96 GB)`, `1× / 2× / 4× DGX Spark (GB10)`, `1× GB300 (SM103)`, and `Jetson Orin Nano 8 GB (GA10B)` across Chat & Coding, OCR, Image Generation, and Speech / TTS.
+- **Safe `flare run` command builder (`src/lib/format.ts`, `DetailDrawer.svelte`, `src/lib/mcp.ts`)**:
+  - Added strictly allowlisted `buildFlareRunCommand()` sharing validated repo/revision parsing with `buildFlareDownloadCommand()` — zero README scraping.
+  - Upgraded `DetailDrawer` with a `flare download` | `flare run` switcher featuring manifest-extracted `--deployment` pills, port (`1..65535`), concurrency (`C=1..64`), and `--host 0.0.0.0` LAN toggle.
+- **Static publisher directory & profile pages (`src/lib/publishers.ts`, `/publishers/`, `/publishers/<publisherSlug>/`, `PublisherCoresView.svelte`)**:
+  - Added static `/publishers/` index linked from the top header navigation and dedicated per-publisher profile pages with OpenGraph metadata, hardware/modality filters, and deduplicated download/like totals.
+  - Made publisher names clickable across `CoreCard`, `CoreTable`, `DetailDrawer`, and `GuidedView`.
+- **"Added This Week" (`New (7d)`) filter & "Needs Benchmarks" queue (`CatalogueApp.svelte`, `CoreCard.svelte`, `SubmissionForm.svelte`, `ParetoChart.svelte`, `src/pages/submit.astro`)**:
+  - Added a quick `New (7d)` pill (`?recent=7`) in Explorer and a subtle indicator dot on cores added within the last 7 days.
+  - Added a prioritized **Needs Benchmarks** queue in `/submit/?mode=update_metrics` sorted by downloads so Astrolabe contributors can jump straight into benchmarking high-impact cores, and wired Pareto chart `Add metrics →` links to pre-scope the active release.
+
 ## [10.3.0] — 2026-12-25
 
 ### Added

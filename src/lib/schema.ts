@@ -1,4 +1,4 @@
-import { isValidSlug } from "./slug.js";
+import { isValidSlug, slugify } from "./slug.js";
 import type { ValidationIssue } from "./types.js";
 import {
   coreIdentityKey,
@@ -516,6 +516,10 @@ export function validateCatalogueFiles(files: RawCatalogueFileInput[]): Validati
   type IdentityOccurrence = { file: string; idx: number; build?: string };
   const identityMap = new Map<string, IdentityOccurrence>();
   const repoHardwareGroups = new Map<string, IdentityOccurrence[]>();
+  const publisherSlugOwner = new Map<
+    string,
+    { canonicalKey: string; publisher: string; file: string }
+  >();
 
   for (const entry of files) {
     const fileIssues = validateReleaseFile(entry.file, entry.companySlug, entry.releaseId, entry.data);
@@ -556,6 +560,25 @@ export function validateCatalogueFiles(files: RawCatalogueFileInput[]): Validati
       const group = repoHardwareGroups.get(rhKey) ?? [];
       group.push({ file: entry.file, idx, build });
       repoHardwareGroups.set(rhKey, group);
+
+      const pubSlug = slugify(parsed.publisher);
+      const pubCanonical = `${parsed.host}:${parsed.publisher.toLowerCase()}`;
+      if (pubSlug) {
+        const prevPub = publisherSlugOwner.get(pubSlug);
+        if (prevPub && prevPub.canonicalKey !== pubCanonical) {
+          issues.push({
+            file: entry.file,
+            field: `cores[${idx}].url`,
+            message: `Publisher "${parsed.publisher}" (${parsed.host}) collides on slug "${pubSlug}" with "${prevPub.publisher}" (${prevPub.file})`,
+          });
+        } else if (!prevPub) {
+          publisherSlugOwner.set(pubSlug, {
+            canonicalKey: pubCanonical,
+            publisher: parsed.publisher,
+            file: entry.file,
+          });
+        }
+      }
     });
   }
 

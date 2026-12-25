@@ -1,0 +1,125 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { formatCompactNumber, formatHostLabel } from "../../lib/format.js";
+import { loadProjectCatalogue } from "../../lib/loader.js";
+import { buildPublisherPageUrl, buildPublisherSummaries } from "../../lib/publishers.js";
+import { HARDWARE_MAP, RELEASE_TYPE_LABELS } from "../../lib/vocab.js";
+
+const catalogue = loadProjectCatalogue({ includeHubMetadata: true });
+const publishers = buildPublisherSummaries(catalogue.cores);
+const rawBase = import.meta.env.BASE_URL;
+const base = rawBase.endsWith("/") ? rawBase : `${rawBase}/`;
+---
+
+<BaseLayout
+  title="Publishers — Hyperflare Core Catalogue"
+  description="Browse community publishers building and signing Hyperflare model cores across Blackwell, Ada Lovelace, Ampere, and Jetson hardware."
+  canonicalPath="publishers/"
+>
+  <div class="publishers-page">
+    <div class="submit-breadcrumb">
+      <a class="back-link" href={base}>
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="m15 18-6-6 6-6" />
+        </svg>
+        <span>Back to Catalogue</span>
+      </a>
+    </div>
+
+    <header class="page-header-flat">
+      <h1 class="page-title-flat">Core Publishers</h1>
+      <p class="page-lead-flat">
+        {publishers.length} community publishers maintaining {catalogue.cores.length} verified Hyperflare
+        cores across {catalogue.releases.filter((r) => r.coreCount > 0).length} active model releases.
+      </p>
+    </header>
+
+    <div class="table-wrap">
+      <table class="core-table">
+        <thead>
+          <tr>
+            <th scope="col">Publisher</th>
+            <th scope="col" class="table-num">Cores</th>
+            <th scope="col" class="table-num">Models</th>
+            <th scope="col">Hardware</th>
+            <th scope="col">Modalities</th>
+            <th scope="col" class="table-num">Downloads</th>
+            <th scope="col" class="table-num">Latest Drop</th>
+            <th scope="col">Profile</th>
+          </tr>
+        </thead>
+        <tbody>
+          {publishers.map((pub) => (
+            <tr>
+              <td>
+                <a class="publisher-dir-name mono" href={buildPublisherPageUrl(base, pub.publisher)}>
+                  {pub.publisher}
+                </a>
+              </td>
+              <td class="table-num mono">{pub.coreCount}</td>
+              <td class="table-num mono">{pub.releaseCount}</td>
+              <td>
+                <div class="table-badge-row">
+                  {pub.hardwareIds.map((hw) => (
+                    <span class="badge badge-hardware">{HARDWARE_MAP[hw].display}</span>
+                  ))}
+                </div>
+              </td>
+              <td>{pub.types.map((t) => RELEASE_TYPE_LABELS[t]).join(" · ")}</td>
+              <td class="table-num mono">{formatCompactNumber(pub.totalDownloads)}</td>
+              <td class="table-num mono">{pub.latestAdded}</td>
+              <td>
+                {pub.profileUrl ? (
+                  <a
+                    class="card-text-action is-link"
+                    href={pub.profileUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {formatHostLabel(pub.primaryHost)} <span aria-hidden="true">↗</span>
+                  </a>
+                ) : (
+                  <span class="mono">—</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  .publishers-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  .publisher-dir-name {
+    font-weight: 600;
+    color: var(--text-primary);
+    text-decoration: none;
+  }
+
+  .publisher-dir-name:hover {
+    color: var(--accent-primary);
+    text-decoration: underline;
+  }
+
+  .publishers-page .core-table tbody tr {
+    cursor: default;
+  }
+</style>

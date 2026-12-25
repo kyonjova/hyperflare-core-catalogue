@@ -17,6 +17,7 @@
     formatComponentPrecisionLabel,
     getCoreCapabilities,
     getCoreComponentPrecisions,
+    VRAM_BUDGET_TIERS,
     type CapabilityId,
     type LineageFilter,
   } from "../lib/filter.js";
@@ -147,6 +148,18 @@
       }))
       .filter((item) => !hideZero || item.active || item.count > 0);
   });
+
+  // 4b. VRAM Fit & Pure VRAM options
+  const vramItems = $derived(
+    VRAM_BUDGET_TIERS.map((tier) => ({
+      tier,
+      label: `≤ ${tier} GB`,
+      active: filters.vramMaxGiB === tier,
+      count: facetCounts.vram[tier] ?? 0,
+    })).filter((item) => !hideZero || item.active || item.count > 0),
+  );
+
+  const isMemoryFitActive = $derived(filters.vramMaxGiB !== null || filters.pureVramOnly);
 
   // 5. Company -> Family -> Release hierarchy
   interface FamilyItem {
@@ -720,6 +733,66 @@
       </div>
     </details>
   {/if}
+
+  <!-- 4b. Memory & VRAM Fit -->
+  <details class="filter-group" open>
+    <summary class="filter-summary">
+      <span>VRAM &amp; Memory Fit</span>
+      <span class="filter-summary-right">
+        {#if isMemoryFitActive}
+          <span class="filter-active-dot" aria-hidden="true"></span>
+        {/if}
+        {@render chevron()}
+      </span>
+    </summary>
+    <div class="filter-group-body">
+      {#if vramItems.length > 0}
+        <div class="tp-pills" role="group" aria-label="Per-GPU VRAM budget">
+          {#each vramItems as item (item.tier)}
+            <button
+              type="button"
+              class={[
+                "tp-pill",
+                item.active && "is-active",
+                item.count === 0 && !item.active && "is-disabled",
+              ]}
+              aria-pressed={item.active}
+              title={`Cores fitting within ${item.tier} GB per GPU`}
+              onclick={() =>
+                onChange({
+                  vramMaxGiB: item.active ? null : item.tier,
+                })}
+            >
+              <span>{item.label}</span>
+              <span class="tp-pill-count">{item.count}</span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+
+      <label
+        class={[
+          "filter-option",
+          facetCounts.pureVram === 0 && !filters.pureVramOnly && "is-disabled",
+        ]}
+        title="Hide cores that spill routed experts or KV to host RAM (-pool)"
+      >
+        <span class="filter-option-main">
+          <input
+            type="checkbox"
+            class="filter-checkbox"
+            checked={filters.pureVramOnly}
+            onchange={(e) => onChange({ pureVramOnly: e.currentTarget.checked })}
+          />
+          <span class="filter-option-text">
+            <span class="filter-option-label">Pure VRAM only</span>
+            <span class="filter-option-sub">Hide host-RAM offload (-pool)</span>
+          </span>
+        </span>
+        <span class="filter-count">{facetCounts.pureVram}</span>
+      </label>
+    </div>
+  </details>
 
   <!-- 5. Company -> Family -> Release nested selector -->
   <details class="filter-group" open>

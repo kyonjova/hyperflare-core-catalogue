@@ -16,24 +16,25 @@ src/lib/
   url.ts                        # Strict HTTPS Hugging Face & ModelScope URL parsing & duplicate identity keys
   schema.ts                     # Per-file and cross-file validation rules (explicit key allowlists)
   loader.ts                     # YAML 1.2 loader (schema: "core", uniqueKeys: true) & CatalogueData compiler
-  filter.ts                     # Disjunctive faceting (incl. component precision, capabilities & license), tokenized AND search, BPW range, 5 sort modes
+  filter.ts                     # Disjunctive faceting (incl. VRAM fit, pure-VRAM, recent 7d, component precision, capabilities & license), tokenized AND search, BPW range, 5 sort modes
+  publishers.ts                 # Publisher slugging, profile URLs, and deduplicated per-publisher catalogue summaries
   compare.ts                    # Pure side-by-side core diff engine (aligned components, metrics best/delta/barRatio, VRAM/disk/offload rows)
   pareto.ts                     # Pure Pareto frontier & utopia-knee engine (4 presets, auto-log scale, upstream KLD toggle)
   recommend.ts                  # Pure Guided Mode engine (VRAM-fit presets, Layer A deterministic trade-off picks, Layer B recommendations.json matcher & validator)
-  url-state.ts                  # Shareable URL query-string state (mode=explorer|guided, view=models|cards|table|chart, group=1, compare=..., components, capabilities, license)
+  url-state.ts                  # Shareable URL query-string state (mode=explorer|guided, view=models|cards|table|chart, group=1, compare=..., vramMax, pureVram, recent, components, capabilities, license)
   presets.ts                    # Quick hardware/rig presets & localStorage-backed saved filter views
   feed.ts                       # Pure RSS 2.0 XML builder & feed item selector shared by /feed.xml and /rss/
   flare-manifest.ts             # Zero-dependency bounded HTTP Range reader for model.safetensors flare.manifest Protobuf & /tree/{ref} package sizes
   flare-inspect.ts              # Pure parser for `flare inspect --unverified --memory-map --frontend --json` paste in /submit
   export-metadata.ts            # Strict parser for optional `flare-catalogue.json` empirical sidecars (no shell commands)
   hf-hints.ts                   # Non-destructive public HF metadata + sidecar (`flare-catalogue.json`, `astrolabe.json`) hint fetcher for /submit
-  format.ts                     # Shared display formatters (incl. license, host, GiB labels), clipboard helper, safe buildFlareDownloadCommand
+  format.ts                     # Shared display formatters (incl. license, host, GiB labels), clipboard helper, safe buildFlareDownloadCommand & buildFlareRunCommand
   astrolabe.ts                  # Pure parser for Astrolabe Discord (y) summaries & AstrolabeReport JSON
   submission.ts                 # Submission validation, yaml v2 parseDocument AST merger, GitHub Issue codec
   hub.ts                        # Unauthenticated HF & ModelScope API metadata + per-ref manifest/tree stats + link-health fetcher
   discover.ts                   # Trusted-publisher new-repo discovery (incl. sidecar detection) & all-repo structural drift detector
   mcp.ts                        # Pure JSON-RPC 2.0 local stdio MCP engine (search_cores, list_releases, parse_astrolabe, validate_submission, submit_core, inspect_hf_repo)
-src/components/                 # Svelte 5 rune islands (CatalogueApp, GuidedView, ParetoChart, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm, ReleaseCoresView, RssPreview)
+src/components/                 # Svelte 5 rune islands (CatalogueApp, GuidedView, ParetoChart, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm, ReleaseCoresView, PublisherCoresView, RssPreview)
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
   index.astro                   # Main catalogue page
@@ -41,6 +42,8 @@ src/pages/
   submit.astro                  # Schema-driven web submission & metrics update form (/submit)
   rss.astro                     # Styled RSS feed preview page with Copy Feed URL & Copy XML (/rss/)
   models/[releaseId].astro      # Static per-release detail pages with OpenGraph embeds & Pareto chart (/models/<releaseId>/)
+  publishers/index.astro        # Static community publisher directory (/publishers/)
+  publishers/[publisherSlug].astro # Static per-publisher profile pages with OpenGraph embeds (/publishers/<publisherSlug>/)
   catalogue.json.ts             # Static JSON API (/catalogue.json)
   feed.xml.ts                   # Static RSS 2.0 feed of newly added cores (/feed.xml)
   llms.txt.ts                   # Agent/API discovery guide (/llms.txt)

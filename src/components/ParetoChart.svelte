@@ -375,7 +375,7 @@
       <p>
         No matching cores have both <strong>{pareto.xMetric.label}</strong> and
         <strong>{pareto.yMetric.label}</strong> reported yet. Try switching presets above or
-        <a href={`${normalizedBase}submit/?mode=update_metrics`}>submit benchmark metrics →</a>
+        <a href={`${normalizedBase}submit/?mode=update_metrics${singleReleaseContext && cores[0] ? `&release=${encodeURIComponent(cores[0].releaseId)}` : ""}`}>submit benchmark metrics →</a>
       </p>
     </div>
   {:else}
@@ -628,7 +628,10 @@
             · {pareto.unplotted.length} missing axis data
           {/if}
         </span>
-        <a class="card-text-action is-link" href={`${normalizedBase}submit/?mode=update_metrics`}>
+        <a
+          class="card-text-action is-link"
+          href={`${normalizedBase}submit/?mode=update_metrics${singleReleaseContext && cores[0] ? `&release=${encodeURIComponent(cores[0].releaseId)}` : ""}`}
+        >
           Add metrics →
         </a>
       </div>

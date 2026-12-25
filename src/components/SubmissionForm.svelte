@@ -13,8 +13,9 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { parseAstrolabeInput } from "../lib/astrolabe.js";
+  import { coreHasBenchmarkMetrics, getCoresMissingBenchmarks } from "../lib/filter.js";
   import { parseFlareInspectJson } from "../lib/flare-inspect.js";
-  import { copyToClipboard, formatGiB } from "../lib/format.js";
+  import { copyToClipboard, formatCompactNumber, formatGiB } from "../lib/format.js";
   import {
     fetchHuggingFaceCoreHints,
     matchReleaseByBaseModels,
@@ -238,6 +239,8 @@
 
   // Top-level submission mode
   let submissionMode = $state<"add_cores" | "update_metrics">("add_cores");
+  let benchmarkQueueScope = $state<"all" | "release">("all");
+  let benchmarkQueueOpen = $state(true);
 
   // Update-metrics mode state
   const populatedReleases = $derived(releases.filter((r) => r.coreCount > 0));
@@ -381,6 +384,15 @@
 
     if (qMode === "update_metrics" && populatedReleases.length > 0) {
       submissionMode = "update_metrics";
+      if (qRelease) {
+        benchmarkQueueScope = "release";
+      }
+      if (qCore) {
+        const targetCore = cores.find((c) => c.id.toLowerCase() === qCore.toLowerCase());
+        if (targetCore && coreHasBenchmarkMetrics(targetCore)) {
+          benchmarkQueueOpen = false;
+        }
+      }
       const targetCore = qCore
         ? cores.find((c) => c.id.toLowerCase() === qCore.toLowerCase()) ?? null
         : null;
@@ -1264,6 +1276,91 @@
     </section>
 
     {#if submissionMode === "update_metrics"}
+      {@const missingQueueAll = getCoresMissingBenchmarks(cores, 10)}
+      {@const missingQueueRelease = getCoresMissingBenchmarks(metricsCoresForRelease, 8)}
+      {@const effectiveQueueScope =
+        benchmarkQueueScope === "release" && missingQueueRelease.length > 0 ? "release" : "all"}
+      {@const activeQueue =
+        effectiveQueueScope === "release" ? missingQueueRelease : missingQueueAll}
+      {#if missingQueueAll.length > 0}
+        <details class="submit-card benchmark-queue-card" bind:open={benchmarkQueueOpen}>
+          <summary class="benchmark-queue-summary">
+            <span>
+              <strong>Needs Benchmarks</strong> — Popular cores still missing decode / prefill / KLD metrics
+              ({missingQueueRelease.length > 0 ? `${missingQueueRelease.length} in this release · ` : ""}{missingQueueAll.length} top overall)
+            </span>
+            <svg
+              class="benchmark-queue-chevron"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="m5 7.5 5 5 5-5" />
+            </svg>
+          </summary>
+          <div class="benchmark-queue-body">
+            <div class="benchmark-queue-head-row">
+              <p class="form-hint">
+                Click any core below to pre-select it for an Astrolabe or publisher benchmark update.
+              </p>
+              {#if missingQueueRelease.length > 0}
+                <div class="tp-pills" role="group" aria-label="Needs benchmarks queue scope">
+                  <button
+                    type="button"
+                    class={["tp-pill", effectiveQueueScope === "all" && "is-active"]}
+                    aria-pressed={effectiveQueueScope === "all"}
+                    onclick={() => (benchmarkQueueScope = "all")}
+                  >
+                    Top overall ({missingQueueAll.length})
+                  </button>
+                  <button
+                    type="button"
+                    class={["tp-pill", effectiveQueueScope === "release" && "is-active"]}
+                    aria-pressed={effectiveQueueScope === "release"}
+                    onclick={() => (benchmarkQueueScope = "release")}
+                  >
+                    This release ({missingQueueRelease.length})
+                  </button>
+                </div>
+              {/if}
+            </div>
+            <div class="benchmark-queue-list">
+              {#each activeQueue as qCore (qCore.id)}
+                {@const isActive = selectedMetricsCore?.id === qCore.id}
+                <button
+                  type="button"
+                  class={["benchmark-queue-item", isActive && "is-active"]}
+                  onclick={() => {
+                    metricsReleaseId = qCore.releaseId;
+                    handleMetricsCoreChange(qCore.id);
+                  }}
+                >
+                  <span class="benchmark-queue-main">
+                    <span class="benchmark-queue-name">
+                      {qCore.isDerivative && qCore.variantName ? qCore.variantName : qCore.releaseName}
+                    </span>
+                    <span class="benchmark-queue-meta mono">
+                      {qCore.hardwareDisplay} · TP{qCore.tp.join("/")} · {PRECISION_LABELS[qCore.quant.method]}{qCore.quant.bpw !== undefined ? ` ${qCore.quant.bpw}bpw` : ""} · {qCore.repoFullName}
+                    </span>
+                  </span>
+                  <span class="benchmark-queue-right mono">
+                    {#if qCore.hub?.downloads !== undefined}
+                      <span>↓ {formatCompactNumber(qCore.hub.downloads)}</span>
+                    {/if}
+                    <span class="benchmark-queue-cta">{isActive ? "Selected" : "Benchmark →"}</span>
+                  </span>
+                </button>
+              {/each}
+            </div>
+          </div>
+        </details>
+      {/if}
+
       <section class="submit-card" aria-labelledby="um-core-title">
         <div class="submit-card-header">
           <div class="submit-card-title-row">

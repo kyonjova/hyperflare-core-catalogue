@@ -38,6 +38,8 @@ export const GET: APIRoute = ({ site }) => {
   \`${root}feed.xml\` and \`${root}rss/\`
 - Per-release pages (with OpenGraph embeds):
   \`${root}models/<releaseId>/\`
+- Publisher directory & per-publisher profile pages:
+  \`${root}publishers/\` and \`${root}publishers/<publisherSlug>/\`
 - Human web UI, About page, & submission form:
   \`${root}\`, \`${root}about/\`, and \`${root}submit/\`
 
@@ -77,7 +79,7 @@ npm run --silent mcp
 \`\`\`
 
 Exposed tools:
-- \`search_cores\` — search/filter cores by query, type, hardware, TP, quant, \`components\` (\`scope:method\`), techniques, capabilities, license, host, BPW range, or publisher, returning synthesized \`flare download\` commands
+- \`search_cores\` — search/filter cores by query, type, hardware, TP, VRAM ceiling (\`vramMaxGiB\`), \`pureVramOnly\`, \`recentDays\`, quant, \`components\` (\`scope:method\`), techniques, capabilities, license, host, BPW range, or publisher, returning synthesized \`flare download\` and \`flare run\` commands
 - \`list_releases\` — list releases (including barebones recipe skeletons with \`coreCount: 0\`)
 - \`parse_astrolabe\` — parse Astrolabe Discord (\`y\`) summaries or JSON reports into catalogue metrics
 - \`inspect_hf_repo\` — read-only inspection of a Hugging Face core repo/branch URL (HF metadata, optional \`flare-catalogue.json\` / \`astrolabe.json\` sidecars, \`/tree/{ref}\` package size, and bounded \`model.safetensors\` \`flare.manifest\` decoding without downloading weights or scraping shell commands)

@@ -1,5 +1,7 @@
-import { getCoreCapabilities } from "./filter.js";
-import { bytesToGiB, formatCompactNumber, formatGiB, formatKld, formatTokens, formatTps } from "./format.js";
+import { coreFitsVramBudget, getCoreCapabilities, isCoreRamOffload } from "./filter.js";
+import { formatCompactNumber, formatGiB, formatKld, formatTokens, formatTps } from "./format.js";
+
+export { coreFitsVramBudget, isCoreRamOffload };
 import type { NormalizedCore, ValidationIssue } from "./types.js";
 import {
   HARDWARE_MAP,
@@ -157,39 +159,23 @@ export interface AutoTradeoffResult {
   readonly fallbackNotice: string | null;
 }
 
-export function coreFitsVramBudget(core: NormalizedCore, vramLimitGiB?: number): boolean {
-  if (vramLimitGiB === undefined) return true;
-  const staticVramBytes = core.hub?.staticVramBytes;
-  if (staticVramBytes !== undefined && staticVramBytes > 0) {
-    // Allow at least ~2 GiB headroom for KV cache / runtime overhead
-    return bytesToGiB(staticVramBytes) <= Math.max(4, vramLimitGiB - 2);
-  }
-  // When static VRAM isn't extracted yet on a 32 GB cap, exclude explicitly 96 GB-only cores
-  if (vramLimitGiB <= 32) {
-    const notesText = `${core.notes ?? ""} ${core.metrics?.notes ?? ""}`.toLowerCase();
-    const mentions5090 = /\b5090\b|\b32\s*gb\b|\b24\s*gb\b/.test(notesText);
-    if (mentions5090) return true;
-    if (/\b96\s*gb\b|\bpro\s*6000\b/.test(notesText) && !core.hub?.hasDevicePool) {
-      return false;
-    }
-  }
-  return true;
-}
-
 export function filterCoresForGuided(
   cores: readonly NormalizedCore[],
   selection: {
     hardware: HardwareId | null;
     tp: number | null;
     vramLimitGiB?: number;
+    pureVramOnly?: boolean;
     task: GuidedTaskId;
     releaseId: string | null;
   },
 ): NormalizedCore[] {
+  const activeTps = selection.tp !== null ? [selection.tp] : undefined;
   return cores.filter((core) => {
     if (selection.hardware !== null && core.hardware !== selection.hardware) return false;
     if (selection.tp !== null && !core.tp.includes(selection.tp)) return false;
-    if (!coreFitsVramBudget(core, selection.vramLimitGiB)) return false;
+    if (!coreFitsVramBudget(core, selection.vramLimitGiB, activeTps)) return false;
+    if (selection.pureVramOnly && isCoreRamOffload(core, activeTps)) return false;
 
     if (selection.task === "vision") {
       if (!getCoreCapabilities(core).includes("vision")) return false;
@@ -446,6 +432,7 @@ export function matchCuratedRecommendations(
     hardware: HardwareId | null;
     tp: number | null;
     vramLimitGiB?: number;
+    pureVramOnly?: boolean;
     task: GuidedTaskId;
     releaseId: string | null;
   },
@@ -474,20 +461,30 @@ export function matchCuratedRecommendations(
     return true;
   });
 
-  // Prefer exact vram_limit_gib match first, then cross-model picks (no release_id), then per-release picks
+  // Prefer exact/higher vram_limit_gib match first, then cross-model picks (no release_id), then per-release picks
   matched.sort((a, b) => {
     if (selection.vramLimitGiB !== undefined) {
       const aExact = a.rig.vram_limit_gib === selection.vramLimitGiB ? 0 : 1;
       const bExact = b.rig.vram_limit_gib === selection.vramLimitGiB ? 0 : 1;
       if (aExact !== bExact) return aExact - bExact;
+      const aVram = a.rig.vram_limit_gib ?? -1;
+      const bVram = b.rig.vram_limit_gib ?? -1;
+      if (aVram !== bVram) return bVram - aVram;
     }
     const aCross = a.release_id ? 1 : 0;
     const bCross = b.release_id ? 1 : 0;
     return aCross - bCross || a.id.localeCompare(b.id);
   });
 
+  // Deduplicate by (use_case, release_id) so a 96 GB rig pick shadows a 32 GB pick for the same slot,
+  // while 32 GB-only slots (e.g. OCR) still inherit cleanly onto 96 GB rigs.
+  const activeTps = [selection.tp];
+  const seenSlots = new Set<string>();
   const resolved: ResolvedCuratedPick[] = [];
   for (const pick of matched) {
+    const slotKey = `${pick.use_case}::${pick.release_id ?? ""}`;
+    if (seenSlots.has(slotKey)) continue;
+
     const tiers = pick.tiers
       .map((t) => {
         const core = coreById.get(t.core_id);
@@ -496,14 +493,18 @@ export function matchCuratedRecommendations(
         if (selection.vramLimitGiB !== undefined) {
           const isStepUpTp =
             core.tp.length > 0 && Math.min(...core.tp) > selection.tp!;
-          if (!isStepUpTp && !coreFitsVramBudget(core, selection.vramLimitGiB)) {
+          if (!isStepUpTp && !coreFitsVramBudget(core, selection.vramLimitGiB, activeTps)) {
             return null;
           }
+        }
+        if (selection.pureVramOnly && isCoreRamOffload(core, activeTps)) {
+          return null;
         }
         return { tier: t.tier, label: t.label, summary: t.summary, core };
       })
       .filter((item): item is NonNullable<typeof item> => item !== null);
     if (tiers.length > 0) {
+      seenSlots.add(slotKey);
       resolved.push({ pick, tiers });
     }
   }
@@ -529,6 +530,7 @@ export function validateRecommendationsData(
   liveCoreIds: ReadonlySet<string>,
   liveReleaseIds: ReadonlySet<string>,
   fileLabel = "data/recommendations.json",
+  coresById?: ReadonlyMap<string, NormalizedCore>,
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const push = (field: string, message: string) => issues.push({ file: fileLabel, field, message });
@@ -649,6 +651,46 @@ export function validateRecommendationsData(
             `${tPrefix}.core_id`,
             `Core "${String(tierEntry.core_id)}" does not match any live NormalizedCore.id in cores/`,
           );
+        } else if (coresById && isPlainObject(entry.rig)) {
+          const core = coresById.get(tierEntry.core_id);
+          if (core) {
+            if (typeof entry.rig.hardware === "string" && core.hardware !== entry.rig.hardware) {
+              push(
+                `${tPrefix}.core_id`,
+                `Core "${core.id}" targets hardware "${core.hardware}", not rig "${entry.rig.hardware}"`,
+              );
+            }
+            if (typeof entry.release_id === "string" && core.releaseId !== entry.release_id) {
+              push(
+                `${tPrefix}.core_id`,
+                `Core "${core.id}" belongs to release "${core.releaseId}", not "${entry.release_id}"`,
+              );
+            }
+            if (typeof entry.use_case === "string" && entry.use_case !== "all") {
+              if (entry.use_case === "vision") {
+                if (!getCoreCapabilities(core).includes("vision")) {
+                  push(`${tPrefix}.core_id`, `Core "${core.id}" does not have vision capability`);
+                }
+              } else if (core.type !== entry.use_case) {
+                push(
+                  `${tPrefix}.core_id`,
+                  `Core "${core.id}" has type "${core.type}", not use_case "${entry.use_case}"`,
+                );
+              }
+            }
+            if (
+              typeof entry.rig.vram_limit_gib === "number" &&
+              typeof entry.rig.tp === "number"
+            ) {
+              const isStepUpTp = core.tp.length > 0 && Math.min(...core.tp) > entry.rig.tp;
+              if (!isStepUpTp && !coreFitsVramBudget(core, entry.rig.vram_limit_gib, [entry.rig.tp])) {
+                push(
+                  `${tPrefix}.core_id`,
+                  `Core "${core.id}" exceeds rig.vram_limit_gib (${entry.rig.vram_limit_gib} GiB)`,
+                );
+              }
+            }
+          }
         }
       });
     }

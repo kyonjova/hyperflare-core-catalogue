@@ -98,12 +98,14 @@ function main() {
     try {
       const parsedRecs: unknown = JSON.parse(fs.readFileSync(recommendationsPath, "utf8"));
       const liveCoreIds = new Set(catalogue.cores.map((c) => c.id));
+      const coresById = new Map(catalogue.cores.map((c) => [c.id, c]));
       const liveReleaseIds = new Set(catalogue.releases.map((r) => r.releaseId));
       recommendationIssues = validateRecommendationsData(
         parsedRecs,
         liveCoreIds,
         liveReleaseIds,
         path.relative(process.cwd(), recommendationsPath) || recommendationsPath,
+        coresById,
       );
     } catch (err) {
       recommendationIssues = [

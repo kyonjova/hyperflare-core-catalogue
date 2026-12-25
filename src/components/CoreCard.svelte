@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isCoreAddedWithinDays, RECENT_DAYS } from "../lib/filter.js";
   import {
     buildFlareDownloadCommand,
     copyToClipboard,
@@ -12,6 +13,7 @@
     formatTps,
     getAlertHealth,
   } from "../lib/format.js";
+  import { buildPublisherPageUrl } from "../lib/publishers.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import {
     PRECISION_HINTS,
@@ -25,6 +27,7 @@
     compared?: boolean;
     compareDisabled?: boolean;
     onToggleCompare?: (core: NormalizedCore) => void;
+    basePath?: string;
   }
 
   let {
@@ -33,6 +36,7 @@
     compared = false,
     compareDisabled = false,
     onToggleCompare,
+    basePath = "/",
   }: Props = $props();
 
   let copied = $state(false);
@@ -77,6 +81,8 @@
       : null,
   );
   let flareDownloadCmd = $derived(buildFlareDownloadCommand(core));
+  let isRecentlyAdded = $derived(isCoreAddedWithinDays(core.added, RECENT_DAYS));
+  let publisherUrl = $derived(buildPublisherPageUrl(basePath, core.publisher));
 
   interface MetricColumn {
     key: string;
@@ -194,7 +200,14 @@
             {core.isDerivative && core.variantName ? core.variantName : core.releaseName}
           </button>
         </h3>
-        <div class="core-card-repo">{core.repoFullName}</div>
+        <div class="core-card-repo">
+          <a
+            class="inline-publisher-link"
+            href={publisherUrl}
+            onclick={(e) => e.stopPropagation()}
+            title={`View all cores by ${core.publisher}`}
+          >{core.publisher}</a>/{core.repo}
+        </div>
         {#if core.isDerivative && core.variantName}
           <div class="core-card-base-line">Base: {core.releaseName}</div>
         {/if}
@@ -333,7 +346,12 @@
         </svg>
         {formatCompactNumber(core.hub?.likes)}
       </span>
-      <span class="core-card-stat" title={`Added ${core.added}`}>{core.added}</span>
+      <span class="core-card-stat" title={`Added ${core.added}`}>
+        {#if isRecentlyAdded}
+          <span class="new-dot" aria-hidden="true" title="Added within the last 7 days"></span>
+        {/if}
+        {core.added}
+      </span>
     </div>
 
     <div class="core-card-actions-flat">

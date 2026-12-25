@@ -7,7 +7,7 @@ import { loadProjectCatalogue } from "../lib/loader.js";
 
 const projectRoot = process.cwd();
 const recipeSuggestionsPath = path.resolve(projectRoot, "data/recipe-suggestions.json");
-const catalogue = loadProjectCatalogue({ includeHubMetadata: false });
+const catalogue = loadProjectCatalogue({ includeHubMetadata: true });
 
 let recipeSuggestions: RecipeSuggestion[] = [];
 if (fs.existsSync(recipeSuggestionsPath)) {
