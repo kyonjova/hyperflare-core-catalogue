@@ -610,3 +610,29 @@ cores:
       source: publisher
       notes: "4x DGX Spark GB10 TP4 (25GiB hybrid Engram, -6GiB reserve, Cobalt scale=1.0): 92.6 deep-context / 116.6-125.4 coding C=1, 899.8 C=32 coding (914.2 stock), 13,363 128K cold prefill (14,180 stock), 5.87M KV."
     notes: 4x DGX Spark GB10 TP4 core with fused Cobalt v2.1 per-request steering sidecar (sidecar/cobalt-ds41-1214.safetensors); text + vision, C=32, MTP-7, 1M context.
+
+  - url: https://huggingface.co/aliasocracy/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-GB10-TP2/tree/gb10
+    hardware: gb10
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-26
+    quant:
+      method: bvt
+      bpw: 2.6
+      components:
+        - scope: mtp_head
+          method: mxfp8
+      details: D-Rock (eidonix) BVT v3.3 + Festr PAIR8K 2.600 bpw MoE bank (164.53 GiB, w/ Brandon Music) + Festr full 543.6B QAD v2.2 non-MoE spine + jcartu 33-layer WARMIND DUO v3 steering sidecar; MXFP8 draft head, lossless MXFP4 draft experts, FP8 Markov head, BF16 MLA, SM121 L2-aware scatter & 48-SM decode schedule
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 75.4
+      decode_peak_tps: 213.4
+      decode_peak_concurrency: 16
+      prefill_tps: 5430
+      kld: 0.0258
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 14811136
+      source: publisher
+      notes: "2x DGX Spark GB10 TP=2 (--roce-ring, --max-concurrency 16, disk Engram, MTP-7 + No-MTP): C=1 mean 75.4/75.4 tok/s (t=1.0/t=0.0; No-MTP 32.2/32.1, 128K ctx 43.6/44.7, Rust 75.6/78.4, JSON 96.9/85.9, Count 119.0/118.2), full-slot C=16 213.4/220.6 tok/s, flat cold prefill 5,289-5,430 tok/s (5/5 exact needles up to 686K), 14.81M pure-VRAM KV (16.58M No-MTP), 26.8s warm boot, 4-way Vision OCR 444-484ms; 0.0258 KLD from upstream Festr/jcartu PAIR8K 2.60 QAD v2.2."
+    notes: 2x DGX Spark GB10 (SM121) TP=2 RoCEv2 port of WARMIND-1214 v4.0 (D-Rock BVT v3.3 + Festr PAIR8K 2.60 bpw & QAD v2.2 + jcartu live zero-reload DUO steering_scale 0.0->1.0); 4-way Vision, MTP-7 + No-MTP, packed & row-sharded prefill, 1M context, Flare v0.7.6+ / v0.7.10+.
