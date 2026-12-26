@@ -192,3 +192,26 @@ cores:
       source: publisher
       notes: "1x RTX 5090 32 GB (27.0 GiB static VRAM, text-only): 150.9 MTP-5 / 165.4 MTP-0 C=1, 563.4 C=4 committed (MTP-5), 17,064 8K MTP-0 / 10,585 MTP-5 prefill, 590K VRAM KV (1.05M w/ +2.8 GiB host RAM), 0.0789 macro KL (0.0661 median)."
     notes: Single-GPU RTX 5090 32 GB pure-VRAM text-only 1.78 bpw BVT research preview (@gb202); MTP-5 + MTP-0, 1M context.
+
+  - url: https://huggingface.co/aliasocracy/NemoChonk-Nano-95B-A7B-Preview-Flare-GB10/tree/gb10
+    hardware: gb10
+    tp: [1, 2]
+    added: 2026-12-26
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: mxfp8
+      details: Unified LCM-deduplicated TP=1 + TP=2+DCP=2 v4 core (57.8 GiB stored, 0 divergences) with lossless BF12 lm_head, MXFP8-GDP (BF16 w_decay_beta), MXFP8 MTP-7 draft head, coalesced MoE RoCE all-reduce, column-sharded embeddings, and 26 SM121 L2-streaming kernels
+    metrics:
+      decode_c1_tps: 98.1
+      decode_peak_tps: 578.5
+      decode_peak_concurrency: 32
+      prefill_tps: 6735
+      context_tokens: 1048576
+      kv_cache_tokens: 25710000
+      source: publisher
+      notes: "Unified 1x/2x DGX Spark GB10 v4 (dual-temp t=1.0/t=0.0): TP=2+DCP=2 C=1 mean 98.1/97.8 tok/s (No-MTP 63.5/63.9, 78K 80.0/80.9), full-slot C=32 578.5/643.3 tok/s, 6/6 needles exact to 631K (5,981-6,735 tok/s), 25.71M KV, TP-sharded Pixtral OCR 247ms; TP=1 C=1 mean 55.7/58.7, C=16 243.3/241.7, 5/5 needles to 292K (5,004-5,504 tok/s), ~8.02M KV, OCR 483ms."
+    notes: Canonical unified LCM-deduplicated v4 core (57.8 GiB) for 1x Spark (TP=1, c=16) and 2x Spark (TP=2+DCP=2, c=32, RoCEv2); packed+mixed prefill, MTP-7 + No-MTP, Pixtral Vision ON, 1M context, Flare v0.7.6+ / v0.7.10+.
