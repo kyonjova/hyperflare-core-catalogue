@@ -125,3 +125,30 @@ cores:
     quant:
       method: unknown
     notes: Signed gb202-tp1 package on Local Inference Lab; model card not yet published on Hugging Face.
+
+  - url: https://huggingface.co/aliasocracy/Qwen4-35B-A3B-NVFP4-Flare-GB10-TP1/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-26
+    quant:
+      method: nvfp4
+      details: Built from local-inference-lab/Qwen4-35B-A3B-NVFP4 for 1x DGX Spark GB10 (42.0 GiB, 48 payloads)
+    notes: Signed 1x DGX Spark (GB10 / SM121) TP=1 core from local-inference-lab/Qwen4-35B-A3B-NVFP4; 1M context, 4K prefill chunk, c=32, MTP-5 (widths 1..6).
+
+  - url: https://huggingface.co/aliasocracy/Qwen4-35B-A3B-NVFP4-Flare-GB10-TP2/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-26
+    quant:
+      method: nvfp4
+      details: Built from local-inference-lab/Qwen4-35B-A3B-NVFP4 for 2x DGX Spark GB10 (44.8 GiB, 93 payloads)
+    notes: Signed 2x DGX Spark (GB10 / SM121) TP=2 core from local-inference-lab/Qwen4-35B-A3B-NVFP4; 1M context, 4K prefill chunk, c=32, MTP-5 (widths 1..6).
+
+  - url: https://huggingface.co/aliasocracy/Qwen4-35B-A3B-NVFP4-Hybrid-Flare-GB10-TP2/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-26
+    quant:
+      method: nvfp4
+      details: Built from JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid for 2x DGX Spark GB10 (46.0 GiB, 93 payloads)
+    notes: Signed 2x DGX Spark (GB10 / SM121) TP=2 core from JMNI-Labs/Qwen4-35B-A3B-NVFP4-Hybrid; 1M context, 4K prefill chunk, c=32, MTP-7 (widths 1..8).
