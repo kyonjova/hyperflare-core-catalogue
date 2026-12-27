@@ -636,3 +636,29 @@ cores:
       source: publisher
       notes: "2x DGX Spark GB10 TP=2 (--roce-ring, --max-concurrency 16, disk Engram, MTP-7 + No-MTP): C=1 mean 75.4/75.4 tok/s (t=1.0/t=0.0; No-MTP 32.2/32.1, 128K ctx 43.6/44.7, Rust 75.6/78.4, JSON 96.9/85.9, Count 119.0/118.2), full-slot C=16 213.4/220.6 tok/s, flat cold prefill 5,289-5,430 tok/s (5/5 exact needles up to 686K), 14.81M pure-VRAM KV (16.58M No-MTP), 26.8s warm boot, 4-way Vision OCR 444-484ms; 0.0258 KLD from upstream Festr/jcartu PAIR8K 2.60 QAD v2.2."
     notes: 2x DGX Spark GB10 (SM121) TP=2 RoCEv2 port of WARMIND-1214 v4.0 (D-Rock BVT v3.3 + Festr PAIR8K 2.60 bpw & QAD v2.2 + jcartu live zero-reload DUO steering_scale 0.0->1.0); 4-way Vision, MTP-7 + No-MTP, packed & row-sharded prefill, 1M context, Flare v0.7.6+ / v0.7.10+.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-TP2-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-26
+    quant:
+      method: bvt
+      bpw: 2.6
+      components:
+        - scope: mtp_head
+          method: bvt
+      details: Festr full-weight 543.6B QAD v2.2 PAIR8K 2.6000 bpw MoE bank and retrained non-MoE spine with pre-encoded MTP-7 BVT v3.2 draft bank, Stage-3 post-FFN bypass, 4-way vision, and live per-request WARMIND DUO steering
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 270.4
+      decode_peak_tps: 1376.5
+      decode_peak_concurrency: 16
+      prefill_tps: 34371
+      kld: 0.02582
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 4490000
+      source: publisher
+      notes: "2x RTX PRO 6000 (gb202-tp2-dcp2 pure VRAM, flare >= v0.7.9): 270.4/274.2 C=1 (0K/128K), 930.1/934.5 C=8, 1,376.5/1,375.0 C=16, 34,371 128K cold prefill, 4.49M pure-VRAM KV, GPQA 91.92%; 0.02582 OOD15 KLD credited to upstream Festr PAIR8K QAD v2.2."
+    notes: "Production-signed 2x 96 GB SM120 TP2/DCP2 v4.0 core (@gb202, pure VRAM); PAIR8K 2.60 bpw QAD v2.2 + MTP-7 BVT v3.2 + 4-way vision + per-request WARMIND DUO steering (flare >= v0.7.9)."

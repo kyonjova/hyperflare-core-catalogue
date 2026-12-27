@@ -215,3 +215,35 @@ cores:
       source: publisher
       notes: "Unified 1x/2x DGX Spark GB10 v4 (dual-temp t=1.0/t=0.0): TP=2+DCP=2 C=1 mean 98.1/97.8 tok/s (No-MTP 63.5/63.9, 78K 80.0/80.9), full-slot C=32 578.5/643.3 tok/s, 6/6 needles exact to 631K (5,981-6,735 tok/s), 25.71M KV, TP-sharded Pixtral OCR 247ms; TP=1 C=1 mean 55.7/58.7, C=16 243.3/241.7, 5/5 needles to 292K (5,004-5,504 tok/s), ~8.02M KV, OCR 483ms."
     notes: Canonical unified LCM-deduplicated v4 core (57.8 GiB) for 1x Spark (TP=1, c=16) and 2x Spark (TP=2+DCP=2, c=32, RoCEv2); packed+mixed prefill, MTP-7 + No-MTP, Pixtral Vision ON, 1M context, Flare v0.7.6+ / v0.7.10+.
+
+  - url: https://huggingface.co/local-inference-lab/NemoChonk-Nano-95B-A7B-Preview/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-26
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: nvfp4
+        - scope: shared_experts
+          method: mxfp8
+        - scope: kv_cache
+          method: fp8
+        - scope: vision_tower
+          method: bf16
+        - scope: other
+          method: mxfp8
+      details: Native MXFP4 routed experts with lossless 1-bit inline CSF scales and Unified Compact-Sparse C2 (0.00000 KL), MXFP8 GDP/MQA/dense FFN (other component) and shared experts, lossless BF12 lm_head, NVFP4 MTP-7 draft head, FP8 KV cache, and BF16 Pixtral vision
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 391.8
+      decode_peak_tps: 2081
+      decode_peak_concurrency: 16
+      prefill_tps: 29300
+      context_tokens: 1048576
+      kv_cache_tokens: 5280000
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell (gb202-tp1, 62.15 GiB fixed VRAM, 0 B offload): 391.8 C=1 avg (489.9 1s-pk MTP-3 / 495.6 pk MTP-7), 2,081 C=16, 29.3K prefill, 5.28M VRAM KV (32.27 GiB), 0.00000 live prefill KL vs unmodified baseline."
+    notes: "Production-signed single-GPU 96 GB SM120 TP1 core (@gb202, 62.15 GiB pure VRAM, 0 B offload); Compact-Sparse C2, Pixtral vision, C=16, adaptive MTP-7 + No-MTP, 1M context."
