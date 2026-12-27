@@ -34,7 +34,7 @@ src/lib/
   hub.ts                        # Unauthenticated HF & ModelScope API metadata + per-ref manifest/tree stats + link-health fetcher
   discover.ts                   # Trusted-publisher new-repo discovery (incl. sidecar detection) & all-repo structural drift detector
   mcp.ts                        # Pure JSON-RPC 2.0 local stdio MCP engine (search_cores, list_releases, parse_astrolabe, validate_submission, submit_core, inspect_hf_repo)
-src/components/                 # Svelte 5 rune islands (CatalogueApp, GuidedView, ParetoChart, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, SubmissionForm, ReleaseCoresView, PublisherCoresView, RssPreview)
+src/components/                 # Svelte 5 rune islands (CatalogueApp, GuidedView, ParetoChart, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, StarfieldToggle, SubmissionForm, ReleaseCoresView, PublisherCoresView, RssPreview)
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
   index.astro                   # Main catalogue page

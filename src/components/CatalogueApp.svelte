@@ -8,6 +8,7 @@
   import GuidedView from "./GuidedView.svelte";
   import ModelCard from "./ModelCard.svelte";
   import ParetoChart from "./ParetoChart.svelte";
+  import StarfieldToggle from "./StarfieldToggle.svelte";
   import { getCoreDisplayName, MAX_COMPARE_CORES } from "../lib/compare.js";
   import {
     CAPABILITY_LABELS,
@@ -1795,6 +1796,7 @@
       {/if}
       <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href={contributingUrl} target="_blank" rel="noopener noreferrer">Contributing</a>
+      <StarfieldToggle />
     </div>
   </div>
 </footer>

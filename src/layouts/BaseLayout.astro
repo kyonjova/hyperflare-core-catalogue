@@ -1,5 +1,6 @@
 ---
 import pkg from "../../package.json";
+import StarfieldToggle from "../components/StarfieldToggle.svelte";
 import ThemeToggle from "../components/ThemeToggle.svelte";
 import { resolveSiteBaseUrl } from "../lib/url.js";
 import "../styles/theme.css";
@@ -14,10 +15,12 @@ interface Props {
   ogTitle?: string;
   ogDescription?: string;
   canonicalPath?: string;
+  showFooter?: boolean;
 }
 
 const REPO_URL = "https://github.com/kyonjova/hyperflare-core-catalogue";
 const CHANGELOG_URL = `${REPO_URL}/blob/main/CHANGELOG.md`;
+const CONTRIBUTING_URL = `${REPO_URL}/blob/main/CONTRIBUTING.md`;
 const HYPERFLARE_REPOS = [
   {
     name: "Hyperflare-Inference",
@@ -52,6 +55,7 @@ const {
   ogTitle,
   ogDescription,
   canonicalPath,
+  showFooter = true,
 } = Astro.props;
 
 const siteRoot = resolveSiteBaseUrl(Astro.site, import.meta.env.BASE_URL);
@@ -75,7 +79,7 @@ const faviconSvg =
 ---
 
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="dark" data-stars="off">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -104,6 +108,12 @@ const faviconSvg =
           document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
         } catch (_err) {
           document.documentElement.dataset.theme = "dark";
+        }
+        try {
+          var savedStars = localStorage.getItem("hf-catalogue-stars");
+          document.documentElement.dataset.stars = savedStars === "on" ? "on" : "off";
+        } catch (_err) {
+          document.documentElement.dataset.stars = "off";
         }
       })();
     </script>
@@ -245,6 +255,21 @@ const faviconSvg =
       <main class="site-main">
         <slot />
       </main>
+
+      {showFooter && (
+        <footer class="site-footer page-footer">
+          <div class="site-footer-inner">
+            <span class="page-footer-brand">Hyperflare Core Catalogue</span>
+            <div class="footer-links">
+              <a href={`${normalizedBase}about/`}>About</a>
+              <a href={`${normalizedBase}rss/`}>RSS Feed</a>
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a href={CONTRIBUTING_URL} target="_blank" rel="noopener noreferrer">Contributing</a>
+              <StarfieldToggle client:load />
+            </div>
+          </div>
+        </footer>
+      )}
     </div>
 
     <script is:inline>

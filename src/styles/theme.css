@@ -349,6 +349,7 @@ button {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='440' height='440' viewBox='0 0 440 440'%3E%3Cg fill-rule='nonzero'%3E%3Cpath d='M42 48 Q42 54 48 54 Q42 54 42 60 Q42 54 36 54 Q42 54 42 48 Z' fill='%23eef2ff' fill-opacity='0.62'/%3E%3Cpath d='M138 118 Q138 122 142 122 Q138 122 138 126 Q138 122 134 122 Q138 122 138 118 Z' fill='%23c7d2fe' fill-opacity='0.52'/%3E%3Cpath d='M224 44 Q224 51 231 51 Q224 51 224 58 Q224 51 217 51 Q224 51 224 44 Z' fill='%23ffe0b2' fill-opacity='0.58'/%3E%3Cpath d='M332 82 Q332 86.5 336.5 86.5 Q332 86.5 332 91 Q332 86.5 327.5 86.5 Q332 86.5 332 82 Z' fill='%23bae6fd' fill-opacity='0.55'/%3E%3Cpath d='M398 164 Q398 170 404 170 Q398 170 398 176 Q398 170 392 170 Q398 170 398 164 Z' fill='%23eef2ff' fill-opacity='0.48'/%3E%3Cpath d='M74 236 Q74 240.5 78.5 240.5 Q74 240.5 74 245 Q74 240.5 69.5 240.5 Q74 240.5 74 236 Z' fill='%23c7d2fe' fill-opacity='0.46'/%3E%3Cpath d='M192 268 Q192 275 199 275 Q192 275 192 282 Q192 275 185 275 Q192 275 192 268 Z' fill='%23eef2ff' fill-opacity='0.54'/%3E%3Cpath d='M308 242 Q308 246.5 312.5 246.5 Q308 246.5 308 251 Q308 246.5 303.5 246.5 Q308 246.5 308 242 Z' fill='%23ffd599' fill-opacity='0.52'/%3E%3Cpath d='M118 372 Q118 378 124 378 Q118 378 118 384 Q118 378 112 378 Q118 378 118 372 Z' fill='%23bae6fd' fill-opacity='0.48'/%3E%3Cpath d='M266 392 Q266 396.5 270.5 396.5 Q266 396.5 266 401 Q266 396.5 261.5 396.5 Q266 396.5 266 392 Z' fill='%23eef2ff' fill-opacity='0.5'/%3E%3Cpath d='M382 344 Q382 350 388 350 Q382 350 382 356 Q382 350 376 350 Q382 350 382 344 Z' fill='%23c7d2fe' fill-opacity='0.5'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 440px 440px;
   opacity: 0.72;
+  transition: opacity 280ms ease;
 }
 
 /* Layer 2: Larger accent 4-point sparkle stars with gentle shimmer */
@@ -360,6 +361,7 @@ button {
   background-size: 600px 600px;
   background-position: 90px 45px;
   opacity: 0.48;
+  transition: opacity 280ms ease;
   animation: star-shimmer 11s ease-in-out infinite alternate;
 }
 
@@ -401,6 +403,13 @@ button {
 [data-theme="light"] .starfield::after {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='600' viewBox='0 0 600 600'%3E%3Cg fill-rule='nonzero'%3E%3Cpath d='M96 92 Q96 101 105 101 Q96 101 96 110 Q96 101 87 101 Q96 101 96 92 Z' fill='%23ea580c' fill-opacity='0.32'/%3E%3Cpath d='M364 134 Q364 142 372 142 Q364 142 364 150 Q364 142 356 142 Q364 142 364 134 Z' fill='%234f46e5' fill-opacity='0.3'/%3E%3Cpath d='M516 248 Q516 257 525 257 Q516 257 516 266 Q516 257 507 257 Q516 257 516 248 Z' fill='%2364748b' fill-opacity='0.28'/%3E%3Cpath d='M188 386 Q188 394 196 394 Q188 394 188 402 Q188 394 180 394 Q188 394 188 386 Z' fill='%230284c7' fill-opacity='0.3'/%3E%3Cpath d='M442 486 Q442 495 451 495 Q442 495 442 504 Q442 495 433 495 Q442 495 442 486 Z' fill='%23d97706' fill-opacity='0.32'/%3E%3C/g%3E%3C/svg%3E");
   opacity: 0.42;
+  animation: none;
+}
+
+/* Hide sparkle stars by default while preserving the soft nebula wash */
+html[data-stars="off"] .starfield::before,
+html[data-stars="off"] .starfield::after {
+  opacity: 0;
   animation: none;
 }
 
@@ -2417,6 +2426,10 @@ button {
     padding: 0.9rem;
   }
 
+  .site-footer-inner {
+    padding-inline: 0.9rem;
+  }
+
   .core-grid,
   .model-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -3761,7 +3774,8 @@ button {
   font-weight: 600;
 }
 
-.catalogue-footer.has-compare-tray {
+.catalogue-footer.has-compare-tray,
+.site-shell:has(.compare-tray) .page-footer {
   margin-bottom: 5.5rem;
 }
 
@@ -4969,7 +4983,8 @@ button {
 }
 
 /* Flat Footer */
-.catalogue-footer {
+.catalogue-footer,
+.page-footer {
   background: transparent;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -4981,6 +4996,45 @@ button {
 
 .catalogue-footer .site-footer-inner {
   padding-inline: 0;
+}
+
+.page-footer-brand {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.starfield-toggle {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.starfield-toggle:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background: var(--bg-surface-hover);
+}
+
+.starfield-toggle.is-active {
+  color: var(--flare-gold);
+  border-color: rgba(255, 140, 43, 0.55);
+  background: rgba(255, 140, 43, 0.1);
+}
+
+[data-theme="light"] .starfield-toggle.is-active {
+  color: var(--flare-orange);
+  border-color: rgba(194, 65, 12, 0.45);
+  background: rgba(234, 88, 12, 0.08);
 }
 
 .release-header-kicker {
