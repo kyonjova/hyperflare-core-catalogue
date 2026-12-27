@@ -27,6 +27,10 @@
     {
       "id": "rickybrent",
       "note": "rickybrent"
+    },
+    {
+      "id": "aliasocracy",
+      "note": "DGX Spark (GB10 / SM121) cores"
     }
   ],
   "ignoreRepos": [],
