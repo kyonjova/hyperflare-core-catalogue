@@ -1,0 +1,51 @@
+name: GLM 5.4
+company: Z.ai
+family: GLM
+type: llm
+base_model: https://huggingface.co/zai-org/GLM-5.4
+
+variants:
+  warmind-duo:
+    name: WARMIND GLM-5.4 DUO
+
+cores:
+  - url: https://huggingface.co/jcartu/WARMIND-GLM-5.4-DUO-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-26
+    quant:
+      method: bvt
+      bpw: 3.3
+      details: Eidonix 3.30 bpw BVT v3.3 PAIR8K (eidonix/GLM-5.4-BVT-PAIR8K-3.30bpw) with SM120 speed waves, DCP=4 peer KV, DFlash2 speculation, GLM vision + video, and live unclamped WARMIND DUO per-request steering
+    metrics:
+      decode_c1_tps: 113.9
+      decode_peak_tps: 475.5
+      decode_peak_concurrency: 16
+      prefill_tps: 4091
+      kld: 0.027238
+      kld_origin: measured
+      context_tokens: 1048576
+      kv_cache_tokens: 588032
+      source: publisher
+      notes: "4x RTX PRO 6000 (gb202-tp4 DCP=4, 86.29 GiB/GPU loaded, Flagship v3): 113.9/116.7/106.4 C=1 (0K/64K/128K), 371.3 C=8, 475.5 C=16 (447.9 @ 128K), 4,091 32K / 3,617 128K cold prefill, 588K pure-VRAM KV (1M w/ host RAM extend), OOD-15 KLD 0.027238 stock / 0.032607 DUO."
+    notes: "Flagship v3 4x 96 GB SM120 TP4/DCP4 multimodal core (@gb202; vision + video, C=16, DFlash2, 1M context, WARMIND DUO); requires Flare built from main (post-v0.7.10 / v0.7.11+) for GLM video metadata."
+
+  - url: https://huggingface.co/jcartu/WARMIND-GLM-5.4-DUO-Rocket-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-26
+    quant:
+      method: bvt
+      bpw: 3.3
+      details: Eidonix 3.30 bpw BVT v3.3 PAIR8K (eidonix/GLM-5.4-BVT-PAIR8K-3.30bpw) language-model-only core with SM120 speed waves, 4-bit MLA-IsoCast mirrored active KV, DFlash2 speculation, and live unclamped WARMIND DUO per-request steering
+    metrics:
+      decode_c1_tps: 147.1
+      prefill_tps: 4194
+      kld: 0.028935
+      kld_origin: measured
+      kv_cache_tokens: 393216
+      source: publisher
+      notes: "4x RTX PRO 6000 (gb202-tp4 Rocket v3, 90.67 GiB/GPU pure VRAM, stock flare v0.7.10, C=2 profile): 147.1/147.2/146.6 flat C=1 (0K/64K/128K; 201.4 solo Python), 4,194 32K / 4,115 128K cold prefill, 393K pure-VRAM KV (+ 139K 4-bit mirrored active context), OOD-15 KLD 0.028935 stock / 0.031778 DUO."
+    notes: "Rocket v3 text-only solo/duo speed core (@gb202) for 4x 96 GB SM120 (pure VRAM, C=2, 4-bit MLA-IsoCast, DFlash2, WARMIND DUO); verified on unmodified stock flare v0.7.10."
