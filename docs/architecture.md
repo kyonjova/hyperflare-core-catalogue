@@ -104,9 +104,10 @@ All vocabularies live in `src/lib/vocab.ts` (and are mirrored in
 
 Built with Astro (`src/layouts/BaseLayout.astro`, `src/pages/`) and Svelte 5
 islands (`src/components/`), styled with a clean de-boxed hierarchy across both
-dark night-sky and light daylight-observatory themes (both featuring subtle
-4-point SVG sparkle starfields and a light/dark toggle via
-`ThemeToggle.svelte`). Header navigation links directly to `/publishers/`, `/about/`, a `Repos`
+dark night-sky and light daylight-observatory themes (soft astral nebula gradient
+always visible, with an opt-in 4-point sparkle starfield toggle via
+`StarfieldToggle.svelte` in the footer—off by default, persisted in
+`localStorage`—and a light/dark toggle via `ThemeToggle.svelte`). Header navigation links directly to `/publishers/`, `/about/`, a `Repos`
 dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
 `/submit/`, while the version tag links directly to `CHANGELOG.md`.
 

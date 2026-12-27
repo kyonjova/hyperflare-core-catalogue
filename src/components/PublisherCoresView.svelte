@@ -77,7 +77,7 @@
 </script>
 
 <section
-  class={["release-cores-section", showCompareTray && "has-compare-tray"]}
+  class="release-cores-section"
   aria-label={`Cores published by ${publisher}`}
 >
   {#if hardwareOptions.length > 1 || typeOptions.length > 1}
@@ -246,10 +246,6 @@
     display: flex;
     flex-direction: column;
     gap: 1rem;
-  }
-
-  .release-cores-section.has-compare-tray {
-    padding-bottom: 5.5rem;
   }
 
   .release-controls-bar {

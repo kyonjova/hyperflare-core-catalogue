@@ -2,6 +2,14 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [11.1.0] — 2026-12-26
+
+### Added
+- **Opt-in starry background toggle (`StarfieldToggle.svelte`, `BaseLayout.astro`, `CatalogueApp.svelte`, `theme.css`)**:
+  - Turned the 4-point sparkle stars **off by default** while preserving the soft astral nebula gradient across dark and light modes.
+  - Added a rounded outline-star toggle button in the bottom-right footer on every page (main catalogue + all subpages via a shared footer in `BaseLayout.astro`).
+  - Persists preference strictly client-side in `localStorage` (`hf-catalogue-stars`: `"on"` | `"off"`, wrapped in `try/catch`), applied before first paint in `<head>` with zero flash and cross-tab sync.
+
 ## [11.0.0] — 2026-12-25
 
 ### Added

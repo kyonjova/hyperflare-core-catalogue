@@ -9,7 +9,7 @@ const catalogue = loadProjectCatalogue({ includeHubMetadata: true });
 const curatedPicks = (recommendationsData.picks ?? []) as unknown as CuratedRecommendationPick[];
 ---
 
-<BaseLayout>
+<BaseLayout showFooter={false}>
   <CatalogueApp
     client:load
     catalogue={catalogue}
