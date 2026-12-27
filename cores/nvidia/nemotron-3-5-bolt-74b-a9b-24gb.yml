@@ -12,3 +12,12 @@ cores:
     quant:
       method: unknown
     notes: Signed gb10-tp1 package on Local Inference Lab; model card not yet published on Hugging Face.
+
+  - url: https://huggingface.co/aliasocracy/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-Flare-GB10-TP1/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-26
+    quant:
+      method: unknown
+      details: Built from nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB for 1x DGX Spark GB10 (23.4 GiB, 95 payloads)
+    notes: Signed 1x DGX Spark (GB10 / SM121) TP=1 core from nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB; 256K context, 4K prefill chunk, c=8, MTP-7 (widths 1, 8).
