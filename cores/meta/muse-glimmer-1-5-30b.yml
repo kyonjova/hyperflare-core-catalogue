@@ -162,3 +162,112 @@ cores:
       source: publisher
       notes: "2x DGX Spark GB10 (TP=2, Direct One-Shot CX7 RoCE, --max-concurrency 32, 25.05 GiB, 22.6s boot): DFlash-15 t=1.0 C=1 57.4 Prose / 124.7 mean (6.18 tok/step, t=0.0 130.9 mean), No-MTP 23.3 (92.3% DRAM BW), C=32@0K 496.3 wall / 600.2 post-TTFT, C=32@4K 170.1 / 517.7, cold prefill 3,292 (8K) / 3,353 (32K) / 2,829 (128K), 30.18M FP8 KV (30.69M No-MTP)."
     notes: 2x DGX Spark GB10 (SM121) TP=2 multimodal core (@gb10, Direct One-Shot RoCEv2, stock Flare v0.7.10+) built from original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD (step-00008353, 211.06M tok) with SM121 GEMM slippers (flashinfer#823) + Muse-Glimmer fusions & compact sparse verify (recipes#785/#788), 15-token DFlash-2 (--include-no-mtp), 50L MXFP8 vision (C=4), 1M context, and embedded Schema v2 Cobalt DUO runtime steering sidecar (steering_scale 0.0 bit-exact stock / 1.0 steered).
+
+  - url: https://huggingface.co/WynnD/Muse-Glimmer-1.5-30B-exl3-2.60bpw-QAD-FLARE-ga102
+    hardware: ga102
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: exl3
+      bpw: 2.6
+      components:
+        - scope: embeddings
+          method: bf16
+        - scope: mtp_head
+          method: int4
+        - scope: kv_cache
+          method: fp8
+      details: 2.60 bpw EXL3 mul1 QAD weights (BF16-Attention-Highway QAD + post-QAD attention re-quant) with Meta INT4 DFlash2 speculator, Ampere FP8 E4M3FN KV cache, and lossless BF16 embeddings in mapped host RAM
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 115.1
+      decode_peak_tps: 216.0
+      decode_peak_concurrency: 4
+      kld: 0.01675
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 1974272
+      source: publisher
+      notes: "1x RTX 3090 24 GiB (ga102-tp1, 10.69 GiB GPU weights + 2.50 GiB RAM embeddings): DFlash2 (draft_tokens=7) 115.1 C=1 mean (153.9 math / 106.6 code / 84.9 prose; 50.2 plain fallback), 216.0 GPU / 173.1 e2e C=4, 1.97M pure-VRAM FP8 KV (2.01M plain), GPQA Diamond 88.38% (175/198), Estonia 30/30, LAVD 10/10; source QAD FP64 OOD KLD 0.01675 Asst Eq (0.10773 All-Token) vs BF16."
+    notes: Single-GPU RTX 3090 / GA102 (24 GiB, SM86) text-only 2.60 bpw EXL3 QAD core with Meta INT4 DFlash2 speculative drafter + bundled plain fallback (--mtp-draft-tokens 0), FP8 KV cache, and 1M context.
+
+  - url: https://huggingface.co/JMNI-Labs/Muse-Glimmer-1.5-30B-Cobalt-FLARE/tree/gb202-tp1
+    hardware: gb202
+    variant: cobalt-duo
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: mxfp8
+        - scope: embeddings
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: original-el8 mixed-precision QAD checkpoint (W4A4 NVFP4 MLPs, MXFP8 attention, BF16 embeddings, MXFP8-packed QAD lm_head, 50L MXFP8 vision encoder), 15-token W4A16-NVFP4 DFlash-2 assistant, 52L calibrated FP8 KV cache, and embedded Schema v2 Cobalt runtime steering sidecar
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 236.7
+      decode_peak_tps: 819.5
+      decode_peak_concurrency: 8
+      prefill_tps: 10349.4
+      context_tokens: 1048576
+      kv_cache_tokens: 688128
+      source: publisher
+      notes: "1x RTX 5090 32 GiB (--memory-limit 30G --kv-cache-extend off, 25.22 GiB loaded, Cobalt scale=1.0): 236.7 C=1 @ 0K (249.3 med coding, 197.8 @ 32K, 179.8 @ 64K), 819.5 pure / 756.8 e2e C=8 @ 0K (1,180 sustained STEM C=8), 10,349.4 11.5K / 9,403.5 28K prefill, 688K calibrated FP8 KV; GPQA 88.38% (175/198), MATH-500 95.40%."
+    notes: Single-GPU RTX 5090 32 GiB full multimodal original-el8 QAD + Cobalt Schema v2 steering core (@gb202-tp1); per-request steering_scale (0.0 bit-exact stock / 1.0 Cobalt), 50L MXFP8 vision, 15-token DFlash-2, 1M context.
+
+  - url: https://huggingface.co/jcartu/WARMIND-Muse-Glimmer-1.5-30B-BVT-4.50bpw-DUO-FLARE-gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: bvt
+      bpw: 4.5
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: Eidonix 4.50 bpw Blackwell Vector Trellis (PAIR8K mixed R400/R500-DUAL2) dense weights with 50L BF16 vision, DFlash-2, FP8 KV cache, and decode-aware WARMIND DUO steering
+    metrics:
+      decode_c1_tps: 92.8
+      decode_peak_tps: 710.8
+      decode_peak_concurrency: 16
+      prefill_tps: 2060
+      context_tokens: 1048576
+      kv_cache_tokens: 10960896
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell 96 GB (gb202-tp1, 25.37 GiB loaded, Flare v0.7.10, lil-bench): 87.0/92.8/84.9 C=1 (0K/64K/128K; 173.3-175.1 Tetris coding), 419.9 C=8, 710.8 C=16, 2,060 32K / 1,906 128K cold prefill, 10.96M pure-VRAM FP8 KV; OOD-15 DUO drift KLD 0.001738."
+    notes: Single-GPU 96 GB SM120 full multimodal 4.50 bpw BVT dense core with 50L BF16 vision, DFlash-2, 1M context, and per-request WARMIND DUO steering.
+
+  - url: https://huggingface.co/jcartu/WARMIND-Muse-Glimmer-1.5-30B-BVT-A1D32-6.00bpw-DUO-FLARE-gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: bvt
+      bpw: 6.0
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: Eidonix 6.00 bpw Blackwell Vector Trellis (A1-D32 dual-plane) high-fidelity dense weights with 50L BF16 vision, DFlash-2, FP8 KV cache, and decode-aware WARMIND DUO steering
+    metrics:
+      decode_c1_tps: 69.2
+      decode_peak_tps: 545.9
+      decode_peak_concurrency: 16
+      prefill_tps: 1444
+      context_tokens: 1048576
+      kv_cache_tokens: 10256384
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell 96 GB (gb202-tp1, 29.77 GiB loaded, Flare v0.7.10, lil-bench): 67.7/69.2/63.3 C=1 (0K/64K/128K; 128.4-139.3 Tetris coding), 339.4 C=8, 545.9 C=16, 1,444 32K / 1,366 128K cold prefill, 10.26M pure-VRAM FP8 KV; OOD-15 DUO drift KLD 0.001597."
+    notes: Single-GPU 96 GB SM120 high-fidelity full multimodal 6.00 bpw BVT (A1-D32) dense core with 50L BF16 vision, DFlash-2, 1M context, and per-request WARMIND DUO steering.

@@ -307,3 +307,33 @@ cores:
       source: publisher
       notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 pure VRAM 81.27 GiB/GPU, flare v0.7.10, lil-bench): 199.3 stock / 185.1 WARMIND C=1 @ 0K, 1,333.0 C=16 / 1,334.1 C=24 sustained, 9,929 32K / 9,821 128K prefill, 2.82M pure-VRAM KV, GPQA Diamond 90.91% (180/198)."
     notes: Pure-VRAM 2x 96 GB SM120 core pairing Eidonix BVT v3.1 (2.50 bpw) with WARMIND DUO per-request steering & opt-in guardrails; C=24, MTP-5, Pixtral vision, 1M context.
+
+  - url: https://huggingface.co/eidonix/NemoChonk-Flash-422B-BVT-PAIR8K-2.75bpw-TP2-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-28
+    quant:
+      method: bvt
+      bpw: 2.75
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: bf16
+        - scope: other
+          method: mxfp8
+      details: Pure zero-QAD 2.75 bpw BVT v3.3 PAIR8K routed MoE (Safe256 protection, pre-Hadamard dead-row zeroing), MXFP8 GDP (other component), lossless bit-exact BF12 lm_head, NVFP4 MTP-5 draft head, and BF16 dense/attention/Pixtral vision
+    metrics:
+      decode_c1_tps: 152.9
+      decode_peak_tps: 561.0
+      decode_peak_concurrency: 8
+      prefill_tps: 8779.6
+      kld: 0.04143
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 1572864
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 DCP=2, 85.82 GiB/GPU pure VRAM, flare v0.7.11): 152.9 C=1, 381.1 C=4, 561.0 C=8 (MTP-5), 8,677.1 16.6K / 8,779.6 66.6K cold prefill, 1.57M MTP-5 / 1.65M No-MTP pure-VRAM KV; upstream checkpoint EidoCal eval_confirm_1152 KL 0.04143 (94.63% T1; eval_dev_384 0.03538)."
+    notes: Pure-VRAM 2x 96 GB SM120 TP2/DCP2 BVT v3.3 PAIR8K (2.75 bpw, zero QAD) core (@gb202, 163.0 GiB weights); C=32, packed + mixed prefill, MTP-5 + No-MTP, Pixtral vision (C=4), 1M context, Flare v0.7.11+.

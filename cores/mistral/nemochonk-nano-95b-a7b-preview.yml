@@ -247,3 +247,63 @@ cores:
       source: publisher
       notes: "1x RTX PRO 6000 Blackwell (gb202-tp1, 62.15 GiB fixed VRAM, 0 B offload): 391.8 C=1 avg (489.9 1s-pk MTP-3 / 495.6 pk MTP-7), 2,081 C=16, 29.3K prefill, 5.28M VRAM KV (32.27 GiB), 0.00000 live prefill KL vs unmodified baseline."
     notes: "Production-signed single-GPU 96 GB SM120 TP1 core (@gb202, 62.15 GiB pure VRAM, 0 B offload); Compact-Sparse C2, Pixtral vision, C=16, adaptive MTP-7 + No-MTP, 1M context."
+
+  - url: https://huggingface.co/WynnD/NemoChonk-Nano-95B-A7B-Preview-exl3-1.78bpw-QAD-FLARE-ga102
+    hardware: ga102
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: exl3
+      bpw: 1.78
+      details: 1.78 bpw EXL3 V5 Overnight 4K QAD weights (language-model-only, vision encoder omitted to fit 24 GiB VRAM) with MTP-3 speculative decoding
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 194.7
+      prefill_tps: 2770
+      kld: 0.03594
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 1048704
+      source: publisher
+      notes: "1x RTX 3090 24 GiB (ga102-tp1, 22.14 GiB fixed VRAM, C=2, MTP-3): 194.7 C=1 decode (2.98 tok/round), 2,616-2,770 cold prefill (2,652 @ 128K), 1.05M KV (135K VRAM + 914K RAM), GPQA Diamond 90.91% (180/198), Estonia 30/30, LAVD 10/10; source 8K FP64 Asst KLD 0.03594 vs native MXFP4."
+    notes: Single-GPU RTX 3090 / GA102 (24 GiB, SM86) 1.78 bpw EXL3 V5 Overnight QAD text-only core (--language-model-only, C=2, MTP-3, 1M context); requires Ampere sm_86 EXL3 Flare build.
+
+  - url: https://huggingface.co/WynnD/NemoChonk-Nano-95B-A7B-Preview-exl3-1.73bpw-v7-QAD-FLARE-ga102
+    hardware: ga102
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: exl3
+      bpw: 1.73
+      components:
+        - scope: embeddings
+          method: bf16
+      details: 1.73 bpw EXL3 V7 (3-tier damped MCKP + dead-pair zeroing + BF16-backbone QAD + 5/5 dense re-quant) with pinned host-RAM BF16 embeddings (1.50 GiB) and MTP-3 speculative decoding
+    techniques: [qad]
+    metrics:
+      kld: 0.02723
+      kld_origin: upstream
+      context_tokens: 1048576
+      source: publisher
+      notes: "1x RTX 3090 24 GiB (ga102-tp1, C=2, MTP-3, --kv-cache-extend 1M): LiveCodeBench-60 85.0% (51/60), GPQA Diamond 88.38% (175/198), Estonia 30/30, LAVD 10/10; source 8K FP64 Asst KLD 0.02723 (24-item GPQA Asst KLD 0.06611)."
+    notes: Single-GPU RTX 3090 / GA102 (24 GiB, SM86) 1.73 bpw EXL3 V7 QAD core with pinned host-RAM BF16 embeddings, C=2, MTP-3, and 1M context (--kv-cache-extend 1M).
+
+  - url: https://huggingface.co/WynnD/NemoChonk-Nano-95B-A7B-Preview-exl3-1.73bpw-v8-EidoCal-QAD-FLARE-ga102
+    hardware: ga102
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: exl3
+      bpw: 1.73
+      components:
+        - scope: embeddings
+          method: bf16
+      details: 1.73 bpw EXL3 V8 (eidonix/eidocal-ptq v1.1.0 mix_E calibration + 17-domain/multilingual 21M-token BF16-backbone QAD + 3-tier damped MCKP + dead-pair zeroing) with pinned host-RAM BF16 embeddings (1.50 GiB) and MTP-3 speculative decoding
+    techniques: [qad]
+    metrics:
+      kld: 0.03147
+      kld_origin: upstream
+      context_tokens: 1048576
+      source: publisher
+      notes: "1x RTX 3090 24 GiB (ga102-tp1, C=2, MTP-3, --kv-cache-extend 1M): GPQA Diamond 88.38% (175/198, Physics 97.7%), 65.85% MTP-3 accept/offer; source 8K FP64 Asst KLD 0.03147 (24-item GPQA Asst KLD 0.05855)."
+    notes: Single-GPU RTX 3090 / GA102 (24 GiB, SM86) 1.73 bpw EXL3 V8 EidoCal QAD core (17-domain/multilingual) with pinned host-RAM BF16 embeddings, C=2, MTP-3, and 1M context (--kv-cache-extend 1M).

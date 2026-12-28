@@ -31,6 +31,10 @@
     {
       "id": "aliasocracy",
       "note": "DGX Spark (GB10 / SM121) cores"
+    },
+    {
+      "id": "WynnD",
+      "note": "Ampere (GA102 / SM86) EXL3 QAD cores"
     }
   ],
   "ignoreRepos": [],

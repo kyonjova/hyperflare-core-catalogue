@@ -225,3 +225,33 @@ cores:
       source: publisher
       notes: "2x RTX PRO 6000 Blackwell 96 GB TP2 (1M context; requires ds41-trellismx-engine PR #161 build)."
     notes: 2x RTX PRO 6000 Blackwell TP2 core (@gb202); text + vision, MTP, 1M context (requires PR #161 engine build).
+
+  - url: https://huggingface.co/aliasocracy/DeepSeek-V4.1-Flash-EXL3-2.9bpw-Flare-GB10-TP2
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-28
+    quant:
+      method: exl3
+      bpw: 2.9
+      components:
+        - scope: lm_head
+          method: exl3
+          bpw: 6
+        - scope: shared_experts
+          method: exl3
+        - scope: mtp_head
+          method: exl3
+          bpw: 4
+      details: "Mia-AiLab EXL3 EAQ v1 2.90 bpw (mul1: 35 MoE layers 3-bit, 5 layers 2-bit, MTP 4-bit, attention 5-bit, shared experts 4-5-bit, lm_head 6-bit, native vision, unquantized 188.8 GiB Engram shards)"
+    metrics:
+      decode_c1_tps: 49.0
+      decode_peak_tps: 110.6
+      decode_peak_concurrency: 8
+      prefill_tps: 3880
+      kld: 0.0137
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 5082624
+      source: publisher
+      notes: "2x DGX Spark GB10 TP2 (internal NVMe, 2-rail CX7 RoCEv2, 108.25 GiB/Spark loaded, C=8, DSpark MTP-7): 49.0 C=1 (29.8 No-MTP), 78.9 C=4, 110.6 C=8, 3,089 5K / 3,733 20K / 3,880 80K cold prefill, 5.08M KV; upstream Mia-AiLab EAQ v1 KLD 0.0137 (96.6% Top-1)."
+    notes: Signed 2x DGX Spark GB10 TP2 core (395 GiB total / ~198 GiB per Spark on internal NVMe); text + vision, DSpark MTP-7 + No-MTP, 1M context.
