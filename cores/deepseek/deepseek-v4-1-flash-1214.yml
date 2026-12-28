@@ -528,7 +528,7 @@ cores:
 
   - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-BVT33-PAIR8K-2.60bpw-FLARE/tree/gb202
     hardware: gb202
-    tp: [2]
+    tp: [1, 2]
     added: 2026-12-25
     quant:
       method: bvt
@@ -536,17 +536,17 @@ cores:
       details: 2.600 bpw BVT v3.3 PAIR8K (single-plane E4M3xE4M3 Pure-CuTeDSL SM120) distilled with full-weight 543.6B On-Policy T=1.0 QAD v2.2 (268.44M tokens)
     techniques: [qad]
     metrics:
-      decode_c1_tps: 269.8
-      decode_peak_tps: 1428.5
+      decode_c1_tps: 303.3
+      decode_peak_tps: 1443.7
       decode_peak_concurrency: 16
-      prefill_tps: 31900
+      prefill_tps: 31800
       kld: 0.02582
       kld_origin: measured
       context_tokens: 1048576
-      kv_cache_tokens: 4310784
+      kv_cache_tokens: 4281600
       source: publisher
-      notes: "2x RTX PRO 6000 (flare v0.7.8): gb202-tp2-dcp2 269.8 C=1 (403.9-408.1 coding) / 1,428.5 C=16 / 31.9K prefill / 4.31M KV / OOD15 KL 0.02582; gb202-tp2 265.4 C=1 / 1,472.3 C=16 / 32.0K prefill / 2.13M KV."
-    notes: "Unified LCM=2 2-deployment BVT v3.3 PAIR8K core (@gb202, 372.64 GiB: gb202-tp2-dcp2 + gb202-tp2); pure-VRAM 2x 96 GB SM120, vision, 1M context (flare >= v0.7.7 for DCP=2)."
+      notes: "1x or 2x RTX PRO 6000 (flare v0.7.8+): gb202-tp2-dcp2 303.3 C=1 (408 coding) / 1,443.7 C=16 / 31.8K 128K prefill / 4.28M KV / OOD15 KL 0.0258; gb202-tp2 426 coding / 1,472 C=16 / 2.10M KV; gb202-tp1-pool (1x 96 GB tiered RAM) 62.9 C=1 / 102.5 C=4 / 1.05M KV."
+    notes: "Unified LCM=2 3-deployment BVT v3.3 PAIR8K core (@gb202, ~372 GiB: gb202-tp2-dcp2, gb202-tp2, gb202-tp1-pool); 1x or 2x 96 GB SM120, vision, strict-tool grammar delivery, 1M context (flare >= v0.7.7)."
 
   - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-TrellisMX-2.50bpw-FLARE/tree/gb202
     hardware: gb202
@@ -662,3 +662,104 @@ cores:
       source: publisher
       notes: "2x RTX PRO 6000 (gb202-tp2-dcp2 pure VRAM, flare >= v0.7.9): 270.4/274.2 C=1 (0K/128K), 930.1/934.5 C=8, 1,376.5/1,375.0 C=16, 34,371 128K cold prefill, 4.49M pure-VRAM KV, GPQA 91.92%; 0.02582 OOD15 KLD credited to upstream Festr PAIR8K QAD v2.2."
     notes: "Production-signed 2x 96 GB SM120 TP2/DCP2 v4.0 core (@gb202, pure VRAM); PAIR8K 2.60 bpw QAD v2.2 + MTP-7 BVT v3.2 + 4-way vision + per-request WARMIND DUO steering (flare >= v0.7.9)."
+
+  - url: https://huggingface.co/FujitsuPolycom/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-TP4/tree/gb10
+    hardware: gb10
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-28
+    quant:
+      method: bvt
+      bpw: 2.6
+      components:
+        - scope: mtp_head
+          method: mxfp8
+      details: D-Rock BVT v3.3 + Festr PAIR8K 2.600 bpw MoE bank (TP=2 x EP=2 routed MoE, TP=4 dense spine) + QAD v2.2 spine + inline CSF + MXFP8 MTP-7 draft head + BF16 MLA + live WARMIND-1214 DUO v4.0 steering sidecar
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 71.0
+      decode_peak_tps: 548.2
+      decode_peak_concurrency: 32
+      prefill_tps: 12244
+      kld: 0.0258
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 55100000
+      source: publisher
+      notes: "4x DGX Spark GB10 (gb10-tp4-cluster, TP=2xEP=2 MoE, 51.3-52.6 GiB/GPU, C=32, 16K chunk): 65.4-71.0 general C=1 (147-155 Rust / 144 JSON / 86 @ 128K), 548.2 mean (560.7 peak) C=32, 12,244 128K / 12,200 256K prefill, 55.1M-57.1M pure-VRAM KV; 0.0258 KL from upstream Festr PAIR8K QAD v2.2."
+    notes: Production-signed 4x DGX Spark GB10 TP4 (TP=2xEP=2 MoE) WARMIND-1214 v4.0 BVT33 PAIR8K DUO core (@gb10); 4-way vision, MXFP8 MTP-7 + No-MTP, cross-arch Selene KV sharing with @gb202, 1M context, Flare v0.7.10+.
+
+  - url: https://huggingface.co/FujitsuPolycom/WARMIND-1214-BVT33-PAIR8K-DUO-v4.0-Flare-TP4/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-28
+    quant:
+      method: bvt
+      bpw: 2.6
+      components:
+        - scope: mtp_head
+          method: nvfp4
+      details: D-Rock BVT v3.3 + Festr PAIR8K 2.600 bpw MoE bank (TP=2 x EP=2 routed MoE, TP=4 dense spine) + QAD v2.2 spine + inline CSF + NVFP4 MTP-7 draft head + live WARMIND-1214 DUO v4.0 steering sidecar
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 309.7
+      decode_peak_tps: 3049.8
+      decode_peak_concurrency: 32
+      prefill_tps: 64000
+      kld: 0.0258
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 52240000
+      source: publisher
+      notes: "4x RTX PRO 6000 Blackwell (gb202-tp4, TP=2xEP=2 MoE, 49.3-50.6 GiB/GPU, C=32, 16K chunk): 309.7 C=1 @ 128K (258.0 prose / 402.5 Rust / 497.2 Python / 517.8 JSON), 3,049.8 C=32, 63.1K 128K / 64.0K 256K prefill, 52.24M pure-VRAM KV; 0.0258 KL from upstream Festr PAIR8K QAD v2.2."
+    notes: Production-signed 4x RTX PRO 6000 Blackwell TP4 (TP=2xEP=2 MoE) WARMIND-1214 v4.0 BVT33 PAIR8K DUO core (@gb202); 4-way vision, NVFP4 MTP-7 + No-MTP, cross-arch Selene KV sharing with @gb10, 1M context, Flare v0.7.10+.
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-BVT33-PAIR8K-DUO-v4.1-TP2-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [2]
+    added: 2026-12-28
+    quant:
+      method: bvt
+      bpw: 2.6
+      components:
+        - scope: mtp_head
+          method: bvt
+      details: Festr full-weight 543.6B QAD v2.2 PAIR8K 2.6000 bpw MoE bank and retrained non-MoE spine with pre-encoded MTP-7 BVT v3.2 draft bank, Blackwell SM120 Speed Drop tuning, 4-way vision, and live per-request WARMIND DUO steering
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 290.5
+      decode_peak_tps: 1509.9
+      decode_peak_concurrency: 16
+      prefill_tps: 36802
+      kld: 0.02582
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 1805824
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 pure VRAM, flare >= v0.7.10, lil-bench): 284.4/290.5/287.4 C=1 (0K/64K/128K), 991.2 C=8, 1,509.9 C=16, 36,254 32K / 36,802 128K cold prefill, 1.81M pure-VRAM KV; 0.02582 OOD15 KLD credited to upstream Festr PAIR8K QAD v2.2."
+    notes: Production-signed 2x 96 GB SM120 TP2 v4.1 Speed Drop core (@gb202, pure VRAM); PAIR8K 2.60 bpw QAD v2.2 + MTP-7 BVT v3.2 + 4-way vision + per-request WARMIND DUO steering (flare >= v0.7.10).
+
+  - url: https://huggingface.co/jcartu/WARMIND-1214-DUO-v4.1-TP4-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: warmind-duo
+    tp: [4]
+    added: 2026-12-28
+    quant:
+      method: mxfp4
+      components:
+        - scope: kv_cache
+          method: fp8
+      details: Lossless MXFP4-CSF routed experts with re-tuned Blackwell prefill/persistent-decode execution, leaner scratch footprint, FP8 KV cache, and inline per-request WARMIND DUO steering
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 454.6
+      decode_peak_tps: 2271.8
+      decode_peak_concurrency: 16
+      prefill_tps: 80408
+      context_tokens: 1048576
+      kv_cache_tokens: 23046784
+      source: publisher
+      notes: "4x RTX PRO 6000 Blackwell (gb202-tp4 pure VRAM, 74.99 GiB/GPU, C=64 cap, lil-bench): 441.7/454.6/448.1 C=1 (0K/64K/128K), 1,596.8 C=8, 2,271.8 C=16, 76,042 32K / 80,408 128K cold prefill, 23.05M pure-VRAM FP8 KV."
+    notes: Dedicated peak-speed 4x 96 GB SM120 TP4 v4.1 Speed Drop lossless MXFP4-CSF core (@gb202); text + vision, C=64, per-request WARMIND DUO steering.
