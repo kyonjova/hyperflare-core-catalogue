@@ -151,16 +151,16 @@ cores:
       details: original-el8 mixed-precision QAD checkpoint (52L W4A4 NVFP4 MLPs, 52L MXFP8 attention, 50L MXFP8 vision tower, QAD BF16 embeddings), --online-mxfp8 repacked lm_head, calibrated per-layer FP8 (e4m3) KV cache, 15-token W4A16-NVFP4 DFlash-2 assistant, and Schema v2 Cobalt DUO sidecar
     techniques: [qad]
     metrics:
-      decode_c1_tps: 124.7
-      decode_peak_tps: 600.2
+      decode_c1_tps: 144
+      decode_peak_tps: 610.4
       decode_peak_concurrency: 32
-      prefill_tps: 3353.1
-      kld: 0.04693
+      prefill_tps: 3599.3
+      kld: 0.04748
       kld_origin: upstream
       context_tokens: 1048576
-      kv_cache_tokens: 30179328
+      kv_cache_tokens: 30556160
       source: publisher
-      notes: "2x DGX Spark GB10 (TP=2, Direct One-Shot CX7 RoCE, --max-concurrency 32, 25.05 GiB, 22.6s boot): DFlash-15 t=1.0 C=1 57.4 Prose / 124.7 mean (6.18 tok/step, t=0.0 130.9 mean), No-MTP 23.3 (92.3% DRAM BW), C=32@0K 496.3 wall / 600.2 post-TTFT, C=32@4K 170.1 / 517.7, cold prefill 3,292 (8K) / 3,353 (32K) / 2,829 (128K), 30.18M FP8 KV (30.69M No-MTP)."
+      notes: "2x GB10 (TP=2, Direct RoCE, c=32, R3 Opt gb10-tp2-202612282027, 25.66 GiB, 21.8s boot, el8 step-00010590 85.9% 7-suite + recipes#804-#807): DFlash-15 t=1.0 C=1 51.2 Prose / 144.0 mean (5.63 tok/step, 51.3 ms/rd; t=0.0 112.5 mean), No-MTP 23.8/23.7 (30.64M KV), C=32@0K 509.9/610.4 (t=0 497.6/580.3), C=32@4K 180.4/479.4, cold prefill 3,494 (8K) / 3,599 (32K) / 3,466 (64K) / 3,035 (128K), 30.56M FP8 KV."
     notes: 2x DGX Spark GB10 (SM121) TP=2 multimodal core (@gb10, Direct One-Shot RoCEv2, stock Flare v0.7.10+) built from original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD (step-00008353, 211.06M tok) with SM121 GEMM slippers (flashinfer#823) + Muse-Glimmer fusions & compact sparse verify (recipes#785/#788), 15-token DFlash-2 (--include-no-mtp), 50L MXFP8 vision (C=4), 1M context, and embedded Schema v2 Cobalt DUO runtime steering sidecar (steering_scale 0.0 bit-exact stock / 1.0 steered).
 
   - url: https://huggingface.co/WynnD/Muse-Glimmer-1.5-30B-exl3-2.60bpw-QAD-FLARE-ga102
