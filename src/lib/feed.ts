@@ -73,13 +73,17 @@ export function buildCoreFeedSummary(core: NormalizedCore): string {
       metricBits.push(`Decode C1: ${formatTps(core.metrics.decode_c1_tps)}`);
     }
     if (core.metrics.prefill_tps !== undefined) {
-      metricBits.push(`Prefill: ${formatTps(core.metrics.prefill_tps)}`);
+      const label =
+        core.type === "embedding" || core.type === "reranker" ? "Encode" : "Prefill";
+      metricBits.push(`${label}: ${formatTps(core.metrics.prefill_tps)}`);
     }
     if (core.metrics.kld !== undefined) {
       metricBits.push(`KLD: ${formatKld(core.metrics.kld)}`);
     }
     if (core.metrics.kv_cache_tokens !== undefined) {
       metricBits.push(`KV: ${formatTokens(core.metrics.kv_cache_tokens)}`);
+    } else if (core.metrics.context_tokens !== undefined) {
+      metricBits.push(`Ctx: ${formatTokens(core.metrics.context_tokens)}`);
     }
     if (metricBits.length > 0) {
       parts.push(`Metrics: ${metricBits.join(" · ")}.`);
@@ -139,7 +143,7 @@ export function buildRssXml(
     "  <channel>",
     "    <title>Hyperflare Core Catalogue</title>",
     `    <link>${escapeXml(normalizedRoot)}</link>`,
-    "    <description>Newly added Hyperflare LLM, diffusion, OCR, and TTS model cores across NVIDIA Blackwell, Ada Lovelace, and Ampere GPUs.</description>",
+    "    <description>Newly added Hyperflare LLM, diffusion, OCR, TTS, embedding, and reranker model cores across NVIDIA Blackwell, Ada Lovelace, and Ampere GPUs.</description>",
     "    <language>en-us</language>",
     `    <lastBuildDate>${escapeXml(buildDate.toUTCString())}</lastBuildDate>`,
     `    <atom:link href="${escapeXml(feedUrl)}" rel="self" type="application/rss+xml" />`,

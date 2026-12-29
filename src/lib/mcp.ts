@@ -39,7 +39,7 @@ import {
 } from "./vocab.js";
 
 export const MCP_SERVER_NAME = "hyperflare-core-catalogue";
-export const MCP_SERVER_VERSION = "11.1.0";
+export const MCP_SERVER_VERSION = "12.0.0";
 export const DEFAULT_GITHUB_REPO = "kyonjova/hyperflare-core-catalogue";
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"] as const;
 
@@ -107,7 +107,7 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "search_cores",
     description:
-      "Search and filter Hyperflare LLM, diffusion, OCR, and TTS cores by query, type, hardware die, TP size, quantization method, component precision (e.g. kv_cache:fp8), techniques, capabilities, license, host, BPW range, or publisher. Returns matching cores with synthesized flare download commands (null for non-Hugging Face hosts).",
+      "Search and filter Hyperflare LLM, diffusion, OCR, TTS, embedding, and reranker cores by query, type, hardware die, TP size, quantization method, component precision (e.g. kv_cache:fp8), techniques, capabilities, license, host, BPW range, or publisher. Returns matching cores with synthesized flare download commands (null for non-Hugging Face hosts).",
     inputSchema: {
       type: "object",
       additionalProperties: false,

@@ -32,7 +32,14 @@ export const HARDWARE_MAP: Record<HardwareId, HardwareInfo> = Object.fromEntries
   HARDWARE_LIST.map((h) => [h.id, h]),
 ) as unknown as Record<HardwareId, HardwareInfo>;
 
-export const RELEASE_TYPES = ["llm", "diffusion", "ocr", "tts"] as const;
+export const RELEASE_TYPES = [
+  "llm",
+  "diffusion",
+  "ocr",
+  "tts",
+  "embedding",
+  "reranker",
+] as const;
 export type ReleaseType = (typeof RELEASE_TYPES)[number];
 
 export const RELEASE_TYPE_LABELS: Record<ReleaseType, string> = {
@@ -40,6 +47,8 @@ export const RELEASE_TYPE_LABELS: Record<ReleaseType, string> = {
   diffusion: "Diffusion",
   ocr: "OCR",
   tts: "TTS",
+  embedding: "Embedding",
+  reranker: "Reranker",
 };
 
 export const PRECISION_METHODS = [
@@ -141,7 +150,7 @@ export const TECHNIQUE_HINTS: Record<TechniqueId, string> = {
 export const METRIC_HINTS = {
   decode_c1_tps: "Single-user generation speed (tokens/sec at concurrency 1). Higher feels snappier interactively.",
   decode_peak_tps: "Aggregate generation throughput across multiple concurrent requests (tokens/sec).",
-  prefill_tps: "Prompt ingestion speed (tokens/sec on cold prefill). Higher means faster time-to-first-token on long prompts.",
+  prefill_tps: "Prompt ingestion speed (cold prefill tok/s) or peak encode throughput (tok/s) for embedding/reranker cores.",
   kld: "KL Divergence vs. unquantized reference weights — measures quantization quality loss. Lower is closer to the original model.",
   bpw: "Average bits per weight — smaller means less VRAM/disk needed; compare KLD rather than BPW across different quant families.",
   tp: "Tensor Parallelism — number of GPUs required to shard and run the core together (e.g., TP2 = 2 GPUs).",

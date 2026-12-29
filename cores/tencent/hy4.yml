@@ -1,0 +1,32 @@
+name: Hy4
+company: Tencent
+family: Hunyuan
+type: llm
+base_model: https://huggingface.co/tencent/Hy4
+
+cores:
+  - url: https://huggingface.co/ebfio/Hy4-NVFP4-FLARE/tree/gb300
+    hardware: gb300
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: bf16
+        - scope: mtp_head
+          method: mxfp8
+        - scope: other
+          method: mxfp8
+      details: 100% lossless dynamic 4-over-6 NVFP4 routed MoE (from RedHatAI/Hy4-NVFP4, inline 4-bit csf_tma_v2 compression, exact +/-10.0 SwiGLU clamp), online MXFP8 non-expert dense projections (other component) and 5-layer DFly2 drafter, and BF16/FP32 target lm_head
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 101.4
+      decode_peak_tps: 118.5
+      decode_peak_concurrency: 4
+      prefill_tps: 7563
+      context_tokens: 1048576
+      kv_cache_tokens: 1048576
+      source: publisher
+      notes: "1x DGX Station GB300 (SM103, 250.7 GiB HBM3e + Grace RAM, 402.54 GiB total, selective 8-SM TMA prefill stager, DFly2 k=6): 101.4 peak code C=1, 99.6 mean / 118.5 peak tool C=4, 7,563 8K / 7,346 32K / 6,702 128K cold prefill, 1.05M KV (643K HBM3e + 406K Grace RAM)."
+    notes: "Production-signed single-GB300 (SM103) Hy4-v4 text-only Parallax core (@gb300, 402.54 GiB); 5-layer DFly2 (k=6), SCORED_PREFILL prompt-logprobs, HY_ARGUMENT_TAGS tool calling (use bundled main/bin/linux-aarch64/flare)."

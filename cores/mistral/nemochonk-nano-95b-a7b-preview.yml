@@ -307,3 +307,58 @@ cores:
       source: publisher
       notes: "1x RTX 3090 24 GiB (ga102-tp1, C=2, MTP-3, --kv-cache-extend 1M): GPQA Diamond 88.38% (175/198, Physics 97.7%), 65.85% MTP-3 accept/offer; source 8K FP64 Asst KLD 0.03147 (24-item GPQA Asst KLD 0.05855)."
     notes: Single-GPU RTX 3090 / GA102 (24 GiB, SM86) 1.73 bpw EXL3 V8 EidoCal QAD core (17-domain/multilingual) with pinned host-RAM BF16 embeddings, C=2, MTP-3, and 1M context (--kv-cache-extend 1M).
+
+  - url: https://huggingface.co/timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE/tree/gb202
+    hardware: gb202
+    build: csf
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: mxfp8
+        - scope: other
+          method: bf16
+      details: 100% bit-exact stock MXFP4 routed experts with lossless CSF scales, original BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, MXFP8 LocalSpark Mode B adaptive MTP-7 drafter, and native Pixtral vision
+    techniques: [csf]
+    metrics:
+      decode_c1_tps: 186.1
+      decode_peak_tps: 2023.2
+      decode_peak_concurrency: 32
+      prefill_tps: 19500
+      context_tokens: 1048576
+      kv_cache_tokens: 6963200
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell (gb202-tp1, 59.05 GiB loaded pure VRAM, C=32): 186.1/182.8 C=1 (0K/128K), 1,386.4 C=16, 2,023.2 C=32 (0K; 1,895.5 @ 128K), 19.5K 32K / 19.0K 64K / 18.4K 128K prefill, 6.96M pure-VRAM KV."
+    notes: "Production-signed single-GPU 96 GB SM120 LocalSpark Mode B lossless CSF core (@gb202, 59.05 GiB pure VRAM); persistent SM120 megakernels, Pixtral vision (C=4), C=32, adaptive MTP-7, 1M context."
+
+  - url: https://huggingface.co/timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE/tree/gb202-e4m1
+    hardware: gb202
+    build: e4m1
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: mxfp4
+      components:
+        - scope: lm_head
+          method: bf12
+        - scope: mtp_head
+          method: mxfp8
+        - scope: other
+          method: bf16
+      details: Compact-Sparse C2 6-bit e4m1 w2 routed experts (27/29 MoE layers bit-exact), original BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, MXFP8 LocalSpark Mode B adaptive MTP-7 drafter, and native Pixtral vision
+    metrics:
+      decode_c1_tps: 187.6
+      decode_peak_tps: 2232.6
+      decode_peak_concurrency: 32
+      prefill_tps: 18000
+      kld: 0.00578
+      kld_origin: measured
+      context_tokens: 1048576
+      kv_cache_tokens: 5068096
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell (gb202-e4m1, 68.36 GiB loaded pure VRAM, C=32): 187.6/179.0 C=1 (0K/128K; 248.5 coding), 1,526.1 C=16, 2,232.6 C=32 (0K; 1,956.0 @ 128K), 18.0K 32K / 16.9K 128K prefill, 5.07M pure-VRAM KV, KLD 0.00578 vs stock BF16 GDP."
+    notes: "Production-signed single-GPU 96 GB SM120 LocalSpark Mode B max-throughput Compact-Sparse C2 e4m1 core (@gb202-e4m1, 68.36 GiB pure VRAM); Pixtral vision (C=4), C=32, adaptive MTP-7, 1M context."

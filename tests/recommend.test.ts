@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   computeAutoTradeoffPicks,
   coreFitsVramBudget,
+  filterCoresForGuided,
+  formatCoreOutcomeSummary,
   matchCuratedRecommendations,
   validateRecommendationsData,
   type CuratedRecommendationPick,
@@ -252,5 +254,59 @@ describe("recommend engine", () => {
         releaseId: null,
       }).map((r) => r.pick.id),
     ).toEqual(["llm-96gb"]);
+  });
+
+  it("supports embedding and reranker tasks with encode throughput fallback", () => {
+    const embedCore = makeCore({
+      id: "huggingface:local-inference-lab/bge-m3-flare:gb202:",
+      type: "embedding",
+      hardware: "gb202",
+      tp: [1],
+      quant: { method: "bf16", components: [] },
+      metrics: {
+        prefill_tps: 445411,
+        context_tokens: 8192,
+        source: "publisher",
+      },
+    });
+    const rerankCore = makeCore({
+      id: "huggingface:local-inference-lab/bge-reranker-v2-m3-flare:gb202:",
+      type: "reranker",
+      hardware: "gb202",
+      tp: [1],
+      quant: { method: "bf16", components: [] },
+      metrics: {
+        prefill_tps: 473013,
+        context_tokens: 8192,
+        source: "publisher",
+      },
+    });
+
+    expect(
+      filterCoresForGuided([embedCore, rerankCore], {
+        hardware: "gb202",
+        tp: 1,
+        vramLimitGiB: 32,
+        task: "embedding",
+        releaseId: null,
+      }).map((c) => c.id),
+    ).toEqual([embedCore.id]);
+
+    expect(
+      filterCoresForGuided([embedCore, rerankCore], {
+        hardware: "gb202",
+        tp: 1,
+        vramLimitGiB: 32,
+        task: "reranker",
+        releaseId: null,
+      }).map((c) => c.id),
+    ).toEqual([rerankCore.id]);
+
+    const auto = computeAutoTradeoffPicks([embedCore]);
+    expect(auto.isSparsityFallback).toBe(false);
+    const fastest = auto.picks[0]?.badges.find((b) => b.slot === "fastest");
+    expect(fastest?.reason).toContain("encode throughput");
+    expect(formatCoreOutcomeSummary(embedCore)).toContain("encode");
+    expect(formatCoreOutcomeSummary(embedCore)).toContain("8K ctx");
   });
 });

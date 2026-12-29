@@ -10,7 +10,15 @@ import {
   type ReleaseType,
 } from "./vocab.js";
 
-export type GuidedTaskId = "all" | "llm" | "vision" | "ocr" | "diffusion" | "tts";
+export type GuidedTaskId =
+  | "all"
+  | "llm"
+  | "vision"
+  | "ocr"
+  | "diffusion"
+  | "tts"
+  | "embedding"
+  | "reranker";
 
 export interface GuidedTaskOption {
   readonly id: GuidedTaskId;
@@ -25,6 +33,8 @@ export const GUIDED_TASKS: readonly GuidedTaskOption[] = [
   { id: "ocr", label: "OCR & Documents", description: "Structured PDF, table & scan parsing" },
   { id: "diffusion", label: "Image Generation", description: "Native diffusion image models" },
   { id: "tts", label: "Speech / TTS", description: "Text-to-speech synthesis" },
+  { id: "embedding", label: "Embeddings", description: "Dense vector embedding encoders" },
+  { id: "reranker", label: "Reranking", description: "Cross-encoder RAG rerankers" },
 ];
 
 export const GUIDED_TASK_IDS: ReadonlySet<string> = new Set(GUIDED_TASKS.map((t) => t.id));
@@ -224,7 +234,7 @@ export function computeAutoTradeoffPicks(cores: readonly NormalizedCore[]): Auto
     }
   };
 
-  // 1. Speed — highest decode_c1_tps, fallback decode_peak_tps (never assign if no speed data)
+  // 1. Speed — highest decode_c1_tps, fallback decode_peak_tps, then prefill_tps (e.g. ENCODE cores)
   const withC1 = cores.filter((c) => c.metrics?.decode_c1_tps !== undefined);
   if (withC1.length > 0) {
     const best = [...withC1].sort(
@@ -256,6 +266,25 @@ export function computeAutoTradeoffPicks(cores: readonly NormalizedCore[]): Auto
         label: "Fastest",
         reason: `${formatTps(best.metrics!.decode_peak_tps!)}${conc} peak decode`,
       });
+    } else {
+      const withPrefill = cores.filter((c) => c.metrics?.prefill_tps !== undefined);
+      if (withPrefill.length > 0) {
+        const best = [...withPrefill].sort(
+          (a, b) =>
+            (b.metrics!.prefill_tps! - a.metrics!.prefill_tps!) ||
+            (b.hub?.downloads ?? -1) - (a.hub?.downloads ?? -1) ||
+            a.id.localeCompare(b.id),
+        )[0]!;
+        const speedKind =
+          best.type === "embedding" || best.type === "reranker"
+            ? "encode throughput"
+            : "cold prefill";
+        addBadge(best, {
+          slot: "fastest",
+          label: "Fastest",
+          reason: `${formatTps(best.metrics!.prefill_tps!)} ${speedKind}`,
+        });
+      }
     }
   }
 
@@ -317,7 +346,7 @@ export function computeAutoTradeoffPicks(cores: readonly NormalizedCore[]): Auto
       )[0]!;
       addBadge(best, {
         slot: "context",
-        label: "Largest Context / KV",
+        label: "Largest Context",
         reason: `${formatTokens(best.metrics!.context_tokens!)} max context`,
       });
     }
@@ -403,10 +432,14 @@ export function formatCoreOutcomeSummary(core: NormalizedCore): string | null {
     parts.push(`${formatTps(m.decode_peak_tps)}${conc} peak`);
   }
   if (m.prefill_tps !== undefined) {
-    parts.push(`${formatTps(m.prefill_tps)} prefill`);
+    const throughputLabel =
+      core.type === "embedding" || core.type === "reranker" ? "encode" : "prefill";
+    parts.push(`${formatTps(m.prefill_tps)} ${throughputLabel}`);
   }
   if (m.kv_cache_tokens !== undefined) {
     parts.push(`${formatTokens(m.kv_cache_tokens)} KV`);
+  } else if (m.context_tokens !== undefined) {
+    parts.push(`${formatTokens(m.context_tokens)} ctx`);
   }
   if (m.kld !== undefined) {
     const origin = m.kld_origin === "upstream" ? " upstream" : "";

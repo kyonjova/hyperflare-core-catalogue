@@ -160,7 +160,14 @@ function estimateFallbackVramGiB(core: NormalizedCore): number {
   // 3. Hardware & modality defaults (strictly monotonic across all VRAM tiers)
   if (core.hardware === "ga10b") return 6.5;
   if (core.hardware === "gb300") return 192;
-  if (core.type === "ocr" || core.type === "tts") return 4;
+  if (
+    core.type === "ocr" ||
+    core.type === "tts" ||
+    core.type === "embedding" ||
+    core.type === "reranker"
+  ) {
+    return 4;
+  }
 
   if (core.hardware === "gb10") {
     return 100;

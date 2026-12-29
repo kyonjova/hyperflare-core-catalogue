@@ -49,3 +49,26 @@ cores:
       source: publisher
       notes: "4x RTX PRO 6000 (gb202-tp4 Rocket v3, 90.67 GiB/GPU pure VRAM, stock flare v0.7.10, C=2 profile): 147.1/147.2/146.6 flat C=1 (0K/64K/128K; 201.4 solo Python), 4,194 32K / 4,115 128K cold prefill, 393K pure-VRAM KV (+ 139K 4-bit mirrored active context), OOD-15 KLD 0.028935 stock / 0.031778 DUO."
     notes: "Rocket v3 text-only solo/duo speed core (@gb202) for 4x 96 GB SM120 (pure VRAM, C=2, 4-bit MLA-IsoCast, DFlash2, WARMIND DUO); verified on unmodified stock flare v0.7.10."
+
+  - url: https://huggingface.co/kil0rk/GLM-5.4-MXFP4-FP8-Dense-FLARE/tree/gb10-tp4
+    hardware: gb10
+    tp: [4]
+    added: 2026-12-28
+    quant:
+      method: mxfp4
+      components:
+        - scope: mtp_head
+          method: bf16
+        - scope: other
+          method: fp8
+      details: willyb23/GLM-5.4-MXFP4-FP8-Dense (MXFP4 routed experts, FP8 dense layers as other component) paired with 5-layer BF16 Inferact/GLM-5.4-DFlash2 speculative drafter (draft_tokens=7)
+    metrics:
+      decode_c1_tps: 33.1
+      decode_peak_tps: 38.9
+      decode_peak_concurrency: 2
+      prefill_tps: 999
+      context_tokens: 1048576
+      kv_cache_tokens: 300480
+      source: publisher
+      notes: "4x DGX Spark GB10 TP4 (gb10-tp4-cluster, ~99.8 GiB/rank resident, --memory-limit=-0Gb, C=2): 33.1 @0K / 34.3 @8K C=1 (27.5/30.0/26.1 @0/64K/128K w/ -1GiB), 37.0/38.9 C=2, 999 8K / 961 32K / 870 128K prefill, 300K KV."
+    notes: "Production-signed 4x DGX Spark GB10 TP4 resident multimodal core (@gb10-tp4, ~99.8 GiB/rank); 5-layer BF16 DFlash2 drafter, vision enabled, 1M core context ceiling (300K live KV)."

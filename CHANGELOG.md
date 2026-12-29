@@ -2,6 +2,20 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [12.0.0] — 2026-12-28
+
+### Added
+- **Native Embedding (`embedding`) & Reranker (`reranker`) model modalities (`src/lib/vocab.ts`, `src/lib/filter.ts`, `src/lib/recommend.ts`, `CoreCard.svelte`, `DetailDrawer.svelte`, `BaseLayout.astro`, `CONTRIBUTING.md`)**:
+  - Added `embedding` (`Embedding`) and `reranker` (`Reranker`) to `RELEASE_TYPES` and `RELEASE_TYPE_LABELS`, propagating automatically through Explorer type tabs, schema validation, `/submit/`, `/llms.txt`, `/feed.xml`, `/publishers/`, and the local MCP server.
+  - Added **Embeddings** and **Reranking** tasks to Guided Mode (`GUIDED_TASKS`) with encode-throughput (`prefill_tps`) speed-callout fallback, context-length outcome display for zero-KV stateless `ENCODE` cores, and curated SM120 retrieval picks in `data/recommendations.json`.
+  - Updated `CoreCard` and `DetailDrawer` to display `Encode` / `Encode Throughput` instead of `Prefill` / `Cold Prefill` on `embedding` and `reranker` cores, and updated header subtitle to `LLM, Diffusion, OCR, TTS & Retrieval Cores`.
+- **First signed SM120 (`gb202`) `GraphOperation::ENCODE` retrieval cores & 3 additional community releases/cores**:
+  - `cores/baai/bge-m3.yml`: `local-inference-lab/bge-m3-FLARE` (`@gb202`, TP1, lossless BF16, 1.53 GiB VRAM, 445k tok/s peak `/v1/embeddings`).
+  - `cores/baai/bge-reranker-v2-m3.yml`: `local-inference-lab/bge-reranker-v2-m3-FLARE` (`@gb202`, TP1, lossless BF16, 1.55 GiB VRAM, 473k tok/s peak `/v1/rerank`).
+  - `cores/tencent/hy4.yml`: `ebfio/Hy4-NVFP4-FLARE` (`@gb300`, TP1, dynamic 4-over-6 NVFP4 + CSF + DFly2 k=6, single DGX Station GB300).
+  - `cores/zai/glm-5-4.yml`: `kil0rk/GLM-5.4-MXFP4-FP8-Dense-FLARE` (`@gb10-tp4`, TP4, 4× DGX Spark resident + DFlash2).
+  - `cores/mistral/nemochonk-nano-95b-a7b-preview.yml`: `timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE` (`build: csf` `@gb202` and `build: e4m1` `@gb202-e4m1`, TP1, LocalSpark Mode B).
+
 ## [11.1.0] — 2026-12-26
 
 ### Added
