@@ -28,13 +28,17 @@ const items: RssPreviewItem[] = selectFeedCores(catalogue.cores, MAX_FEED_ITEMS)
     metricBits.push(`C1 ${formatTps(core.metrics.decode_c1_tps)}`);
   }
   if (core.metrics?.prefill_tps !== undefined) {
-    metricBits.push(`Prefill ${formatTps(core.metrics.prefill_tps)}`);
+    const label =
+      core.type === "embedding" || core.type === "reranker" ? "Encode" : "Prefill";
+    metricBits.push(`${label} ${formatTps(core.metrics.prefill_tps)}`);
   }
   if (core.metrics?.kld !== undefined) {
     metricBits.push(`KLD ${formatKld(core.metrics.kld)}`);
   }
   if (core.metrics?.kv_cache_tokens !== undefined) {
     metricBits.push(`KV ${formatTokens(core.metrics.kv_cache_tokens)}`);
+  } else if (core.metrics?.context_tokens !== undefined) {
+    metricBits.push(`Ctx ${formatTokens(core.metrics.context_tokens)}`);
   }
 
   return {
@@ -64,7 +68,7 @@ const items: RssPreviewItem[] = selectFeedCores(catalogue.cores, MAX_FEED_ITEMS)
 
 <BaseLayout
   title="RSS Feed — Hyperflare Core Catalogue"
-  description="Subscribe to newly added Hyperflare LLM, diffusion, OCR, and TTS model cores via RSS 2.0."
+  description="Subscribe to newly added Hyperflare LLM, diffusion, OCR, TTS, embedding, and reranker model cores via RSS 2.0."
   canonicalPath="rss/"
 >
   <RssPreview

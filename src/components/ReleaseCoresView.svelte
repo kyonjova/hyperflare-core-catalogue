@@ -123,6 +123,14 @@
         .filter((c) => c.metrics?.decode_c1_tps !== undefined)
         .sort((a, b) => b.metrics!.decode_c1_tps! - a.metrics!.decode_c1_tps!)[0] ?? null;
 
+    const fastestEncode =
+      !fastestDecode &&
+      list.some((c) => c.type === "embedding" || c.type === "reranker")
+        ? (list
+            .filter((c) => c.metrics?.prefill_tps !== undefined)
+            .sort((a, b) => b.metrics!.prefill_tps! - a.metrics!.prefill_tps!)[0] ?? null)
+        : null;
+
     const lowestKld =
       list
         .filter((c) => c.metrics?.kld !== undefined)
@@ -153,13 +161,20 @@
     );
 
     const hasAnyMetric = Boolean(
-      fastestDecode || lowestKld || largestKv || minVram !== null || maxContext !== null || capabilities.length > 0,
+      fastestDecode ||
+        fastestEncode ||
+        lowestKld ||
+        largestKv ||
+        minVram !== null ||
+        maxContext !== null ||
+        capabilities.length > 0,
     );
 
     return {
       tpRange,
       quantLabels,
       fastestDecode,
+      fastestEncode,
       lowestKld,
       largestKv,
       minVram,
@@ -307,6 +322,16 @@
                 {formatTps(filteredSummary.fastestDecode.metrics!.decode_c1_tps!)}
                 {#if selectedHw === "all"}
                   <span class="flat-stat-sub"> · {filteredSummary.fastestDecode.hardwareDisplay}</span>
+                {/if}
+              </dd>
+            </div>
+          {:else if filteredSummary.fastestEncode}
+            <div class="flat-stat">
+              <dt>Fastest Encode</dt>
+              <dd class="mono">
+                {formatTps(filteredSummary.fastestEncode.metrics!.prefill_tps!)}
+                {#if selectedHw === "all"}
+                  <span class="flat-stat-sub"> · {filteredSummary.fastestEncode.hardwareDisplay}</span>
                 {/if}
               </dd>
             </div>

@@ -116,12 +116,16 @@
     }
 
     if (m.prefill_tps !== undefined) {
-      const compactPrefill = formatTps(m.prefill_tps).replace(/ t\/s$/, "");
+      const isEncodeCore = core.type === "embedding" || core.type === "reranker";
+      const displayThroughput =
+        isEncodeCore || out.length === 0
+          ? formatTps(m.prefill_tps)
+          : formatTps(m.prefill_tps).replace(/ t\/s$/, "");
       out.push({
         key: "prefill",
-        label: "Prefill",
-        value: compactPrefill,
-        title: `Cold prefill: ${formatTps(m.prefill_tps)} · ${sourceLabel}`,
+        label: isEncodeCore ? "Encode" : "Prefill",
+        value: displayThroughput,
+        title: `${isEncodeCore ? "Encode throughput" : "Cold prefill"}: ${formatTps(m.prefill_tps)} · ${sourceLabel}`,
       });
     }
 

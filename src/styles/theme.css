@@ -4421,27 +4421,32 @@ html[data-stars="off"] .starfield::after {
   border: none;
   border-bottom: 1px solid var(--border-subtle);
   border-radius: 0;
-  padding: 0;
-  gap: 0.15rem;
+  padding: 0 0 0.5rem;
+  gap: 0.22rem;
 }
 
 .segmented-btn {
   flex: 0 0 auto;
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  padding: 0.4rem 0.48rem 0.5rem;
-  margin-bottom: -1px;
-  font-size: 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.24rem 0.48rem;
+  margin-bottom: 0;
+  font-size: 0.78rem;
   font-weight: 500;
+  color: var(--text-secondary);
   background: transparent;
 }
 
-.segmented-btn.is-active {
-  background: transparent;
+.segmented-btn:hover {
+  background: var(--bg-surface-hover);
   border-color: transparent;
-  border-bottom-color: var(--accent-primary);
   color: var(--text-primary);
+}
+
+.segmented-btn.is-active {
+  background: var(--badge-quant-bg);
+  border-color: transparent;
+  color: var(--badge-quant-text);
   font-weight: 600;
 }
 

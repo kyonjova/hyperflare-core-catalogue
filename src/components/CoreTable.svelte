@@ -63,16 +63,27 @@
   }
 
   let hasDecodeC1 = $derived(cores.some((c) => c.metrics?.decode_c1_tps !== undefined));
+  let hasPrefillCol = $derived(
+    !hasDecodeC1 && cores.some((c) => c.metrics?.prefill_tps !== undefined),
+  );
+  let prefillColLabel = $derived(
+    cores.length > 0 && cores.every((c) => c.type === "embedding" || c.type === "reranker")
+      ? "Encode"
+      : "Prefill",
+  );
   let hasKld = $derived(cores.some((c) => c.metrics?.kld !== undefined));
 
   const tableScale = $derived.by(() => {
     let maxDecode = 0;
+    let maxPrefill = 0;
     let minKld = Infinity;
     let maxKld = 0;
     let maxDownloads = 0;
     for (const c of cores) {
       const dec = c.metrics?.decode_c1_tps;
       if (dec !== undefined && dec > maxDecode) maxDecode = dec;
+      const pf = c.metrics?.prefill_tps;
+      if (pf !== undefined && pf > maxPrefill) maxPrefill = pf;
       const kld = c.metrics?.kld;
       if (kld !== undefined) {
         if (kld < minKld) minKld = kld;
@@ -81,7 +92,7 @@
       const dl = c.hub?.downloads;
       if (dl !== undefined && dl > maxDownloads) maxDownloads = dl;
     }
-    return { maxDecode, minKld, maxKld, maxDownloads };
+    return { maxDecode, maxPrefill, minKld, maxKld, maxDownloads };
   });
 
   function kldBarWidth(kld: number): number {
@@ -139,6 +150,8 @@
         <th scope="col">Techniques</th>
         {#if hasDecodeC1}
           <th scope="col" class="table-num">Decode (C1)</th>
+        {:else if hasPrefillCol}
+          <th scope="col" class="table-num">{prefillColLabel}</th>
         {/if}
         {#if hasKld}
           <th scope="col" class="table-num" title="KL Divergence vs reference (lower is better)">
@@ -273,6 +286,32 @@
                 —
               {/if}
             </td>
+          {:else if hasPrefillCol}
+            <td
+              class="table-num"
+              title={core.metrics?.prefill_tps !== undefined
+                ? `${core.type === "embedding" || core.type === "reranker" ? "Encode throughput" : "Cold prefill"}: ${formatTps(core.metrics.prefill_tps)} · ${metricsSourceLabel}`
+                : "Not reported"}
+            >
+              {#if core.metrics?.prefill_tps !== undefined}
+                <div class="metric-bar-cell">
+                  <span>{formatTps(core.metrics.prefill_tps)}</span>
+                  {#if tableScale.maxPrefill > 0}
+                    <span class="metric-bar-track" aria-hidden="true">
+                      <span
+                        class={[
+                          "metric-bar-fill",
+                          core.metrics.prefill_tps === tableScale.maxPrefill && "is-best",
+                        ]}
+                        style={`width: ${Math.max(8, Math.round((core.metrics.prefill_tps / tableScale.maxPrefill) * 100))}%`}
+                      ></span>
+                    </span>
+                  {/if}
+                </div>
+              {:else}
+                —
+              {/if}
+            </td>
           {/if}
           {#if hasKld}
             <td
@@ -297,6 +336,32 @@
                       style={`width: ${kldBarWidth(core.metrics.kld)}%`}
                     ></span>
                   </span>
+                </div>
+              {:else}
+                —
+              {/if}
+            </td>
+          {:else if hasPrefillCol}
+            <td
+              class="table-num"
+              title={core.metrics?.prefill_tps !== undefined
+                ? `${core.type === "embedding" || core.type === "reranker" ? "Encode throughput" : "Cold prefill"}: ${formatTps(core.metrics.prefill_tps)} · ${metricsSourceLabel}`
+                : "Not reported"}
+            >
+              {#if core.metrics?.prefill_tps !== undefined}
+                <div class="metric-bar-cell">
+                  <span>{formatTps(core.metrics.prefill_tps)}</span>
+                  {#if tableScale.maxPrefill > 0}
+                    <span class="metric-bar-track" aria-hidden="true">
+                      <span
+                        class={[
+                          "metric-bar-fill",
+                          core.metrics.prefill_tps === tableScale.maxPrefill && "is-best",
+                        ]}
+                        style={`width: ${Math.max(8, Math.round((core.metrics.prefill_tps / tableScale.maxPrefill) * 100))}%`}
+                      ></span>
+                    </span>
+                  {/if}
                 </div>
               {:else}
                 —

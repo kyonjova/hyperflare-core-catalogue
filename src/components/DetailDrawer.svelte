@@ -573,7 +573,11 @@
 
                 {#if core.metrics.prefill_tps !== undefined}
                   <div class="drawer-kv">
-                    <span class="drawer-kv-label">Cold Prefill</span>
+                    <span class="drawer-kv-label">
+                      {core.type === "embedding" || core.type === "reranker"
+                        ? "Encode Throughput"
+                        : "Cold Prefill"}
+                    </span>
                     <span class="drawer-kv-value mono">
                       {formatTps(core.metrics.prefill_tps)}
                     </span>

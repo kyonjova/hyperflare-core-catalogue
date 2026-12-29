@@ -1,0 +1,20 @@
+name: BGE-M3
+company: BAAI
+family: BGE
+type: embedding
+base_model: https://huggingface.co/BAAI/bge-m3
+
+cores:
+  - url: https://huggingface.co/local-inference-lab/bge-m3-FLARE/tree/gb202
+    hardware: gb202
+    tp: [1]
+    added: 2026-12-28
+    quant:
+      method: bf16
+      details: 100% lossless BF16 24-layer XLM-RoBERTa-Large encoder with fused FP32 CLS L2-normalization (stateless GraphOperation::ENCODE, 0 KV cache, 21 CUDA-graph buckets)
+    metrics:
+      prefill_tps: 445411
+      context_tokens: 8192
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell (gb202-tp1, 1.53 GiB VRAM, C=64): 2.27 ms BS=1 (121k tok/s), 14.92 ms BS=16 (296k tok/s), 50.80 ms BS=64 (348k tok/s), 445,411 tok/s peak (C=8 x BS=64); 0.99990 cosine parity vs PyTorch BF16 (0.99970 @ 4K)."
+    notes: "Production-signed lossless BF16 SM120 stateless ENCODE embedding core (@gb202, 1.53 GiB VRAM); native OpenAI /v1/embeddings (float/base64, Matryoshka dimensions, 8K context). Requires Flare post-v0.8.0 (PR #1563 fix)."

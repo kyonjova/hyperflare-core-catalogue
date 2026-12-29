@@ -392,6 +392,32 @@
           "summary": "764 MiB fixed VRAM, ~182 ms time-to-first-audio, and zero-shot voice cloning on Jetson Orin."
         }
       ]
+    },
+    {
+      "id": "gb202-tp1-embedding-flagship",
+      "rig": { "hardware": "gb202", "tp": 1, "vram_limit_gib": 32 },
+      "use_case": "embedding",
+      "tiers": [
+        {
+          "tier": "best",
+          "label": "Best · Lossless BF16 Dense Embeddings",
+          "core_id": "huggingface:local-inference-lab/bge-m3-flare:gb202:",
+          "summary": "1.53 GiB VRAM, 8K context, 2.27 ms BS=1, and 445k tok/s peak over native OpenAI /v1/embeddings (0.99990 cos vs PyTorch BF16)."
+        }
+      ]
+    },
+    {
+      "id": "gb202-tp1-reranker-flagship",
+      "rig": { "hardware": "gb202", "tp": 1, "vram_limit_gib": 32 },
+      "use_case": "reranker",
+      "tiers": [
+        {
+          "tier": "best",
+          "label": "Best · Lossless BF16 Cross-Encoder Reranker",
+          "core_id": "huggingface:local-inference-lab/bge-reranker-v2-m3-flare:gb202:",
+          "summary": "1.55 GiB VRAM, 8K context, 13.0 ms N=20 RAG rerank, and 473k tok/s peak over /v1/rerank (0.99998 Pearson vs PyTorch BF16)."
+        }
+      ]
     }
   ]
 }

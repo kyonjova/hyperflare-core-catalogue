@@ -560,15 +560,29 @@ describe("sortCores", () => {
     expect(coreFitsVramBudget(bigGb10, 96)).toBe(false);
     expect(coreFitsVramBudget(bigGb10, 128)).toBe(true);
 
-    // 2. OCR core benchmarked on RTX PRO 6000 still fits <= 8, <= 24, <= 32, <= 96 GB monotonically
+    // 2. OCR, embedding, and reranker cores fit <= 8, <= 24, <= 32, <= 96 GB monotonically
     const ocrOn6000 = makeCore({
       id: "ocr-6000",
       type: "ocr",
       hardware: "gb202",
       notes: "1.3 GB BF16 OCR core benchmarked on RTX PRO 6000",
     });
-    for (const tier of [8, 24, 32, 96, 128]) {
-      expect(coreFitsVramBudget(ocrOn6000, tier)).toBe(true);
+    const embedOn6000 = makeCore({
+      id: "embed-6000",
+      type: "embedding",
+      hardware: "gb202",
+      notes: "Stateless ENCODE embedding core",
+    });
+    const rerankOn6000 = makeCore({
+      id: "rerank-6000",
+      type: "reranker",
+      hardware: "gb202",
+      notes: "Stateless ENCODE reranker core",
+    });
+    for (const core of [ocrOn6000, embedOn6000, rerankOn6000]) {
+      for (const tier of [8, 24, 32, 96, 128]) {
+        expect(coreFitsVramBudget(core, tier)).toBe(true);
+      }
     }
 
     // 3. Small URL budget (?vramMax=2) must NOT floor upward to 4 GiB

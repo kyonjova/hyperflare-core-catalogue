@@ -56,6 +56,22 @@ describe("validateReleaseFile", () => {
     );
     expect(ttsIssues).toEqual([]);
 
+    const embeddingIssues = validateReleaseFile(
+      "cores/baai/bge-m3.yml",
+      "baai",
+      "bge-m3",
+      { ...validRelease, type: "embedding" },
+    );
+    expect(embeddingIssues).toEqual([]);
+
+    const rerankerIssues = validateReleaseFile(
+      "cores/baai/bge-reranker-v2-m3.yml",
+      "baai",
+      "bge-reranker-v2-m3",
+      { ...validRelease, type: "reranker" },
+    );
+    expect(rerankerIssues).toEqual([]);
+
     for (const method of ["bvt", "cptc", "vlce8"] as const) {
       const quantIssues = validateReleaseFile(
         "cores/deepseek/deepseek-v4-1-flash-1214.yml",

@@ -63,7 +63,7 @@ All vocabularies live in `src/lib/vocab.ts` (and are mirrored in
 [CONTRIBUTING.md](../CONTRIBUTING.md), `/llms.txt`, and
 `/schema/submission.schema.json`):
 
-- **Release types (`RELEASE_TYPES`)**: `llm`, `diffusion`, `ocr`, `tts`.
+- **Release types (`RELEASE_TYPES`)**: `llm`, `diffusion`, `ocr`, `tts`, `embedding`, `reranker`.
 - **Hardware targets (`HARDWARE_LIST`)**: 15 GPU dies grouped into three
   generations (`Blackwell`, `Ada Lovelace`, `Ampere`):
   - Blackwell: `gb10` (`SM121`), `gb202` (`SM120`), `gb300` (`SM103`)
@@ -121,7 +121,7 @@ dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
      precision scopes/methods (`scope:method`), techniques, Hub license,
      VRAM & memory fit (`≤ 8/24/32/96/128 GB`, `Pure VRAM only`), `New (7d)`,
      capabilities, and notes.
-  2. Underline type tabs (`All | LLM | Diffusion | OCR | TTS`; hides empty types
+  2. Underline type tabs (`All | LLM | Diffusion | OCR | TTS | Embedding | Reranker`; hides empty types
      unless active) plus a `Hide 0` toggle to collapse zero-match facet options.
   3. Hardware die checkboxes (shows dies present in the catalogue or active URL
      filters, with SM and GPU aliases) plus an automatic **Architecture** facet

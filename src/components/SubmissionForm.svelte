@@ -1482,7 +1482,10 @@
 
           <div class="form-field">
             <label class="form-label" for="um-prefill">
-              Cold Prefill <span class="form-optional">(tok/s)</span>
+              {selectedMetricsCore?.type === "embedding" || selectedMetricsCore?.type === "reranker"
+                ? "Encode Throughput"
+                : "Cold Prefill"}
+              <span class="form-optional">(tok/s)</span>
             </label>
             <input
               id="um-prefill"
@@ -2732,7 +2735,11 @@
 
                         <div class="form-field">
                           <label class="form-label" for={`core-metrics-prefill-${draft.uid}`}>
-                            Cold Prefill <span class="form-optional">(tok/s)</span>
+                            {(releaseMode === "new" ? newType : selectedRelease?.type) === "embedding" ||
+                            (releaseMode === "new" ? newType : selectedRelease?.type) === "reranker"
+                              ? "Encode Throughput"
+                              : "Cold Prefill"}
+                            <span class="form-optional">(tok/s)</span>
                           </label>
                           <input
                             id={`core-metrics-prefill-${draft.uid}`}

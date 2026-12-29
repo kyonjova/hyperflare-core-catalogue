@@ -579,11 +579,18 @@ export function compareCores(cores: readonly NormalizedCore[]): CoreComparison {
     }),
   );
 
+  const allEncode =
+    cores.length > 0 && cores.every((c) => c.type === "embedding" || c.type === "reranker");
+  const someEncode = cores.some((c) => c.type === "embedding" || c.type === "reranker");
   push(
     buildNumericMetricRow({
       id: "metrics_prefill",
       category: "metrics",
-      label: "Cold Prefill",
+      label: allEncode
+        ? "Encode Throughput"
+        : someEncode
+          ? "Cold Prefill / Encode"
+          : "Cold Prefill",
       values: cores.map((c) => c.metrics?.prefill_tps),
       formatValue: (v) => formatTps(v),
       formatTitle: (v) => `${v.toLocaleString("en-US")} tok/s`,

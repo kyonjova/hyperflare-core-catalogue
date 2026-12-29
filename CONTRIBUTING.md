@@ -36,7 +36,7 @@ cores/
 | `name` | yes | Display name of the upstream model release. |
 | `company` | yes | Organization that published the upstream base model. |
 | `family` | yes | Model family label used for grouping and display. |
-| `type` | yes | `llm`, `diffusion`, `ocr`, or `tts`. |
+| `type` | yes | `llm`, `diffusion`, `ocr`, `tts`, `embedding`, or `reranker`. |
 | `base_model` | yes | Hugging Face (`https://huggingface.co/<owner>/<repo>`) or ModelScope (`https://modelscope.cn/models/<owner>/<repo>`) URL of the upstream base-model repository. |
 | `variants` | no | Map of `<variant-slug>` → `{ name, base_model? }`. `base` is implicit and reserved. Use variant `base_model` when a variant derives from another checkpoint (e.g. a fine-tune of another variant). |
 | `cores` | yes | List of core entries. `cores: []` is allowed for barebones recipe-seeded release skeletons (these appear in the `/submit` form so contributors can attach the first core easily, while staying hidden from the public catalogue grid until populated). |
@@ -68,7 +68,7 @@ All fields in `metrics` are optional—omit the block or any individual field wh
 | `decode_c1_tps` | positive number | Single-request (`C=1`) decode throughput in tokens/sec. |
 | `decode_peak_tps` | positive number | Peak multi-concurrency aggregate decode throughput in tokens/sec. |
 | `decode_peak_concurrency` | positive integer | Concurrency level (`C#`) for `decode_peak_tps` (requires `decode_peak_tps`). |
-| `prefill_tps` | positive number | Cold prefill throughput in tokens/sec. |
+| `prefill_tps` | positive number | Cold prefill throughput in tokens/sec (or peak encode throughput for `embedding`/`reranker` cores). |
 | `kld` | number `>= 0` | KL divergence vs. unquantized reference weights (**quantized cores only**—disallowed when `quant.method` is `bf16`, `fp16`, or `fp32`). |
 | `kld_origin` | `measured` \| `upstream` | Optional provenance for `kld` (requires `kld`). Use `measured` when measured directly on the compiled Flare core, or `upstream` when inherited from the source quantized checkpoint (e.g. EXL3/TrellisMX). |
 | `context_tokens` | positive integer | Maximum context length in tokens (e.g. `262144` or `1048576`). |
