@@ -3,10 +3,12 @@
   import CoreCard from "./CoreCard.svelte";
   import DetailDrawer from "./DetailDrawer.svelte";
   import ParetoChart from "./ParetoChart.svelte";
+  import ShareButton from "./ShareButton.svelte";
   import { getCoreDisplayName, MAX_COMPARE_CORES } from "../lib/compare.js";
   import { getCoreCapabilities } from "../lib/filter.js";
   import { formatGiB, formatKld, formatTokens, formatTps } from "../lib/format.js";
   import { pickBestDefaultPreset } from "../lib/pareto.js";
+  import { formatReleaseShareText } from "../lib/share.js";
   import type { NormalizedCore } from "../lib/types.js";
   import {
     CAPABILITY_LABELS,
@@ -184,15 +186,48 @@
       hasAnyMetric,
     };
   });
+  const hasControlsBar = $derived(
+    hardwareOptions.length > 1 || variantOptions.length > 1 || filteredCores.length >= 2,
+  );
+
+  const shareFilterLabel = $derived.by<string | null>(() => {
+    const parts: string[] = [];
+    if (selectedHw !== "all") parts.push(HARDWARE_MAP[selectedHw].display);
+    if (activeVariantLabel) parts.push(activeVariantLabel);
+    return parts.length > 0 ? parts.join(" · ") : null;
+  });
+
+  const effectiveFilterLabel = $derived(
+    filteredCores.length > 0 ? shareFilterLabel : null,
+  );
+
+  const shareButtonTitle = $derived(
+    effectiveFilterLabel
+      ? `Copy Discord summary for ${releaseName} (${effectiveFilterLabel})`
+      : `Copy Discord summary for ${releaseName}`,
+  );
+
+  function buildReleaseShare(): string {
+    const targetCores = filteredCores.length > 0 ? filteredCores : cores;
+    const rid = activeReleaseId ?? targetCores[0]?.releaseId ?? "";
+    return formatReleaseShareText({
+      releaseId: rid,
+      releaseName,
+      cores: targetCores,
+      filterLabel: effectiveFilterLabel,
+      basePath: normalizedBase,
+    });
+  }
 </script>
 
 <section
   class="release-cores-section"
   aria-label={`Cores for ${releaseName}`}
 >
-  {#if hardwareOptions.length > 1 || variantOptions.length > 1 || filteredCores.length >= 2}
+  {#if hasControlsBar}
     <div class="release-controls-bar">
-      <div class="release-quick-filters">
+      {#if hardwareOptions.length > 1 || variantOptions.length > 1}
+        <div class="release-quick-filters">
         {#if hardwareOptions.length > 1}
           <div class="release-pill-group" role="group" aria-label="Filter by hardware">
             <button
@@ -238,7 +273,8 @@
             {/each}
           </div>
         {/if}
-      </div>
+        </div>
+      {/if}
 
       <div class="release-right-controls">
         {#if canShowPareto}
@@ -270,6 +306,11 @@
             Diff all {filteredCores.length}
           </button>
         {/if}
+        <ShareButton
+          getText={buildReleaseShare}
+          label={`Share ${releaseName} summary`}
+          title={shareButtonTitle}
+        />
       </div>
     </div>
   {/if}
@@ -277,24 +318,34 @@
   {#if filteredCores.length > 0}
     <section class="release-cores-summary" aria-label="Compiled Flare cores summary">
       <div class="release-cores-summary-head">
-        <h2 class="release-cores-summary-title">
-          Compiled Cores
-          {#if selectedHw !== "all"}
-            · {HARDWARE_MAP[selectedHw].display}
-          {/if}
-          {#if activeVariantLabel}
-            · {activeVariantLabel}
-          {/if}
-        </h2>
-        <span class="release-cores-summary-sub">
-          {filteredCores.length} {filteredCores.length === 1 ? "core" : "cores"}
-          {#if filteredSummary.tpRange}
-            · {filteredSummary.tpRange}
-          {/if}
-          {#if filteredSummary.quantLabels.length > 0}
-            · {filteredSummary.quantLabels.join(", ")}
-          {/if}
-        </span>
+        <div class="release-cores-summary-left">
+          <h2 class="release-cores-summary-title">
+            Compiled Cores
+            {#if selectedHw !== "all"}
+              · {HARDWARE_MAP[selectedHw].display}
+            {/if}
+            {#if activeVariantLabel}
+              · {activeVariantLabel}
+            {/if}
+          </h2>
+          <span class="release-cores-summary-sub">
+            {filteredCores.length} {filteredCores.length === 1 ? "core" : "cores"}
+            {#if filteredSummary.tpRange}
+              · {filteredSummary.tpRange}
+            {/if}
+            {#if filteredSummary.quantLabels.length > 0}
+              · {filteredSummary.quantLabels.join(", ")}
+            {/if}
+          </span>
+        </div>
+        {#if !hasControlsBar}
+          <ShareButton
+            size="sm"
+            getText={buildReleaseShare}
+            label={`Share ${releaseName} summary`}
+            title={shareButtonTitle}
+          />
+        {/if}
       </div>
 
       {#if filteredSummary.hasAnyMetric}
@@ -515,6 +566,7 @@
     align-items: center;
     gap: 0.75rem;
     flex-wrap: wrap;
+    margin-left: auto;
   }
 
   .release-chart-unavailable {
@@ -531,6 +583,14 @@
   }
 
   .release-cores-summary-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem 0.85rem;
+  }
+
+  .release-cores-summary-left {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;

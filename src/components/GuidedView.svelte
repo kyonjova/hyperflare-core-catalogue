@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ShareButton from "./ShareButton.svelte";
   import { getCoreDisplayName } from "../lib/compare.js";
   import {
     buildFlareDownloadCommand,
@@ -7,6 +8,7 @@
     formatHostShortLabel,
   } from "../lib/format.js";
   import { buildPublisherPageUrl } from "../lib/publishers.js";
+  import { formatCoreShareText } from "../lib/share.js";
   import {
     computeAutoTradeoffPicks,
     filterCoresForGuided,
@@ -481,6 +483,12 @@
                     >
                       {isCompared ? "✓ Diff" : "+ Diff"}
                     </button>
+                    <ShareButton
+                      size="sm"
+                      getText={() => formatCoreShareText(item.core, { basePath })}
+                      label={`Share ${getCoreDisplayName(item.core)} (${item.core.hardwareDisplay}${item.core.build ? ` · ${item.core.build}` : ""})`}
+                      title="Copy Discord-friendly core summary"
+                    />
                   </div>
                 </footer>
               </article>
@@ -587,6 +595,12 @@
                   >
                     {isCompared ? "✓ Diff" : "+ Diff"}
                   </button>
+                  <ShareButton
+                    size="sm"
+                    getText={() => formatCoreShareText(c, { basePath })}
+                    label={`Share ${getCoreDisplayName(c)} (${c.hardwareDisplay}${c.build ? ` · ${c.build}` : ""})`}
+                    title="Copy Discord-friendly core summary"
+                  />
                 </div>
               </footer>
             </article>

@@ -62,6 +62,9 @@
     "JMNI-Labs/DeepSeek-V4.1-Flash-1017-FLARE@gb10-tp6-c6144-20261114",
     "JMNI-Labs/DeepSeek-V4.1-Flash-1017-TrellisMX-FLARE@gb10-tp2-202611181217",
     "JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE@gb10-tp2-mtp",
-    "JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE@gb10-tp2-mtp-20261102"
+    "JMNI-Labs/Qwen3.8-Flash-Next-CSF-QAD-FLARE@gb10-tp2-mtp-20261102",
+    "timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE@gb202-v1",
+    "timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE@gb202-v2",
+    "timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE@gb202-e4m1-v2"
   ]
 }

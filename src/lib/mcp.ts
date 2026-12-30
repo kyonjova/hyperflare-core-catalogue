@@ -39,7 +39,7 @@ import {
 } from "./vocab.js";
 
 export const MCP_SERVER_NAME = "hyperflare-core-catalogue";
-export const MCP_SERVER_VERSION = "12.0.0";
+export const MCP_SERVER_VERSION = "13.0.0";
 export const DEFAULT_GITHUB_REPO = "kyonjova/hyperflare-core-catalogue";
 export const SUPPORTED_PROTOCOL_VERSIONS = ["2025-03-26", "2024-11-05"] as const;
 

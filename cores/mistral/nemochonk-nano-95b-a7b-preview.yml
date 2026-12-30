@@ -319,21 +319,21 @@ cores:
         - scope: lm_head
           method: bf12
         - scope: mtp_head
-          method: mxfp8
+          method: nvfp4
         - scope: other
           method: bf16
-      details: 100% bit-exact stock MXFP4 routed experts with lossless CSF scales, original BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, MXFP8 LocalSpark Mode B adaptive MTP-7 drafter, and native Pixtral vision
+      details: 100% bit-exact stock MXFP4 routed experts with lossless CSF scales, original BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, NVFP4 LocalSpark Mode B adaptive MTP-7 drafter, and native Pixtral vision
     techniques: [csf]
     metrics:
-      decode_c1_tps: 186.1
-      decode_peak_tps: 2023.2
-      decode_peak_concurrency: 32
-      prefill_tps: 19500
+      decode_c1_tps: 184.5
+      decode_peak_tps: 1392.0
+      decode_peak_concurrency: 16
+      prefill_tps: 19800
       context_tokens: 1048576
-      kv_cache_tokens: 6963200
+      kv_cache_tokens: 7299072
       source: publisher
-      notes: "1x RTX PRO 6000 Blackwell (gb202-tp1, 59.05 GiB loaded pure VRAM, C=32): 186.1/182.8 C=1 (0K/128K), 1,386.4 C=16, 2,023.2 C=32 (0K; 1,895.5 @ 128K), 19.5K 32K / 19.0K 64K / 18.4K 128K prefill, 6.96M pure-VRAM KV."
-    notes: "Production-signed single-GPU 96 GB SM120 LocalSpark Mode B lossless CSF core (@gb202, 59.05 GiB pure VRAM); persistent SM120 megakernels, Pixtral vision (C=4), C=32, adaptive MTP-7, 1M context."
+      notes: "1x RTX PRO 6000 Blackwell (gb202-tp1, 57.95 GiB loaded pure VRAM, C=16): 184.5/181.0 C=1 (0K/128K; 254.5 MTP-7 / 269.6 MTP-3 coding), 1,392.0 C=16 (0K; 1,324.4 @ 128K), 19.8K 32K / 19.3K 64K / 18.6K 128K prefill, 7.30M pure-VRAM KV."
+    notes: "Production-signed single-GPU 96 GB SM120 LocalSpark Mode B lossless CSF core (@gb202, 57.95 GiB pure VRAM); persistent SM120 megakernels, NVFP4 draft head, Pixtral vision (C=4), C=16 (archived C=32 on @gb202-v2), adaptive MTP-7, 1M context."
 
   - url: https://huggingface.co/timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE/tree/gb202-e4m1
     hardware: gb202
@@ -346,19 +346,19 @@ cores:
         - scope: lm_head
           method: bf12
         - scope: mtp_head
-          method: mxfp8
+          method: nvfp4
         - scope: other
           method: bf16
-      details: Compact-Sparse C2 6-bit e4m1 w2 routed experts (27/29 MoE layers bit-exact), original BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, MXFP8 LocalSpark Mode B adaptive MTP-7 drafter, and native Pixtral vision
+      details: Compact-Sparse C2 6-bit e4m1 w2 routed experts (27/29 MoE layers bit-exact), original BF16 GDP projections (other component), bit-exact lossless BF12+CSR lm_head, NVFP4 LocalSpark Mode B adaptive MTP-7 drafter, and native Pixtral vision
     metrics:
-      decode_c1_tps: 187.6
-      decode_peak_tps: 2232.6
-      decode_peak_concurrency: 32
-      prefill_tps: 18000
-      kld: 0.00578
+      decode_c1_tps: 199.0
+      decode_peak_tps: 1552.6
+      decode_peak_concurrency: 16
+      prefill_tps: 17400
+      kld: 0.00567
       kld_origin: measured
       context_tokens: 1048576
-      kv_cache_tokens: 5068096
+      kv_cache_tokens: 5406720
       source: publisher
-      notes: "1x RTX PRO 6000 Blackwell (gb202-e4m1, 68.36 GiB loaded pure VRAM, C=32): 187.6/179.0 C=1 (0K/128K; 248.5 coding), 1,526.1 C=16, 2,232.6 C=32 (0K; 1,956.0 @ 128K), 18.0K 32K / 16.9K 128K prefill, 5.07M pure-VRAM KV, KLD 0.00578 vs stock BF16 GDP."
-    notes: "Production-signed single-GPU 96 GB SM120 LocalSpark Mode B max-throughput Compact-Sparse C2 e4m1 core (@gb202-e4m1, 68.36 GiB pure VRAM); Pixtral vision (C=4), C=32, adaptive MTP-7, 1M context."
+      notes: "1x RTX PRO 6000 Blackwell (gb202-e4m1, 67.25 GiB loaded pure VRAM, C=16): 199.0/197.5 C=1 (0K/128K; 283.2 coding, 298.6 peak), 1,552.6 C=16 (0K; 1,431.6 @ 128K), 17.4K 32K / 16.5K 128K prefill, 5.41M pure-VRAM KV, KLD 0.00567 vs stock BF16 GDP."
+    notes: "Production-signed single-GPU 96 GB SM120 LocalSpark Mode B max-throughput Compact-Sparse C2 e4m1 core (@gb202-e4m1, 67.25 GiB pure VRAM); NVFP4 draft head, Pixtral vision (C=4), C=16 (archived C=32 on @gb202-e4m1-v2), adaptive MTP-7, 1M context."

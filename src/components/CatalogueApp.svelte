@@ -8,8 +8,10 @@
   import GuidedView from "./GuidedView.svelte";
   import ModelCard from "./ModelCard.svelte";
   import ParetoChart from "./ParetoChart.svelte";
+  import ShareButton from "./ShareButton.svelte";
   import StarfieldToggle from "./StarfieldToggle.svelte";
   import { getCoreDisplayName, MAX_COMPARE_CORES } from "../lib/compare.js";
+  import { formatReleaseShareText } from "../lib/share.js";
   import {
     CAPABILITY_LABELS,
     computeFacetCounts,
@@ -1211,9 +1213,10 @@
           </button>
           <div class="drilldown-actions">
             {#if viewState.filters.release.length === 1 && catalogue.releases.some((r) => r.releaseId === viewState.filters.release[0])}
+              {@const singleRelId = viewState.filters.release[0]!}
               <a
                 class="card-text-action is-link"
-                href={`${normalizedBasePath}models/${encodeURIComponent(viewState.filters.release[0]!)}/`}
+                href={`${normalizedBasePath}models/${encodeURIComponent(singleRelId)}/`}
               >
                 Model page <span aria-hidden="true">↗</span>
               </a>
@@ -1231,6 +1234,43 @@
               <button type="button" class="card-text-action" onclick={handleClearCompare}>
                 Clear diff selection
               </button>
+            {/if}
+            {#if viewState.filters.release.length === 1 && sorted.length > 0}
+              {@const singleRelId = viewState.filters.release[0]!}
+              {@const singleRelMeta = catalogue.releases.find((r) => r.releaseId === singleRelId)}
+              {#if singleRelMeta}
+                {@const totalReleaseCores = catalogue.cores.filter((c) => c.releaseId === singleRelId).length}
+                {@const filterParts = [
+                  ...viewState.filters.hardware.map((h) => HARDWARE_MAP[h].display),
+                  ...viewState.filters.tp.map((t) => `TP${t}`),
+                  ...(viewState.filters.vramMaxGiB !== null ? [`≤${viewState.filters.vramMaxGiB} GB`] : []),
+                  ...(viewState.filters.pureVramOnly ? ["Pure VRAM"] : []),
+                  ...viewState.filters.variant.map((v) => singleRelMeta.variants[v]?.name ?? v),
+                ]}
+                {@const drilldownFilterLabel =
+                  sorted.length < totalReleaseCores
+                    ? filterParts.length > 0
+                      ? filterParts.join(" · ")
+                      : "Filtered"
+                    : null}
+                <ShareButton
+                  size="sm"
+                  getText={() =>
+                    formatReleaseShareText({
+                      releaseId: singleRelMeta.releaseId,
+                      releaseName: singleRelMeta.name,
+                      company: singleRelMeta.company,
+                      type: singleRelMeta.type,
+                      cores: sorted,
+                      filterLabel: drilldownFilterLabel,
+                      basePath: normalizedBasePath,
+                    })}
+                  label={`Share ${singleRelMeta.name} summary`}
+                  title={drilldownFilterLabel
+                    ? `Copy Discord summary for ${singleRelMeta.name} (${drilldownFilterLabel})`
+                    : `Copy Discord summary for ${singleRelMeta.name}`}
+                />
+              {/if}
             {/if}
           </div>
         </div>

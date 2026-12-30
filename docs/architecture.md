@@ -111,6 +111,12 @@ always visible, with an opt-in 4-point sparkle starfield toggle via
 dropdown of the four official Hyperflare repositories, `/rss/`, GitHub, and
 `/submit/`, while the version tag links directly to `CHANGELOG.md`.
 
+- **Guided Mode, Pareto Charts, Core Diff & Discord Sharing**:
+  - `GuidedView.svelte` + `src/lib/recommend.ts` pair rig presets and task selectors with curated Good/Better/Best tiers (`data/recommendations.json`) and deterministic trade-off picks.
+  - `ParetoChart.svelte` + `src/lib/pareto.ts` plot pure inline SVG Pareto frontiers.
+  - `CompareModal.svelte` + `src/lib/compare.ts` compare up to 4 cores side-by-side.
+  - `ShareButton.svelte` + `src/lib/share.ts` copy clean, unbolded Discord-friendly summaries for model pages (grouped by hardware platform, respecting active filters) and individual cores across cards, detail drawers, and Guided Mode.
+
 ### Filtering, Search, and Sorting (`src/lib/filter.ts`, `FilterSidebar.svelte`)
 
 - **Boolean semantics**: OR within a facet, AND across facets, with disjunctive
