@@ -5042,6 +5042,54 @@ html[data-stars="off"] .starfield::after {
   background: rgba(234, 88, 12, 0.08);
 }
 
+/* Rounded-Square Share Icon Button (matches StarfieldToggle aesthetic) */
+.share-icon-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.share-icon-btn.is-sm {
+  width: 26px;
+  height: 26px;
+}
+
+.drawer-header-actions .share-icon-btn {
+  width: 34px;
+  height: 34px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}
+
+.share-icon-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background: var(--bg-surface-hover);
+}
+
+.share-icon-btn.is-copied {
+  color: var(--status-ok-text);
+  border-color: var(--status-ok-border);
+  background: var(--status-ok-bg);
+}
+
+.drawer-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
 .release-header-kicker {
   display: flex;
   flex-wrap: wrap;

@@ -29,12 +29,13 @@ src/lib/
   export-metadata.ts            # Strict parser for optional `flare-catalogue.json` empirical sidecars (no shell commands)
   hf-hints.ts                   # Non-destructive public HF metadata + sidecar (`flare-catalogue.json`, `astrolabe.json`) hint fetcher for /submit
   format.ts                     # Shared display formatters (incl. license, host, GiB labels), clipboard helper, safe buildFlareDownloadCommand & buildFlareRunCommand
+  share.ts                      # Pure Discord-friendly share snippet formatters (per-release platform breakdown & per-core summary)
   astrolabe.ts                  # Pure parser for Astrolabe Discord (y) summaries & AstrolabeReport JSON
   submission.ts                 # Submission validation, yaml v2 parseDocument AST merger, GitHub Issue codec
   hub.ts                        # Unauthenticated HF & ModelScope API metadata + per-ref manifest/tree stats + link-health fetcher
   discover.ts                   # Trusted-publisher new-repo discovery (incl. sidecar detection) & all-repo structural drift detector
   mcp.ts                        # Pure JSON-RPC 2.0 local stdio MCP engine (search_cores, list_releases, parse_astrolabe, validate_submission, submit_core, inspect_hf_repo)
-src/components/                 # Svelte 5 rune islands (CatalogueApp, GuidedView, ParetoChart, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, StarfieldToggle, SubmissionForm, ReleaseCoresView, PublisherCoresView, RssPreview)
+src/components/                 # Svelte 5 rune islands (CatalogueApp, GuidedView, ParetoChart, ModelCard, CoreCard, CoreTable, DetailDrawer, CompareModal, FilterSidebar, BpwSlider, ThemeToggle, StarfieldToggle, ShareButton, SubmissionForm, ReleaseCoresView, PublisherCoresView, RssPreview)
 src/layouts/BaseLayout.astro    # Static Astro shell (dark-default astral theme + light/dark toggle)
 src/pages/
   index.astro                   # Main catalogue page

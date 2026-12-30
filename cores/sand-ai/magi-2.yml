@@ -1,0 +1,21 @@
+name: MAGI-2
+company: Sand.ai
+family: MAGI
+type: diffusion
+base_model: https://huggingface.co/sand-ai/MAGI-2
+
+cores:
+  - url: https://huggingface.co/acronjob/MAGI-2-NVFP4-TP4-FLARE
+    hardware: gb202
+    tp: [4]
+    added: 2026-12-29
+    quant:
+      method: nvfp4
+      components:
+        - scope: text_encoder
+          method: bf16
+        - scope: vision_tower
+          method: bf16
+      details: 100% lossless b12x NVFP4-CSF scale compression across 36 MoE layers (from mesmertech/MAGI-2-NVFP4, 299.0 GiB total weights), native SM120 CuTe-DSL NVFP4 MoE, fused SageFP8 FlashAttention, TP4 BF16 Qwen3.5-27B text/vision encoder, Wan2.2 3D causal VAE, and 44.1 kHz stereo EAR-VAE
+    techniques: [csf]
+    notes: "Production-signed 4x RTX PRO 6000 Blackwell (96 GB/GPU, 90.5-92.8 GiB/GPU) TP4 audio-video diffusion core (/v1/videos, 720p/540p 25/12.5 fps + 44.1 kHz stereo audio, I2V & up to 60s video reference conditioning); requires acronjob/flare-local-inference@magi2-nvfp4 binary."

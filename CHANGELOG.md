@@ -2,6 +2,17 @@
 
 All notable changes to the Hyperflare Core Catalogue are documented in this file.
 
+## [13.0.0] — 2026-12-29
+
+### Added
+- **Discord-friendly Share buttons (`src/lib/share.ts`, `src/components/ShareButton.svelte`, `ReleaseCoresView.svelte`, `CatalogueApp.svelte`, `CoreCard.svelte`, `DetailDrawer.svelte`, `GuidedView.svelte`)**:
+  - Added a rounded-square Share icon button (matching `StarfieldToggle`) across the model page controls bar (right of hardware/variant filters, respecting active filters), Explorer drill-down header, Core cards, Detail drawer header, and Guided Mode cards.
+  - Copies clean, unbolded Discord-friendly summaries with inline code spec chips and unbracketed links: model-page shares summarize each GPU platform (`GB202`, `GB10`, `GB300`, etc.) with counts, TP ranges, quant methods, top speed, best KLD, and max KV plus the catalogue page URL; per-core shares copy title, hardware/TP/quant/VRAM specs, reported performance metrics (adapting `Encode` / `Context` for retrieval cores), repository URL, and catalogue URL.
+- **New Audio-Video Diffusion Core & Catalogue Sync Cleanup**:
+  - `cores/sand-ai/magi-2.yml`: Added `acronjob/MAGI-2-NVFP4-TP4-FLARE` (`gb202`, TP4, 4× RTX PRO 6000 Blackwell, 100% lossless NVFP4-CSF audio-video diffusion core).
+  - `cores/mistral/nemochonk-nano-95b-a7b-preview.yml`: Refreshed `timbuksu/NemoChonk-Nano-95B-A7B-Preview-LocalSpark-Lossless-FLARE` (`csf` and `e4m1`) to the updated `C=16` / `nvfp4` draft head builds (`7.30M` KV / `199.0` C1 / `283.2` coding / `0.00567` KLD).
+  - `data/trusted-publishers.json`: Ignored `timbuksu`'s three archived `C=32` branches (`gb202-v1`, `gb202-v2`, `gb202-e4m1-v2`), resolving Catalogue Sync Digest #43.
+
 ## [12.0.0] — 2026-12-28
 
 ### Added

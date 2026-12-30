@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ShareButton from "./ShareButton.svelte";
   import { isCoreAddedWithinDays, RECENT_DAYS } from "../lib/filter.js";
   import {
     buildFlareDownloadCommand,
@@ -14,6 +15,7 @@
     getAlertHealth,
   } from "../lib/format.js";
   import { buildPublisherPageUrl } from "../lib/publishers.js";
+  import { formatCoreShareText } from "../lib/share.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import {
     PRECISION_HINTS,
@@ -247,6 +249,12 @@
             <span>Diff</span>
           </button>
         {/if}
+        <ShareButton
+          size="sm"
+          getText={() => formatCoreShareText(core, { basePath })}
+          label={`Share ${core.isDerivative && core.variantName ? core.variantName : core.releaseName} (${core.hardwareDisplay}${core.build ? ` · ${core.build}` : ""})`}
+          title="Copy Discord-friendly core summary"
+        />
       </div>
     </div>
 

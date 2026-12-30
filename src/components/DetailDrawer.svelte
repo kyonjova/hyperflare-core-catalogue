@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ShareButton from "./ShareButton.svelte";
   import { CAPABILITY_LABELS, getCoreCapabilities } from "../lib/filter.js";
   import {
     buildFlareDownloadCommand,
@@ -15,6 +16,7 @@
     lockBodyScroll,
   } from "../lib/format.js";
   import { buildPublisherPageUrl } from "../lib/publishers.js";
+  import { formatCoreShareText } from "../lib/share.js";
   import type { HubRepoMetadata, NormalizedCore } from "../lib/types.js";
   import {
     COMPONENT_SCOPE_LABELS,
@@ -254,15 +256,22 @@
             {core.repoFullName}{#if core.explicitRefPath} · {core.explicitRefPath}{/if}
           </div>
         </div>
-        <button
-          bind:this={closeButton}
-          type="button"
-          class="drawer-close"
-          onclick={onClose}
-          aria-label="Close core details"
-        >
-          ×
-        </button>
+        <div class="drawer-header-actions">
+          <ShareButton
+            getText={() => formatCoreShareText(core, { basePath })}
+            label={`Share ${core.isDerivative && core.variantName ? core.variantName : core.releaseName} (${core.hardwareDisplay}${core.build ? ` · ${core.build}` : ""})`}
+            title="Copy Discord-friendly core summary"
+          />
+          <button
+            bind:this={closeButton}
+            type="button"
+            class="drawer-close"
+            onclick={onClose}
+            aria-label="Close core details"
+          >
+            ×
+          </button>
+        </div>
       </header>
 
       <div class="drawer-body">
