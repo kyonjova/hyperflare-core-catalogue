@@ -337,3 +337,63 @@ cores:
       source: publisher
       notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 DCP=2, 85.82 GiB/GPU pure VRAM, flare v0.7.11): 152.9 C=1, 381.1 C=4, 561.0 C=8 (MTP-5), 8,677.1 16.6K / 8,779.6 66.6K cold prefill, 1.57M MTP-5 / 1.65M No-MTP pure-VRAM KV; upstream checkpoint EidoCal eval_confirm_1152 KL 0.04143 (94.63% T1; eval_dev_384 0.03538)."
     notes: Pure-VRAM 2x 96 GB SM120 TP2/DCP2 BVT v3.3 PAIR8K (2.75 bpw, zero QAD) core (@gb202, 163.0 GiB weights); C=32, packed + mixed prefill, MTP-5 + No-MTP, Pixtral vision (C=4), 1M context, Flare v0.7.11+.
+
+  - url: https://huggingface.co/FujitsuPolycom/NemoChonk-Flash-422B-BVT4-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-30
+    quant:
+      method: bvt
+      bpw: 2.75
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: bf16
+        - scope: other
+          method: mxfp8
+      details: Eidonix BVT v4 (hyb_n32k64 / hash_msb_d2, 2.75 bpw, zero QAD) routed MoE weights with MXFP8 GDP/dense/lm_head (other component), NVFP4 MTP-5 draft head, lossless BF16 Pixtral vision, and zero-spill M96/M192 prefill kernels
+    metrics:
+      decode_c1_tps: 224.4
+      decode_peak_tps: 1370.2
+      decode_peak_concurrency: 16
+      prefill_tps: 10501
+      kld: 0.038492
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 2523136
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2 DCP=2, 82.72 GiB/GPU pure VRAM, 600W, flare v0.8.0, llm-inference-bench): 221-225.8 C=1 (315-332.4 coding, 374.8 JSON, MTP-5), 886-889 C=8, 1,350-1,370 C=16 @ 16K (1,266-1,322 @ 64K, 1,217-1,239 @ 128K), 10,501 64K / 10,039-10,487 128K cold prefill, 2.52M pure-VRAM KV, 6/6 NIAH (17K-545K), 0 CJK; upstream Eidonix BVT v4 KL_lumped 0.038492 (59/60 AIME 24+25, 176/198 GPQA Diamond)."
+    notes: Pure-VRAM 2x 96 GB SM120 TP2/DCP2 BVT v4 (hyb_n32k64, 2.75 bpw, zero QAD) core (@gb202, 156.22 GiB); C=16, 4K chunk, packed + mixed prefill, NVFP4 MTP-5, 2-way Pixtral vision, 1M context, stock Flare v0.8.0+ (signed FujitsuPolycom).
+
+  - url: https://huggingface.co/FujitsuPolycom/NemoChonk-Flash-422B-BVT4-FLARE/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2026-12-30
+    quant:
+      method: bvt
+      bpw: 2.75
+      components:
+        - scope: lm_head
+          method: mxfp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: bf16
+        - scope: other
+          method: mxfp8
+      details: Eidonix BVT v4 (hyb_n32k64 / hash_msb_d2, 2.75 bpw, zero QAD) routed MoE weights with MXFP8 GDP/dense/lm_head (other component), dual-NVFP4 decode, NVFP4 MTP-5 draft head (--include-no-mtp), lossless BF16 Pixtral vision, and zero-spill M96/M192 prefill kernels
+    metrics:
+      decode_c1_tps: 39.6
+      decode_peak_tps: 238.28
+      decode_peak_concurrency: 32
+      prefill_tps: 2598
+      kld: 0.038492
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 1640000
+      source: publisher
+      notes: "2x DGX Spark GB10 RoCEv2 (gb10-tp2-cluster, 87.30 GiB/GPU pure VRAM, 0 swap, flare v0.8.0): 39.6 prose / 48.7 Python / 53.5 Rust / 69.8 JSON C=1 (MTP-5), 198.5 C=16, 238.3 C=32 (MTP-2, 212.0 MTP-5), 2,598 8.7K / 2,581 136K / 2,464 270K cold prefill, 1.64M MTP-5 / 1.73M MTP-2 / 1.81M No-MTP KV, 5/5 NIAH; upstream Eidonix BVT v4 KL_lumped 0.038492 (59/60 AIME 24+25, 176/198 GPQA Diamond)."
+    notes: Pure-VRAM 2x DGX Spark GB10 RoCEv2 TP2 BVT v4 (hyb_n32k64, 2.75 bpw, zero QAD) core (@gb10, 163.82 GiB); dual-NVFP4 decode, C=32, 8K chunk, packed + mixed prefill, NVFP4 MTP-5 + No-MTP, 4-way Pixtral vision, 1M context, stock Flare v0.8.0+ (signed FujitsuPolycom).
