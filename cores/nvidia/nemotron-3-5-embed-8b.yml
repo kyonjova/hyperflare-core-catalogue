@@ -1,0 +1,20 @@
+name: Nemotron 3.5 Embed 8B
+company: NVIDIA
+family: Nemotron
+type: embedding
+base_model: https://huggingface.co/nvidia/Nemotron-3.5-Embed-8B-NVFP4
+
+cores:
+  - url: https://huggingface.co/YannickGaspar/Nemotron-3.5-Embed-8B-NVFP4-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: nvfp4
+      details: 238 packed NVFP4 projections with checkpoint scales, BF16 hidden states and FP32 output (mean pooling + L2-normalized 4,096-dim vectors)
+    metrics:
+      prefill_tps: 2569
+      context_tokens: 32768
+      source: publisher
+      notes: "1x DGX Spark (gb10-tp1, 14.70 GiB loaded incl. 4.9 GiB weights, 4 CUDA graphs, 48 kernels): one row 288 tok/s C=1 / 588 C=4; four rows 2,559 C=1 / 2,569 C=4; p50 65 ms; 32,768 tokens in 11.956 s."
+    notes: "Concept build NVFP4 stateless ENCODE embedding core for DGX Spark (@gb10-tp1, text-only); 34-layer bidirectional Ministral 3, 32K context, max 4 active rows; requires HyperFlare c07d799053a1 + idle-wait fix PR #1563."

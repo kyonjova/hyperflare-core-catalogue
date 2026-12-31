@@ -48,3 +48,15 @@ cores:
       source: publisher
       notes: "Jetson Orin Nano Super 8 GB (stock flare --memory-limit -200M, 706 MiB fixed VRAM, 2.3s boot): 214.7-215.2 tok/s decode, 32,768 solo KV (8,832 KV in 1.5 GiB co-resident sidecar mode)."
     notes: SM87 / Jetson Orin Nano 8 GB OCR core (@ga10b, 706 MiB fixed VRAM); runs solo or co-resident beside an LLM with 0 swap.
+
+  - url: https://huggingface.co/YannickGaspar/PaddleOCR-VL-1.8-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bf16
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "55/55 graphs PASS; 35 distinct pages served at concurrency 4 on DGX Spark (1.83 GB core, 12 GiB memory limit, max_concurrency=4, image_concurrency=4): 34 stop, 1 hit 8,192-token limit (1,253 input + 6,939 generated)."
+    notes: "Concept build 1.83 GB lossless BF16 weights+KV OCR core for DGX Spark (@gb10-tp1, batched RGB vision, packed prefill, speculation disabled, 32 request slots, 4 image slots, 2,048-token prefill chunks, 55 captured graphs); recipe PR #602; HyperFlare 21b6e4b6 + PR #1297/#1298, FlashInfer #643."

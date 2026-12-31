@@ -9,6 +9,8 @@ variants:
     name: WARMIND Muse-Glimmer 1.5 30B DUO
   cobalt-duo:
     name: Cobalt Muse-Glimmer 1.5 30B DUO
+  vanguard:
+    name: Vanguard Muse-Glimmer 1.5 30B
 
 cores:
   - url: https://huggingface.co/jcartu/WARMIND-Muse-Glimmer-1.5-30B-NVFP4-DUO-FLARE-gb202/tree/gb202
@@ -271,3 +273,53 @@ cores:
       source: publisher
       notes: "1x RTX PRO 6000 Blackwell 96 GB (gb202-tp1, 29.77 GiB loaded, Flare v0.7.10, lil-bench): 67.7/69.2/63.3 C=1 (0K/64K/128K; 128.4-139.3 Tetris coding), 339.4 C=8, 545.9 C=16, 1,444 32K / 1,366 128K cold prefill, 10.26M pure-VRAM FP8 KV; OOD-15 DUO drift KLD 0.001597."
     notes: Single-GPU 96 GB SM120 high-fidelity full multimodal 6.00 bpw BVT (A1-D32) dense core with 50L BF16 vision, DFlash-2, 1M context, and per-request WARMIND DUO steering.
+
+  - url: https://huggingface.co/jcartu/Vanguard-Muse-Glimmer-1.5-30B-BVT-HYB-E4M3-4.00bpw-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: vanguard
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bvt
+      bpw: 4.0
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: Eidonix BVT v4 HYB-E4M3 4.00 bpw dense weights with 50-layer BF16 vision, DFlash-2, FP8 KV cache, and per-request Vanguard Blue/Red live steering
+    metrics:
+      decode_c1_tps: 91.0
+      decode_peak_tps: 793.0
+      decode_peak_concurrency: 16
+      prefill_tps: 2424
+      context_tokens: 1048576
+      kv_cache_tokens: 11075584
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell 96 GB (gb202-tp1, 24.18 GiB loaded, 5.6 s cold boot, Flare v0.7.10, lil-bench): 96.3/91.0/81.7 C=1 (0K/64K/128K; 196.33-200.43 Tetris C1), 524.8 C=8, 793.0 C=16, 2,424 32K / 2,139 128K prefill, 11.08M pure-VRAM FP8 KV."
+    notes: "Single-GPU 96 GB SM120 full multimodal 4.00 bpw BVT HYB-E4M3 dense core (@gb202-tp1); 50-layer BF16 vision, DFlash-2, 1M context, per-request Vanguard Blue/Red steering via core_parameters."
+
+  - url: https://huggingface.co/jcartu/Vanguard-Muse-Glimmer-1.5-30B-BVT-HYB-E4M3-5.50bpw-FLARE-gb202/tree/gb202
+    hardware: gb202
+    variant: vanguard
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bvt
+      bpw: 5.5
+      components:
+        - scope: vision_tower
+          method: bf16
+        - scope: kv_cache
+          method: fp8
+      details: Eidonix BVT v4 HYB-E4M3 5.50 bpw dense weights with 50-layer BF16 vision, DFlash-2, FP8 KV cache, and per-request Vanguard Blue/Red live steering
+    metrics:
+      decode_c1_tps: 43.4
+      decode_peak_tps: 485.3
+      decode_peak_concurrency: 16
+      prefill_tps: 1274
+      context_tokens: 1048576
+      kv_cache_tokens: 10412032
+      source: publisher
+      notes: "1x RTX PRO 6000 Blackwell 96 GB (gb202-tp1, 28.30 GiB loaded, 5.6 s cold boot, Flare v0.7.10, lil-bench): 42.8/43.4/44.0 C=1 (0K/64K/128K; 107.71-111.64 Tetris C1), 285.3 C=8, 485.3 C=16, 1,274 32K / 1,197 128K prefill, 10.41M pure-VRAM FP8 KV."
+    notes: "Single-GPU 96 GB SM120 full multimodal 5.50 bpw BVT HYB-E4M3 dense core (@gb202-tp1); 50-layer BF16 vision, DFlash-2, 1M context, per-request Vanguard Blue/Red steering via core_parameters."

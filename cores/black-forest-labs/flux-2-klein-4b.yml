@@ -1,0 +1,24 @@
+name: FLUX.2-klein-4B
+company: Black Forest Labs
+family: FLUX
+type: diffusion
+base_model: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/FLUX.2-klein-4B-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: int4
+      components:
+        - scope: other
+          method: int4
+        - scope: embeddings
+          method: int4
+        - scope: text_encoder
+          method: int4
+        - scope: vae
+          method: bf16
+      details: Q4_G128 group-128 MSE-clipped W4A8 on DiT blocks, context_embedder and Qwen3-4B text encoder layers 0..26; Q4_0 embed_tokens; full BF16 AutoencoderKLFlux2 encoder and decoder; fused SM87 IMMA.16832 INT8 Tensor Core GEMM
+    notes: "SM87 / Jetson Orin Nano 8 GB unified text-to-image + multi-turn image-editing core (@ga10b, 4.97 GiB fixed GPU, 3.9 GiB download; 4 steps default, 1,152 context tokens, 11 resolutions up to 1536x864; 12.75 s 512x512, 31.1 s 1024x1024; 23 CUDA graphs; Apache-2.0)."

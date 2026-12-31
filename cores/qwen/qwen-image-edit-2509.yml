@@ -1,8 +1,15 @@
-# Barebones release skeleton seeded from hyperflare-diffusion-recipes — add verified core entries below.
 name: Qwen Image Edit 2509
 company: Qwen
 family: Qwen Image
 type: diffusion
 base_model: https://huggingface.co/Qwen/Qwen-Image-Edit-2509
 
-cores: []
+cores:
+  - url: https://huggingface.co/YannickGaspar/Qwen-Image-Edit-2509-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bf16
+      details: Full standard BF16 Qwen-Image-Edit-2509 checkpoint with 40-step default export and true CFG 4.0 (concept build)
+    notes: "Concept build BF16 image-editing core for DGX Spark (@gb10-tp1, 2 request slots, 1,536-token input capacity incl. template and image tokens): 40 steps default (1..64), true CFG 4.0; 1024x1024 cold request ~302 s, peak 59,275 MiB GPU; Apache-2.0."

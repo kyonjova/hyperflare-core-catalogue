@@ -29,3 +29,15 @@ cores:
       source: publisher
       notes: "35/35 graphs PASS and 35/35 PNG serving verified on DGX Spark (3.31 GiB loaded, max_concurrency=4, image_concurrency=4)."
     notes: "1.7 GB lossless BF16 0.8B 5-in-1 document VLM (gb10-tp1); community GB10 export by YannickGaspar (HR #600), weight-verified bit-for-bit against gb202 and signed by Local Inference Lab. Runs on hyperflare-inference@main."
+
+  - url: https://huggingface.co/YannickGaspar/OvisOCR3-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bf16
+    metrics:
+      context_tokens: 32768
+      source: publisher
+      notes: "35/35 graphs PASS and 35/35 pages served at concurrency 4 on DGX Spark (1.73 GB core, 12 GiB memory limit, max_concurrency=4, image_concurrency=4): all stop."
+    notes: "Concept build 1.73 GB lossless BF16 weights+KV OvisOCR3 core (12L vision encoder + 24L hybrid decoder) for DGX Spark (@gb10-tp1, 4 request/image slots, 2,048-token prefill chunks, 35 graphs); recipe PR #600; HyperFlare 21b6e4b6 + FlashInfer 84fa0d61."
