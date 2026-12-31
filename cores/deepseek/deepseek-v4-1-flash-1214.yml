@@ -763,3 +763,25 @@ cores:
       source: publisher
       notes: "4x RTX PRO 6000 Blackwell (gb202-tp4 pure VRAM, 74.99 GiB/GPU, C=64 cap, lil-bench): 441.7/454.6/448.1 C=1 (0K/64K/128K), 1,596.8 C=8, 2,271.8 C=16, 76,042 32K / 80,408 128K cold prefill, 23.05M pure-VRAM FP8 KV."
     notes: Dedicated peak-speed 4x 96 GB SM120 TP4 v4.1 Speed Drop lossless MXFP4-CSF core (@gb202); text + vision, C=64, per-request WARMIND DUO steering.
+
+  - url: https://huggingface.co/local-inference-lab/DeepSeek-V4.1-Flash-1214-BVT4.1-HYB-E4M3-2.54bpw-QAD-FLARE/tree/gb202
+    hardware: gb202
+    tp: [2]
+    added: 2026-12-31
+    quant:
+      method: bvt
+      bpw: 2.54
+      details: BVT v4.1 HYB-E4M3 2.54 bpw dense weights (single-plane 8 KiB P1_8K_D2 E4M3 pair codebook, 0-ULP FLARE row scales) with Symmetric-KL QAD v2.2, cascade-weighted PTQ/EidoCal-PTQ, MTP-7, 4-way vision and single-launch Bvt33DecodeLayerKernel megakernel
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 491.7
+      decode_peak_tps: 2153
+      decode_peak_concurrency: 32
+      prefill_tps: 32146
+      kld: 0.03179
+      kld_origin: measured
+      context_tokens: 1048576
+      kv_cache_tokens: 8548608
+      source: publisher
+      notes: "2x RTX PRO 6000 Blackwell (gb202-tp2-dcp2, 90.78 GiB/GPU, C=32, 600W): 486.8/496.7 C=1 coding (peak 705.4; 491.7 avg), 2,152.7 C=32, 32,146 32K / 31,857 128K prefill, 8.55M pure-VRAM KV, 1.7 s graph upload; OOD-16 KL 0.03179 (rev 0.03193), agentic 2K/8K KL 0.0948/0.0875."
+    notes: "Production-signed 2x RTX PRO 6000 Blackwell TP2 v4.1 HYB-E4M3 2.54 bpw core (@gb202, 100% VRAM-resident, 1M context, full Vision, MTP-7, 1012 shared prefix snapshots); FLARE v0.8.0+."

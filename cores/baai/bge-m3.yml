@@ -18,3 +18,49 @@ cores:
       source: publisher
       notes: "1x RTX PRO 6000 Blackwell (gb202-tp1, 1.53 GiB VRAM, C=64): 2.27 ms BS=1 (121k tok/s), 14.92 ms BS=16 (296k tok/s), 50.80 ms BS=64 (348k tok/s), 445,411 tok/s peak (C=8 x BS=64); 0.99990 cosine parity vs PyTorch BF16 (0.99970 @ 4K)."
     notes: "Production-signed lossless BF16 SM120 stateless ENCODE embedding core (@gb202, 1.53 GiB VRAM); native OpenAI /v1/embeddings (float/base64, Matryoshka dimensions, 8K context). Requires Flare post-v0.8.0 (PR #1563 fix)."
+
+  - url: https://huggingface.co/FujitsuPolycom/BGE-M3-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    build: bf16
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bf16
+      details: Lossless BF16 24-layer XLM-RoBERTa-Large encoder with native FA2SM87 HEAD_DIM=64 FlashAttention and FP32 L2-normalized 1024-dim dense embeddings (stateless ENCODE, 16 CUDA graphs, 41 kernels)
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "SM87 / Jetson Orin Nano 8 GB (@ga10b, 1.07 GiB core / 1.71 GiB fixed GPU): b=1 49t 13.23 ms (75.6 docs/s), b=4 200t 31.47 ms (127.1 docs/s), b=8 388t 62.34 ms (128.3 docs/s), 3,693t 602.33 ms; min_cos 0.999874 vs PyTorch BF16; 4.0 s cold boot."
+    notes: "Lossless BF16 stateless ENCODE dense embedding core for Jetson Orin Nano (@ga10b); 1024-dim L2-normalized dense embeddings, 8K context, FA2SM87 HD=64."
+
+  - url: https://huggingface.co/FujitsuPolycom/BGE-M3-Jetson-Flare/tree/q8
+    hardware: ga10b
+    build: q8
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: int8
+      components:
+        - scope: embeddings
+          method: int8
+        - scope: other
+          method: bf16
+      details: Hybrid Q8_PC IMMA.16832 W8A8 on w_o and SmoothQuant-scaled w_fc1, Q8_0 group-32 word_emb, lossless BF16 on w_qkv and w_fc2, native FA2SM87 HEAD_DIM=64 FlashAttention
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "SM87 / Jetson Orin Nano 8 GB (@q8, 750 MiB core / 1.37 GiB fixed GPU): b=1 12.00 ms (83.3 docs/s), b=4 28.39 ms (140.9 docs/s), b=8 58.09 ms (137.7 docs/s), 3,693t 558.77 ms; min_cos 0.999597 (long 0.998374); 3.6 s cold boot."
+    notes: "Hybrid Q8_PC IMMA.16832 W8A8 stateless ENCODE dense embedding core for Jetson Orin Nano (@q8, 1.07-1.11x faster than BF16); 1024-dim L2-normalized embeddings, 8K context, FA2SM87 HD=64."
+
+  - url: https://huggingface.co/YannickGaspar/bge-m3-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bf16
+      details: BF16 24-layer XLM-RoBERTa Large encoder with CLS pooling and FP32 L2 normalization (stateless GraphOperation::ENCODE, no KV cache)
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "Concept build on DGX Spark (@gb10-tp1, 2.05 GiB loaded, 8 active slots, 12 of 21 CUDA graphs uploaded, up to 64 rows): no throughput estimate provided."
+    notes: "Concept build lossless BF16 stateless ENCODE dense embedding core for DGX Spark (@gb10-tp1); 1024-dim dense embeddings only (no sparse/ColBERT), 8K context; requires HyperFlare c07d799053a1 + idle-wait fix PR #1563."

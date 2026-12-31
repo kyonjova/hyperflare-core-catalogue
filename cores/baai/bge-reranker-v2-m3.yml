@@ -18,3 +18,49 @@ cores:
       source: publisher
       notes: "1x RTX PRO 6000 Blackwell (gb202-tp1, 1.55 GiB VRAM, C=64): 2.01 ms N=1 (149k tok/s), 13.00 ms N=20 RAG rerank (462k tok/s), 44.25 ms N=64 (434k tok/s), 473,013 tok/s peak (C=8 x N=64); 0.99998 Pearson / 0.00060 MAE vs PyTorch BF16."
     notes: "Production-signed lossless BF16 SM120 stateless ENCODE cross-encoder reranker (@gb202, 1.55 GiB VRAM); native Cohere/vLLM /v1/rerank & /rerank (8K context). Requires Flare post-v0.8.0 (PR #1563 fix)."
+
+  - url: https://huggingface.co/FujitsuPolycom/BGE-Reranker-v2-M3-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    build: bf16
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bf16
+      details: Lossless BF16 24-layer XLM-RoBERTa-Large cross-encoder with native FA2SM87 HEAD_DIM=64 FlashAttention and fused FP32 classification/sigmoid head (stateless ENCODE, 16 CUDA graphs, 44 kernels)
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "SM87 / Jetson Orin Nano 8 GB (@ga10b, 1.08 GiB core / 1.71 GiB fixed GPU): 1 doc 128t 18.07 ms, 8 docs 512t 62.14 ms (128.7 docs/s); exact 8/8 ranking parity (mean_abs 0.000103) vs HF BF16; 4.0 s cold boot."
+    notes: "Lossless BF16 stateless ENCODE cross-encoder reranker core for Jetson Orin Nano (@ga10b); 8K tokens per pair, FA2SM87 HD=64."
+
+  - url: https://huggingface.co/FujitsuPolycom/BGE-Reranker-v2-M3-Jetson-Flare/tree/q8
+    hardware: ga10b
+    build: q8
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: int8
+      components:
+        - scope: embeddings
+          method: int8
+        - scope: other
+          method: bf16
+      details: Hybrid Q8_PC IMMA.16832 W8A8 on w_o and SmoothQuant-scaled w_fc1, Q8_0 group-32 word_emb, lossless BF16 on w_qkv and w_fc2, native FA2SM87 HEAD_DIM=64 FlashAttention
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "SM87 / Jetson Orin Nano 8 GB (@q8, 754 MiB core / 1.37 GiB fixed GPU): 1 doc 64t 11.60 ms / 128t 16.93 ms, 8 docs 512t 55.69 ms (143.6 docs/s), 8 docs 4,096t 423.57 ms; exact 8/8 ranking parity (mean_abs 0.001931); 3.5 s cold boot."
+    notes: "Hybrid Q8_PC IMMA.16832 W8A8 stateless ENCODE cross-encoder reranker core for Jetson Orin Nano (@q8, 1.07-1.12x faster than BF16); 8K tokens per pair, FA2SM87 HD=64."
+
+  - url: https://huggingface.co/YannickGaspar/bge-reranker-v2-m3-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bf16
+      details: BF16 24-layer XLM-RoBERTa Large encoder with FP32 classification/sigmoid head (stateless GraphOperation::ENCODE, no KV cache)
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "Concept build on DGX Spark (@gb10-tp1, 2.06 GiB loaded, 8 active slots, 12 of 21 CUDA graphs uploaded, up to 64 rows): no throughput estimate provided."
+    notes: "Concept build lossless BF16 stateless ENCODE cross-encoder reranker core for DGX Spark (@gb10-tp1); FP32 classification/sigmoid head, 8K tokens per pair incl. instruction and 4 boundary tokens; requires HyperFlare c07d799053a1 + idle-wait fix PR #1563."

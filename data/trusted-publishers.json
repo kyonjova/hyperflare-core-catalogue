@@ -35,6 +35,10 @@
     {
       "id": "WynnD",
       "note": "Ampere (GA102 / SM86) EXL3 QAD cores"
+    },
+    {
+      "id": "YannickGaspar",
+      "note": "DGX Spark (GB10 / SM121) FLARE cores"
     }
   ],
   "ignoreRepos": [],

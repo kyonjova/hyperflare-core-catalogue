@@ -1,0 +1,22 @@
+name: Qwen3-TTS 1.7B
+company: Qwen
+family: Qwen3-TTS
+type: tts
+base_model: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base
+
+cores:
+  - url: https://huggingface.co/YannickGaspar/Qwen3-TTS-12Hz-1.7B-Base-FLARE/tree/gb10
+    hardware: gb10
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: bf16
+      components:
+        - scope: other
+          method: fp32
+      details: BF16 Talker weights with FP32 audio encoder and decoder, plus a speaker encoder (concept build; 8 CUDA graphs, 256-token prefill chunks, no prefix snapshots)
+    metrics:
+      context_tokens: 8192
+      source: publisher
+      notes: "Concept build on DGX Spark (gb10-tp1, one active request, 8 CUDA graphs): 8,192 positions shared by transcript, target text and generated tokens; 6.08 s / 145,920-sample 24 kHz mono PCM16 reference WAV; 24 kHz output, 1,920 samples per acoustic frame."
+    notes: "Concept build BF16/FP32 Qwen3-TTS 1.7B voice-cloning core for DGX Spark (@gb10-tp1); includes speaker encoder and native /v1/audio/voices + /v1/audio/speech; tested on HyperFlare c07d799053a1."

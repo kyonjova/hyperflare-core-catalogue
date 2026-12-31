@@ -48,3 +48,21 @@ cores:
         - scope: vae
           method: fp32
     notes: 1x SM120 TP1 dual-mode diffusion core (steering_scale=0.0 stock / 1.0 WARMIND); 8 steps, ~2.72s at 1024x1024, Apache-2.0.
+
+  - url: https://huggingface.co/FujitsuPolycom/Z-Image-Turbo-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    tp: [1]
+    added: 2026-12-31
+    quant:
+      method: int4
+      components:
+        - scope: other
+          method: int4
+        - scope: embeddings
+          method: int4
+        - scope: text_encoder
+          method: int4
+        - scope: vae
+          method: bf16
+      details: Q4_G128 group-128 MSE-clipped W4A8 on DiT and Qwen3-4B text encoder with shared per-row INT8 activation quantization across QKV and FFN gate/up; Q4_0 embed_tokens; BF16 AutoencoderKL; SM87 SageAttention v1 (INT8 QK / BF16 V) for unmasked S >= 4096; fused SM87 IMMA.16832 INT8 Tensor Core GEMM
+    notes: "SM87 / Jetson Orin Nano 8 GB diffusion core (@ga10b, 5.72 GiB fixed GPU, 5.1 GiB on disk; 8 steps, 512 max text tokens, 9 resolutions to 1344x768; 16.30 s 512x512, 56.11 s 1024x1024; 20 CUDA graphs, 137 kernels; Apache-2.0)."
