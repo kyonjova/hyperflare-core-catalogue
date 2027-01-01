@@ -206,14 +206,14 @@ cores:
           method: mxfp8
       details: Unified LCM-deduplicated TP=1 + TP=2+DCP=2 v4 core (57.8 GiB stored, 0 divergences) with lossless BF12 lm_head, MXFP8-GDP (BF16 w_decay_beta), MXFP8 MTP-7 draft head, coalesced MoE RoCE all-reduce, column-sharded embeddings, and 26 SM121 L2-streaming kernels
     metrics:
-      decode_c1_tps: 98.1
-      decode_peak_tps: 578.5
-      decode_peak_concurrency: 32
-      prefill_tps: 6735
+      decode_c1_tps: 99.4
+      decode_peak_tps: 901.1
+      decode_peak_concurrency: 64
+      prefill_tps: 7505
       context_tokens: 1048576
-      kv_cache_tokens: 25710000
+      kv_cache_tokens: 24740000
       source: publisher
-      notes: "Unified 1x/2x DGX Spark GB10 v4 (dual-temp t=1.0/t=0.0): TP=2+DCP=2 C=1 mean 98.1/97.8 tok/s (No-MTP 63.5/63.9, 78K 80.0/80.9), full-slot C=32 578.5/643.3 tok/s, 6/6 needles exact to 631K (5,981-6,735 tok/s), 25.71M KV, TP-sharded Pixtral OCR 247ms; TP=1 C=1 mean 55.7/58.7, C=16 243.3/241.7, 5/5 needles to 292K (5,004-5,504 tok/s), ~8.02M KV, OCR 483ms."
+      notes: "Unified 1x/2x DGX Spark GB10 v5.0 (dual-temp t=1.0/t=0.0, 48 SMs, 12/16 MiB L2 gdp_prefill+fused short_conv): TP=2+DCP=2 C=1 mean 99.4/111.3 (No-MTP 65.5), C=32 576.9/708.0, C=64 901.1/996.5 (931.3/1,036.7 post-TTFT, No-MTP 790.5), 7/7 needles to 703K (7,505/7,561 No-MTP @78K, 6,511 @703K), 24.74M KV, 4-way OCR 1,187ms; TP=1 C=1 58.8/59.7, C=16 244.1/278.8, C=32 352.5/391.7 (No-MTP 367.1), 6/6 needles to 325K (6,553 @75K), 7.86M KV."
     notes: Canonical unified LCM-deduplicated v4 core (57.8 GiB) for 1x Spark (TP=1, c=16) and 2x Spark (TP=2+DCP=2, c=32, RoCEv2); packed+mixed prefill, MTP-7 + No-MTP, Pixtral Vision ON, 1M context, Flare v0.7.6+ / v0.7.10+.
 
   - url: https://huggingface.co/local-inference-lab/NemoChonk-Nano-95B-A7B-Preview/tree/gb202
