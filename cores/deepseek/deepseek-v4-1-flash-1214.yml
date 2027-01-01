@@ -785,3 +785,28 @@ cores:
       source: publisher
       notes: "2x RTX PRO 6000 Blackwell (gb202-tp2-dcp2, 90.78 GiB/GPU, C=32, 600W): 486.8/496.7 C=1 coding (peak 705.4; 491.7 avg), 2,152.7 C=32, 32,146 32K / 31,857 128K prefill, 8.55M pure-VRAM KV, 1.7 s graph upload; OOD-16 KL 0.03179 (rev 0.03193), agentic 2K/8K KL 0.0948/0.0875."
     notes: "Production-signed 2x RTX PRO 6000 Blackwell TP2 v4.1 HYB-E4M3 2.54 bpw core (@gb202, 100% VRAM-resident, 1M context, full Vision, MTP-7, 1012 shared prefix snapshots); FLARE v0.8.0+."
+
+  - url: https://huggingface.co/aliasocracy/DeepSeek-V4.1-Flash-1214-BVT4.1-HYB-E4M3-2.54bpw-QAD-FLARE-GB10-TP2/tree/gb10
+    hardware: gb10
+    tp: [2]
+    added: 2027-01-01
+    quant:
+      method: bvt
+      bpw: 2.54
+      components:
+        - scope: mtp_head
+          method: mxfp8
+      details: BVT v4.1 HYB-E4M3 2.54 bpw MoE bank (P1_8K_D2 LUT, hyb_n32k64) + Symmetric-KL QAD v2.2 spine + MXFP8 MTP-7 draft head + FP8 Markov head + BF16 MLA; includes GB10 persisting-L2 leak fix, Aspect5 dec_n8 hybrid-layout fix, and full 48-SM export (no steering sidecar).
+    techniques: [qad, csf]
+    metrics:
+      decode_c1_tps: 71.4
+      decode_peak_tps: 306.9
+      decode_peak_concurrency: 32
+      prefill_tps: 6264
+      kld: 0.03179
+      kld_origin: upstream
+      context_tokens: 1048576
+      kv_cache_tokens: 16384000
+      source: publisher
+      notes: "v1.0 (gb10-tp2-202701010430) 2x GB10 TP=2 direct RoCE (--roce-ring OFF, C=32, 48-SM, stock flare v0.8.0): C=1 71.4/73.0 (t=1.0/0.0; Prose 40.9/41.1, Python 61.0/55.4, Rust 62.6/70.3, JSON 73.7/70.9, Count 118.7/127.5; No-MTP 33.7), C=32 306.9/304.9 (312.6 post-TTFT; No-MTP 247.0), C=16 202.2/213.8, prefill 6,264/s 173K / 6,127/s 347K (6/6 needles), 16.38M KV (19.05M No-MTP), 4x Vision 468/1210ms; 0.03179 KLD upstream."
+    notes: Clean stock 2x DGX Spark GB10 (SM121, 48-SM) TP=2 direct RoCEv2 port of BVT v4.1 HYB-E4M3 (2.54 bpw) + Symmetric-KL QAD v2.2; C=32, 16.38M/19.05M pure-VRAM KV, MTP-7 + clean No-MTP (dec_n16), 4-way Vision, 1M context, stock flare v0.8.0+.
