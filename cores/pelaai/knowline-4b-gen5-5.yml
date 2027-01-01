@@ -1,0 +1,27 @@
+name: KnowLine 4B Gen5.5
+company: PelaAI
+family: KnowLine
+type: llm
+base_model: https://huggingface.co/PelaAI/KnowLine-4B-Gen5.5
+
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/KnowLine-4B-Gen5.5-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    tp: [1]
+    added: 2027-01-01
+    quant:
+      method: int4
+      components:
+        - scope: lm_head
+          method: int8
+        - scope: embeddings
+          method: int8
+        - scope: kv_cache
+          method: bf16
+      details: Q4_0 group-32 text + vision linears with zero-spill fused SM87 HMMA.16816 GEMM, 2-pass Q15-residual dp4a Q8_0 tied embed_tokens/lm_head, lossless BF16/FP32 norms (folded T=1.50), DeltaNet scalars, conv1d, and BF16 KV cache (19 graphs, 192 kernels)
+    metrics:
+      context_tokens: 65536
+      kv_cache_tokens: 82944
+      source: publisher
+      notes: "SM87 / Jetson Orin Nano Super 8 GB (@ga10b, 2.70 GiB core / 2.87 GiB fixed GPU, --memory-limit 6G): 35.92 ms warm 3-Q /v1/systemone p50 (~12.0 ms/Q), 860.09 ms cold 3-Q /v1/decisions, 12/12 homelab suite (p50 298.4 ms, Brier 0.0100), 3/3 vision, 82.9K KV."
+    notes: "SM87 / Jetson Orin Nano 8 GB multimodal Decision-1 (/v1/systemone & /v1/decisions) core (@ga10b, 2.87 GiB fixed GPU, C=4, 65K context, Apache-2.0)."
