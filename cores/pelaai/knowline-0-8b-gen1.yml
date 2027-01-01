@@ -1,0 +1,41 @@
+name: KnowLine 0.8B Gen1
+company: PelaAI
+family: KnowLine
+type: llm
+base_model: https://huggingface.co/PelaAI/KnowLine-0.8B-Gen1
+
+cores:
+  - url: https://huggingface.co/FujitsuPolycom/KnowLine-0.8B-Gen1-Jetson-Flare/tree/ga10b
+    hardware: ga10b
+    build: bf16
+    tp: [1]
+    added: 2027-01-01
+    quant:
+      method: bf16
+      details: 100% lossless BF16 24L Qwen3.5-0.8B hybrid GDN/attention + vision tower + tied embed_tokens/lm_head + BF16 KV cache (19 graphs, 181 kernels)
+    metrics:
+      context_tokens: 65536
+      kv_cache_tokens: 239616
+      source: publisher
+      notes: "SM87 / Jetson Orin Nano Super 8 GB (@ga10b, 1.60 GiB core / 1.71 GiB fixed GPU, --memory-limit 5G, C=4): 30.40 ms warm 3-Q /v1/systemone p50 (~10.1 ms/Q), 223.1 ms cold /v1/decisions, 3/3 vision (322.6-326.5 ms), 239.6K KV, 4.5 s startup."
+    notes: "100% lossless BF16 multimodal Decision-1 (/v1/systemone & /v1/decisions) core for Jetson Orin Nano (@ga10b, 1.71 GiB fixed GPU, C=4, 65K context, Apache-2.0)."
+
+  - url: https://huggingface.co/FujitsuPolycom/KnowLine-0.8B-Gen1-Jetson-Flare/tree/q8-head
+    hardware: ga10b
+    build: q8-head
+    tp: [1]
+    added: 2027-01-01
+    quant:
+      method: bf16
+      components:
+        - scope: lm_head
+          method: int8
+        - scope: embeddings
+          method: int8
+      details: Lossless BF16 trunk, vision tower, and BF16 KV cache with zero-spill 2-pass Q15-residual dp4a Q8_0 tied embed_tokens/lm_head (19 graphs, 188 kernels)
+    metrics:
+      context_tokens: 65536
+      kv_cache_tokens: 266240
+      source: publisher
+      notes: "SM87 / Jetson Orin Nano Super 8 GB (@q8-head, 1.38 GiB core / 1.48 GiB fixed GPU, --memory-limit 5G, C=4): 22.05 ms warm 3-Q /v1/systemone p50 (~7.35 ms/Q, 1.38x BF16), 204.80 ms cold /v1/decisions, 3/3 vision, 266.2K KV, 4.5 s startup."
+    notes: "Recommended Turbo Q8_0 tied-head multimodal Decision-1 (/v1/systemone & /v1/decisions) core for Jetson Orin Nano (@q8-head, 1.48 GiB fixed GPU, C=4, 65K context, Apache-2.0)."
