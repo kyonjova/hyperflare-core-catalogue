@@ -323,3 +323,33 @@ cores:
       source: publisher
       notes: "1x RTX PRO 6000 Blackwell 96 GB (gb202-tp1, 28.30 GiB loaded, 5.6 s cold boot, Flare v0.7.10, lil-bench): 42.8/43.4/44.0 C=1 (0K/64K/128K; 107.71-111.64 Tetris C1), 285.3 C=8, 485.3 C=16, 1,274 32K / 1,197 128K prefill, 10.41M pure-VRAM FP8 KV."
     notes: "Single-GPU 96 GB SM120 full multimodal 5.50 bpw BVT HYB-E4M3 dense core (@gb202-tp1); 50-layer BF16 vision, DFlash-2, 1M context, per-request Vanguard Blue/Red steering via core_parameters."
+
+  - url: https://huggingface.co/aliasocracy/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD-Flare-GB10/tree/gb10
+    hardware: gb10
+    tp: [1, 2]
+    added: 2027-01-02
+    quant:
+      method: nvfp4
+      components:
+        - scope: lm_head
+          method: fp8
+        - scope: mtp_head
+          method: nvfp4
+        - scope: vision_tower
+          method: mxfp8
+        - scope: embeddings
+          method: nvfp4
+        - scope: kv_cache
+          method: fp8
+      details: original-el8 Round 3 mixed-precision QAD checkpoint (step-00010590, 52L NVFP4 MLPs, 52L MXFP8 attention, 50L MXFP8 vision tower, NVFP4 embeddings, untouched native per-tensor FP8 target lm_head, calibrated per-layer FP8 e4m3 KV cache) with 15-token W4A16-NVFP4 DFlash-2 assistant (--draft-body-quantization nvfp4 replicated convs, --draft-head-quantization nvfp4)
+    techniques: [qad]
+    metrics:
+      decode_c1_tps: 134.7
+      decode_peak_tps: 545.7
+      decode_peak_concurrency: 32
+      prefill_tps: 4023.4
+      context_tokens: 1048576
+      kv_cache_tokens: 30687232
+      source: publisher
+      notes: "Unified 25.40 GiB TP1+2 (gb10-tp1+tp2-202701020423, clean stock, RoCE ABI 16, 48-SM, nsys 98.2%/99.2% busy, 0 spills, Flare v0.8.1+ for TP=2). 2x GB10 TP=2 (16.2 GiB/r, 14.3s warm, 30.69M KV): DFlash-15 t=1.0 C=1 55.5 Prose / 134.7 mean (t=0 54.4/133.7, 49.7 ms/rd), No-MTP 25.1, C=32@0K 545.7/550.8 (t=0 550.2/556.2; 1-rail 460.8/484.4, 14.1s), prefill 4,023(10K)/3,845(39K)/2,072(317K, 5/5). 1x TP=1 (26.2 GiB, 13.64M KV): C=1 75.0/77.0, C=32 320.9/328.2, prefill 3,218-1,788 (4/4)."
+    notes: Clean-stock unified TP1+2 NVIDIA DGX Spark GB10 (SM121) multimodal core (@gb10, 25.40 GiB, 0 LCM divergences, no steering sidecars) built from original-el8/Muse-Glimmer-1.5-30B-NVFP4-MXFP8-QAD Round 3 (step-00010590) with rail-agnostic Direct One-Shot RoCE ABI 16 (1x Spark, 2x 1-rail, and 2x 2-rail on stock Flare v0.8.1+), 7 SM121 kernel/fusion wins (flashinfer#1024-#1028 + recipes#964/#965), 48-SM unlock, 15-token DFlash-2 (--include-no-mtp), 50L MXFP8 vision (C=4), and 1M context.
